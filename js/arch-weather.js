@@ -138,7 +138,6 @@
     FX.ring(at.clone().setY(0.1), 0.3, r * 1.4, 0.3, { color: p.red ? 0xff6a5a : YEL });
     FX.glow(at.clone().setY(0.4), big ? 10 : 5, { color: YEL, speed: 5, size: 0.16 });
     if (big) FX.crack(at, r * 1.5, 3);
-    if (big || !low()) FX.screen(p.red ? 'rgba(255,200,200,.3)' : 'rgba(230,240,255,.32)', 0.12);
     G.SFX.play('thunder', big ? 1 : 0.6); FX.shake(big ? 0.7 : 0.3);
     let res = false;
     for (const f of foes(c)) {
@@ -654,7 +653,7 @@
     c.slowT = 0; c.rootT = 0; c.blindT = 0; c.sblindT = 0;
     for (const k of ['burn', 'bflame', 'hvDecel', 'wxWet', 'wxWeak', 'cxJinx', 'cxFate', 'umSealed', 'puppet']) if (c.buffs[k]) { const b = c.buffs[k]; delete c.buffs[k]; if (b.end) try { b.end(c, Object.assign(b, { t: 1 })); } catch (e) {} }
     if (p.hp) G.leechHeal(c, p.hp);
-    FX.ring(c.pos.clone().setY(0.1), 0.3, 4, 0.5, { color: YEL }); FX.screen('rgba(255,250,210,.3)', 0.3);
+    FX.ring(c.pos.clone().setY(0.1), 0.3, 4, 0.5, { color: YEL });
     FX.glow(c.pos.clone().setY(2.5), low() ? 6 : 14, { color: 0xfff0a0, speed: 3, grav: -2 });
     G.SFX.play('chi');
   };
@@ -771,12 +770,9 @@
   // ======================================================================
   // SUPREMAS
   // ======================================================================
-  let veil = null;
-  const veilEl = () => { if (veil || typeof document === 'undefined') return veil; veil = document.getElementById('wxveil'); if (!veil) { veil = document.createElement('div'); veil.id = 'wxveil'; document.body.appendChild(veil); } return veil; };
   // TEMPESTADE PERFEITA: o céu escurece, chove em todos, raios caem sem parar em cada inimigo
   A.wxStorm = (c, p) => {
-    const dur = p.dur || 7, v = veilEl();
-    if (v) v.style.opacity = '1';
+    const dur = p.dur || 7;
     let el = 0, bt = 0.6, rt = 0, fx = 0;
     G.W.add({
       owner: c, t: 0, update(dt) {
@@ -797,9 +793,8 @@
         }
         return true;
       },
-      cleanup() { const vv = veilEl(); if (vv) vv.style.opacity = '0'; },
     });
-    FX.screen('rgba(30,40,60,.6)', 0.5); G.SFX.play('thunder', 1); G.SFX.play('rumble', 0.8);
+    G.SFX.play('thunder', 1); G.SFX.play('rumble', 0.8);
     act(c, { at: 'back', dur: 1.6, clip: clipOf('wxstorm', [[0, 'tStand'], [0.25, 'aArmsOut', 'io'], [3, 'aArmsOut']]), lift: 0.6, interrupt: false });
   };
   // PRISMA PESADO: um arco-íris enorme cobre a arena; a luz deixa todos fracos (-35% de dano), lentos e sem chi
@@ -808,7 +803,6 @@
     rainbowFx(c, c.pos.clone().setY(0), 6, 2.5);
     FX.ring(c.pos.clone().setY(0.2), 0.5, R, 0.8, { color: 0xffffff, alpha: 0.5 });
     for (let i = 0; i < (low() ? 3 : 7); i++) FX.ring(c.pos.clone().setY(0.15 + i * 0.05), 0.5, R * (1 - i * 0.06), 0.9 + i * 0.05, { color: RAINBOW[i * (low() ? 3 : 1) % 7], alpha: 0.45 });
-    FX.screen('rgba(255,240,255,.4)', 0.5);
     for (const f of foes(c)) {
       if (flatD(f.pos, c.pos) > R) continue;
       const res = G.hit(f, { src: c, dmg: p.dmg || 26, kb: 4, up: 2, ub: true, el: EL, dir: dirTo(c.pos, f.pos) });
@@ -821,7 +815,6 @@
   };
   // ZERO ABSOLUTO: nevasca que congela todos e estilhaça
   A.wxAbsZero = (c, p) => {
-    FX.screen('rgba(220,245,255,.6)', 0.6);
     for (let i = 0; i < (low() ? 10 : 26); i++) FX.glow(c.pos.clone().add(new T.Vector3(G.rand(-10, 10), G.rand(1, 6), G.rand(-10, 10))), 1, { color: 0xffffff, speed: 1, size: 0.2, life: 1.5 });
     FX.ring(c.pos.clone().setY(0.1), 0.5, p.R || 16, 0.8, { color: ICE, alpha: 0.6 });
     for (const f of foes(c)) if (flatD(f.pos, c.pos) < (p.R || 16)) freeze(c, f, { hold: p.hold || 1.8, dmg: p.dmg || 48, dmg0: 10, heavy: true });

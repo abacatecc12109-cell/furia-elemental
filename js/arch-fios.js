@@ -161,7 +161,7 @@
     c._dl = [];
     c.slowT = 0; c.rootT = 0; if (c.buffs.burn) delete c.buffs.burn; if (c.buffs.bflame) delete c.buffs.bflame;
     if (sum >= 1) G.leechHeal(c, sum); else FX.text(c.pos.clone().setY(c.pos.y + 2.1), 'nada a apagar', 'miss');
-    eraseFx(c.pos.clone().setY(1.1), 2.5); FX.screen('rgba(200,20,50,.35)', 0.25); G.SFX.play('slash', 0.6);
+    eraseFx(c.pos.clone().setY(1.1), 2.5); G.SFX.play('slash', 0.6);
   };
   // pular o instante do inimigo: a ação dele é apagada (golpe cancelado, recargas atrasam)
   A.fSkipFoe = (c, p) => {
@@ -204,7 +204,7 @@
   A.fRequiem = (c, p) => {
     const r = p.r || 12, t = p.t || 2.2;
     const list = foes(c).filter((f) => flatD(f.pos, c.pos) < r);
-    FX.screen('rgba(160,0,30,.6)', 0.6); FX.shake(0.6); G.SFX.play('slash');
+    FX.shake(0.6); G.SFX.play('slash');
     for (const f of list) {
       if (!f.boss) { f.endMove && f.endMove(true); f.state = 'hit'; f.stun = t; f.vel.set(0, 0, 0); f.rootT = Math.max(f.rootT, t); }
       for (const k in f.cds) f.cds[k] += p.delay || 4;
