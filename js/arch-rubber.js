@@ -232,7 +232,11 @@
     }
     let reachX = 0;
     if (c.buffs.rbRecoil && !p.under) { delete c.buffs.rbRecoil; dmgK *= 1.25; reachX = 2; FX.text(c.pos.clone().setY(c.pos.y + 2.4), 'ESTILINGUE!', 'rubber'); }
-    const reach = ((p.reach || 7) + (p.reachHold != null ? p.reachHold : 4) * k + reachX) * over;
+    // mira travada: o braço estica até o alvo travado (até o alcance máximo do golpe), mesmo sem segurar
+    const lockMax = c.move && c.move.r && !c.move.basic ? c.move.r[1] + 1 : 0;
+    const tg0 = tgtOf(c, 40), d0 = tg0 ? flatD(c.pos, tg0.pos) + 1 : 0;
+    const base = Math.max(p.reach || 7, Math.min(d0, lockMax));
+    const reach = (base + (p.reachHold != null ? p.reachHold : 4) * k + reachX) * over;
     const n = (p.n || 1) + Math.round((p.nHold || 0) * k);
     const first = tgtOf(c, reach + 3);
     const list = p.spread ? foes(c).filter((f) => flatD(f.pos, c.pos) < reach + 2).sort((a, b) => flatD(a.pos, c.pos) - flatD(b.pos, c.pos)).slice(0, p.spread) : null;
@@ -255,6 +259,7 @@
           onHit: (f, fi) => {
             const q = Object.assign({}, p, extra, { dmg: (p.dmg || 20) * dmgK, kb: (p.kb != null ? p.kb : 5) * (1 + 0.5 * k), _held: k });
             if (p.under) q.ub = true;
+            if (p.catch && (f.state === 'dodge' || f.inv > 0)) { f.inv = 0; q.stun = (q.stun || 0.4) + 0.5; q.ub = true; FX.text(f.pos.clone().setY(f.pos.y + 2.6), 'PEGOU NA ESQUIVA', 'crit'); }
             const r = strike(c, f, q, fi.base);
             FX.flash(fi.pos, p.hard ? 0xb0a0ff : SNAP, 0.5 + 0.3 * (p.giant || 1), 0.1);
             if (p.giant > 1) { FX.ring(fi.pos.clone(), 0.3, 1.2 * p.giant, 0.3, { color: CREAM, alpha: 0.5, vertical: fi.dir }); FX.shake(0.15 * p.giant); }
@@ -581,8 +586,9 @@
   // CORPO A CORPO elástico curto (combo básico)
   // ======================================================================
   def('rbJab', (c, p) => {
-    const tgt = tgtOf(c, (p.reach || 3) + 1.5);
-    launchFist(c, { tgt, limb: p.limb || 'R', reach: p.reach || 3, spd: 46, home: 10, y: p.y,
+    const tgt = tgtOf(c, (p.reach || 3) + 3);
+    const lr = tgt ? Math.min((p.reach || 3) + 2.5, Math.max(p.reach || 3, flatD(c.pos, tgt.pos) + 0.4)) : p.reach || 3; // o combo básico estica até o alvo travado
+    launchFist(c, { tgt, limb: p.limb || 'R', reach: lr, spd: 46, home: 10, y: p.y,
       onHit: (f, fi) => { const r = strike(c, f, Object.assign({ kb: 2, stun: 0.32 }, p), fi.base); if (landed(r)) addTen(c, 2); return r; } });
     G.SFX.play('whoosh', 0.35);
   });
@@ -628,6 +634,8 @@
       c.addBuff('rbFlow', t); c.addBuff('speed', t, { mult: 1.2 });
       addTen(c, p.ten || 40); FX.text(hp, 'SOBRETENSÃO', 'crit'); FX.flash(c.pos.clone().setY(1.2), PINK, 3, 0.3); FX.shake(0.4);
     }
+    else if (k === 'answer') { c.addBuff('rbAnswer', t); FX.text(hp, 'RESPOSTA PRONTA', 'rubber'); membraneFx(c, t, 'front', () => !!c.buffs.rbAnswer); }
+    else if (k === 'bounceback') { c.addBuff('rbBounceBack', t); FX.text(hp, 'QUIQUE PRONTO', 'rubber'); auraFx(c, t); }
     else if (k === 'float') { c.vel.y = Math.max(c.vel.y, p.vy || 4); c.grounded = false; c.pos.y = Math.max(c.pos.y, 0.05); c.addBuff('float', t); boing(c.pos.clone().setY(c.pos.y + 0.2), 0.5); }
     if (p.ten && k !== 'over') addTen(c, p.ten);
     G.SFX.play('rbstretch', 0.5);
@@ -738,6 +746,71 @@
     }
     return upd0.call(this, dt);
   };
+
+  // ======================================================================
+  // PARA O COMBATE REAL
+  // ======================================================================
+  // CORPO DE BORRACHA (passivo): empurrões e arremessos levam 30% menos distância, e cada golpe recebido guarda tensão.
+  // MOLA DE ESCAPE (passivo): apanhando, aperte BLOQUEAR com 50% de tensão para se soltar do combo (gasta 50).
+  // RESPOSTA ELÁSTICA: golpes de longe (> 5 m) são amortecidos e respondidos com um punho esticado.
+  const hPrev2 = G.hit;
+  G.hit = (tgt, o) => {
+    if (tgt && o && tgt.el === EL && tgt.state !== 'dead' && o.src && o.src !== tgt) {
+      const far = o.src.pos && flatD(o.src.pos, tgt.pos) > 5;
+      if (tgt.buffs.rbAnswer && far && !(tgt.inv > 0)) {
+        const src = o.src; delete tgt.buffs.rbAnswer;
+        o = Object.assign({}, o, { dmg: (o.dmg || 0) * 0.3, kb: 0, up: 0, stun: 0.05, minor: true });
+        FX.text(tgt.pos.clone().setY(tgt.pos.y + 2.4), 'RESPOSTA ELÁSTICA', 'parry'); boing(tgt.front(0.8, 1.1), 0.8); addTen(tgt, 15);
+        G.W.later(0.05, () => { if (tgt.state === 'hit') { tgt.state = 'free'; tgt.stun = 0; } if (alive(src) && tgt.state !== 'dead') launchFist(tgt, { tgt: src, limb: 'R', reach: flatD(src.pos, tgt.pos) + 3, spd: 55, home: 14, maxT: 1.6, onHit: (f, fi) => strike(tgt, f, { dmg: 24, kb: 8, up: 3, stun: 0.7, ub: true }, fi.base) }); }, tgt);
+      }
+      o = Object.assign({}, o, { kb: (o.kb || 0) * 0.7, up: (o.up || 0) * 0.85 }); // corpo de borracha: amortece o empurrão
+    }
+    const r = hPrev2(tgt, o);
+    if (tgt && tgt.el === EL && (r === 'hit' || r === 'armor')) {
+      addTen(tgt, Math.min(12, (o.dmg || 0) * 0.35));
+      // quique: o golpe recebido vira impulso. Volta de pé na hora, salta para trás e arma o estilingue
+      if (tgt.buffs.rbBounceBack && o.src && o.src !== tgt && tgt.state !== 'dead') {
+        delete tgt.buffs.rbBounceBack; const src = o.src;
+        G.W.later(0.1, () => { if (tgt.state !== 'hit' && tgt.state !== 'down') return; tgt.state = 'free'; tgt.stun = 0; tgt.landed = true; tgt.inv = 0.3; const d = dirTo(src.pos, tgt.pos); tgt.vel.set(d.x * 15, Math.max(tgt.vel.y, 4), d.z * 15); tgt.addBuff('rbRecoil', 1.2); FX.text(tgt.pos.clone().setY(tgt.pos.y + 2.4), 'QUICOU!', 'parry'); boing(tgt.pos.clone().setY(1), 0.9); }, tgt);
+      }
+    }
+    return r;
+  };
+  const upd1 = FP.update;
+  FP.update = function (dt) {
+    if (this.el === EL && this.inp) {
+      const b = !!this.inp.block, edge = b && !this._rbBlk; this._rbBlk = b;
+      const ai = !(this.isP || this.pad || this.remote);
+      const stuck = (this.state === 'hit' && this.stun > 0.15) || (this.state === 'down' && !this.landed);
+      const want = ai ? stuck && tenOf(this) >= 50 && Math.random() < dt * 1.2 * (G.AI ? 0.5 + G.AI.diff * 0.4 : 1) : edge && stuck;
+      if (want && tenOf(this) >= 50) rbEscape(this);
+    }
+    return upd1.call(this, dt);
+  };
+  function rbEscape(c) {
+    c.buffs.rbTen.n -= 50;
+    c.state = 'free'; c.stun = 0; c.inv = 0.45; c.landed = true;
+    if (!c.grounded) { c.vel.y = Math.max(c.vel.y, 6); } c.vel.x *= 0.2; c.vel.z *= 0.2;
+    c.anim.play(G.CLIPS.dodgeB || c.anim.clip, { fade: 0.04 });
+    FX.text(c.pos.clone().setY(c.pos.y + 2.4), 'MOLA DE ESCAPE', 'parry'); boing(c.pos.clone().setY(1), 1); FX.ring(c.pos.clone().setY(0.1), 0.3, 3, 0.3, { color: CREAM });
+    for (const f of foes(c)) if (flatD(f.pos, c.pos) < 3.2) { const d = dirTo(c.pos, f.pos); G.hit(f, { src: c, dmg: 6, kb: 10, up: 3, dir: d, el: EL, ub: true, stun: 0.5, minor: true }); }
+    if (G.Net) G.Net.act(c, 'dodge', { x: 0, z: 0, v: 0 });
+  }
+  G.rbEscape = rbEscape;
+
+  // ZÍPER DE ÂNCORA: o punho agarra o alvo e o corpo se puxa até as costas dele, com um golpe que não dá para bloquear.
+  def('rbZip', (c, p) => {
+    const tgt = tgtOf(c, (p.reach || 12) + 1);
+    launchFist(c, { tgt, limb: 'R', reach: p.reach || 12, spd: 52, home: 16, onHit: (f) => {
+      if (c.state === 'hit' || c.state === 'dead') return 'miss';
+      const back = f.pos.clone().addScaledVector(dirTo(c.pos, f.pos), 1.3); inArena(back, 0.8);
+      const dd = flatD(c.pos, back), v = 34, t = Math.max(0.08, dd / v);
+      const dir = dirTo(c.pos, back);
+      c.dash = { rb: true, t, vel: dir.multiplyScalar(v), noGrav: true, trail: (g) => { if (Math.random() < 0.5) FX.streak(g.pos.clone().setY(g.pos.y + 1), c.dash ? c.dash.vel.clone().multiplyScalar(-1) : G.v3(), 1.5, { color: CREAM, life: 0.2 }); },
+        end: (g) => { g.yaw = Math.atan2(f.pos.x - g.pos.x, f.pos.z - g.pos.z); if (alive(f)) { const r = strike(g, f, Object.assign({ ub: true }, p, { dir: dirTo(g.pos, f.pos) }), g.pos); if (landed(r)) FX.text(f.pos.clone().setY(f.pos.y + 2.4), 'PELAS COSTAS', 'rubber'); } } };
+      snap(0.6); return 'hit';
+    } });
+  });
   // golpes da sinfonia final: puxa, rebate na membrana, rajada e o estalo final
   def('rbSymphony', (c, p) => {
     const tgt = tgtOf(c, 16); if (!tgt) return;

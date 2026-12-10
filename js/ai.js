@@ -95,7 +95,7 @@
     },
     deckFor(el) {
       const list = G.MOVELIST[el];
-      const by = (t) => list.filter((m) => m.type === t).map((m) => m.id);
+      const by = (t) => list.filter((m) => m.type === t && !m.aiSkip).map((m) => m.id); // aiSkip: golpes que a IA não sabe usar bem
       const pickN = (arr, n) => { const a = arr.slice(); const out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); return out; };
       return [...pickN(by('atk'), 3), ...pickN(by('ctl'), 2), ...pickN(by('def'), 1), ...pickN(by('mob'), 1), ...pickN(by('sup'), 1)];
     },

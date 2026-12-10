@@ -16,7 +16,7 @@
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
     omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
-    rubber: ['r01', 'r08', 'r23', 'r21', 'r33', 'r12', 'r29', 'r46'] };
+    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
 
   const UI = (G.UI = {
@@ -549,9 +549,9 @@
       if (p.el === 'heaven' && p.hvNat > 1) st.push('🕐 Aceleração natural ×' + p.hvNat.toFixed(2));
       if (G.TS && G.TS.frozen) st.push(G.tsFrozen(p) ? '⏱ Congelado' : '⏱ Tempo parado ' + Math.max(0, G.TS.t).toFixed(1) + 's');
       if (p.el === 'rubber') { // borracha: tensão acumulada e estados elásticos
-        const tn = G.rbTension ? Math.round(G.rbTension(p)) : 0; st.push((tn >= 100 ? '💥 TENSÃO MÁXIMA' : '➰ Tensão ' + tn + '%'));
+        const tn = G.rbTension ? Math.round(G.rbTension(p)) : 0; st.push((tn >= 100 ? '💥 TENSÃO MÁXIMA' : '➰ Tensão ' + tn + '%') + (tn >= 50 ? ' (K apanhando = escapar)' : ''));
         if (p.holdT > 0 && p.state === 'move' && p.move && p.move.hold && !p.holdDone) st.push('↔ Esticando ' + Math.round(Math.min(1, p.holdT / p.move.hold.max) * 100) + '%');
-        const B = p.buffs, nm = { rbBungee: 'Aparar elástico', rbAbsorb: 'Absorvendo', rbCounter: 'Revide pronto', rbSpring: 'Guarda de mola', rbFlow: 'Cancelamento elástico', rbBalloon: 'Balão', rbSerpent: 'Forma serpente', rbOver: 'Sobretensão', rbRecoil: 'Estilingue armado' };
+        const B = p.buffs, nm = { rbBungee: 'Aparar elástico', rbAbsorb: 'Absorvendo', rbCounter: 'Revide pronto', rbSpring: 'Guarda de mola', rbFlow: 'Cancelamento elástico', rbBalloon: 'Balão', rbSerpent: 'Forma serpente', rbOver: 'Sobretensão', rbRecoil: 'Estilingue armado', rbAnswer: 'Resposta pronta', rbBounceBack: 'Quique pronto' };
         for (const k in nm) if (B[k]) st.push('➰ ' + nm[k] + (k === 'rbSpring' ? ' ×' + B[k].n : ''));
       }
       if (p.rootT > 0) st.push('⛓ Preso'); if (p.slowT > 0) st.push('🐌 Lento'); if (p.sblindT > 0) st.push('😶‍🌫️ Cego');
