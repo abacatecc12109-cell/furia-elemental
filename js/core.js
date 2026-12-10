@@ -211,6 +211,7 @@ window.G = window.G || {};
         case 'roar': noise(0.9, 'lowpass', 600, 90, 1.2, 0.7 * vol, 0.04); tone(0.8, 90, 45, 0.45 * vol, 'sawtooth'); vox(0.7, 110, 70, 450, 0.25 * vol); break; // rugido do simbionte
         case 'clank': tone(0.12, 900, 600, 0.18 * vol, 'square'); noise(0.1, 'highpass', 4500, 2500, 1, 0.3 * vol, 0.002); tone(0.3, 2200, 2100, 0.06 * vol, 'sine'); break; // metal
         case 'boing': tone(0.35, 180, 620, 0.25 * vol, 'triangle'); noise(0.12, 'bandpass', 1200, 2400, 2, 0.15 * vol, 0.005); break; // teia elástica
+        case 'rbstretch': tone(0.22, 140, 90, 0.16 * vol, 'sawtooth'); tone(0.22, 210, 150, 0.08 * vol, 'triangle'); break; // borracha esticando (rangido)
       }
     },
   };

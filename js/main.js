@@ -205,6 +205,7 @@
     inp.block = !!(keys['k'] || keys['mouse2']);
     if (pressed['j'] || pressed['mouse0']) inp.atk = true;
     for (let i = 1; i <= 8; i++) if (pressed[String(i)]) { inp.cast = i - 1; inp.perfect = false; }
+    p.castHold = false; for (let i = 1; i <= 8; i++) if (keys[String(i)]) p.castHold = true; // segurar o número estica golpes com "hold"
     if (keys['q']) Cam.yawOff += 0.03; if (keys['e']) Cam.yawOff -= 0.03;
     if (!keys['q'] && !keys['e'] && !keys['mouse2']) Cam.yawOff *= 0.985;
   }

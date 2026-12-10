@@ -133,7 +133,7 @@
       if (this.sendT <= 0) {
         this.sendT = 0.05;
         const i = p.inp, r2 = (v) => Math.round(v * 100) / 100;
-        this.send({ t: 'in', r: G.UI.round, mx: r2(i.mx), mz: r2(i.mz), b: i.block ? 1 : 0, so: p.steerOn ? 1 : 0, sx: r2(p.steer.x), sz: r2(p.steer.z),
+        this.send({ t: 'in', r: G.UI.round, mx: r2(i.mx), mz: r2(i.mz), b: i.block ? 1 : 0, so: p.steerOn ? 1 : 0, hc: p.castHold ? 1 : 0, sx: r2(p.steer.x), sz: r2(p.steer.z),
           px: r2(p.pos.x), py: r2(p.pos.y), pz: r2(p.pos.z), vx: r2(p.vel.x), vy: r2(p.vel.y), vz: r2(p.vel.z), y: r2(p.yaw), hp: Math.round(p.hp), chi: Math.round(p.chi), st: p.state, o: G.coop && p.opp && p.opp.nid || 0 });
       }
       // aplica o amigo
@@ -141,7 +141,7 @@
       if (x) {
         const inp = e.inp;
         inp.mx = x.mx; inp.mz = x.mz; inp.block = !!x.b && e.state !== 'move';
-        e.steer.set(x.sx, 0, x.sz); e.steerOn = !!x.so;
+        e.steer.set(x.sx, 0, x.sz); e.steerOn = !!x.so; e.castHold = !!x.hc;
         if (G.coop && G.Coop.netRemote) G.Coop.netRemote(e, x); // campanha: alvo e "de pé" do amigo
         if (e.state !== 'dead') {
           // correção suave da posição (pula direto se ficou longe demais)

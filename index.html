@@ -62,6 +62,10 @@
   .pl.omni .chibar div { background:linear-gradient(90deg,#0e2a14,#3aff6a,#eaffee); }
   .callout.el-omni { color:#7aff9a; }
   .dmg.omni { color:#eaffee; text-shadow:0 0 8px #3aff6a, 0 2px 0 #0e2a14; }
+  .elcard.rubber { background:linear-gradient(160deg,#fff0d8,#f08a24 42%,#2b1a24); }
+  .pl.rubber .chibar div { background:linear-gradient(90deg,#3a1a24,#ff7aa8,#fff0d8); }
+  .callout.el-rubber { color:#ffb0c8; }
+  .dmg.rubber { color:#fff0d8; text-shadow:0 0 8px #ff7aa8, 0 2px 0 #3a1a24; }
   .dmg.causa { color:#ffd0c0; text-shadow:0 0 8px #c8283a, 0 2px 0 #2a0608; }
   #wxveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .6s; background:linear-gradient(180deg, rgba(20,28,44,.55), rgba(30,40,60,.25)); }
   .elcards { flex-wrap:wrap; justify-content:center; gap:18px; }
@@ -322,11 +326,12 @@
     <button class="elcard causa" data-el="causa"><span class="glyph">⚠</span><h2>CAUSALIDADE</h2><p>Quem te persegue sofre calamidades. Objetos caem do alto, o chão treme, golpes voltam para quem bateu, o destino é fixado e as consequências são adiadas.</p></button>
     <button class="elcard volt" data-el="volt"><span class="glyph">⚡</span><h2>ELETRICIDADE</h2><p>Raios rápidos e em cadeia, passo-relâmpago, paralisia, torres tesla, ímãs, reflexo automático e o julgamento do céu.</p></button>
     <button class="elcard omni" data-el="omni"><span class="glyph">⌚</span><h2>OMNITRIX</h2><p>O relógio alienígena: cada golpe vira um herói diferente — Chama, XLR8, Diamante, Quatro Braços, Lobisomem, Múmia, Frankenstrike, Insectóide, Ultra-T, Bala de Canhão, Alien X e Atômico X.</p></button>
+    <button class="elcard rubber" data-el="rubber"><span class="glyph">➰</span><h2>BORRACHA</h2><p>Corpo elástico com mira travada: segure o botão para esticar o golpe e enganar quem dá parry cedo. Membranas de rebote, estilingue pela arena, tensão acumulada e punhos gigantes.</p></button>
   </div>
   <div id="netSel" class="hidden" style="font-size:16px">Online contra seu amigo: cada um escolhe o seu elemento.</div>
   <div id="localSel" class="hidden" style="font-size:16px">O Jogador 1 escolhe primeiro e monta as dobras. Depois é a vez do Jogador 2. Tudo com o mouse.</div>
   <div id="coopInfo" class="hidden panel" style="text-align:center;margin-top:6px"><b style="color:var(--gold);font-size:18px">Campanha em Dupla</b> · 7 capítulos · 30 fases · 7 chefes · Jogador 1 no teclado, Jogador 2 no controle<br><span id="coopProg"></span> <button class="btn ghost small" id="coopReset" style="margin:6px 0 0 10px">Recomeçar do zero</button></div>
-  <div class="opps"><span id="oppLbl">Oponente:</span> <button class="opp on" data-o="rand">Aleatório</button><button class="opp" data-o="earth">Terra</button><button class="opp" data-o="air">Ar</button><button class="opp" data-o="fire">Fogo</button><button class="opp" data-o="water">Água</button><button class="opp" data-o="smoke">Fumaça</button><button class="opp" data-o="star">Estrela</button><button class="opp" data-o="web">Teia</button><button class="opp" data-o="lapse">Lapso</button><button class="opp" data-o="heaven">Céu</button><button class="opp" data-o="umbra">Sombra</button><button class="opp" data-o="weather">Clima</button><button class="opp" data-o="causa">Causalidade</button><button class="opp" data-o="volt">Eletricidade</button><button class="opp" data-o="omni">Omnitrix</button><button class="opp" data-o="same">Mesmo elemento</button></div>
+  <div class="opps"><span id="oppLbl">Oponente:</span> <button class="opp on" data-o="rand">Aleatório</button><button class="opp" data-o="earth">Terra</button><button class="opp" data-o="air">Ar</button><button class="opp" data-o="fire">Fogo</button><button class="opp" data-o="water">Água</button><button class="opp" data-o="smoke">Fumaça</button><button class="opp" data-o="star">Estrela</button><button class="opp" data-o="web">Teia</button><button class="opp" data-o="lapse">Lapso</button><button class="opp" data-o="heaven">Céu</button><button class="opp" data-o="umbra">Sombra</button><button class="opp" data-o="weather">Clima</button><button class="opp" data-o="causa">Causalidade</button><button class="opp" data-o="volt">Eletricidade</button><button class="opp" data-o="omni">Omnitrix</button><button class="opp" data-o="rubber">Borracha</button><button class="opp" data-o="same">Mesmo elemento</button></div>
   <button class="btn ghost small" id="selBack" style="margin-top:14px">Voltar</button>
 </div>
 
@@ -365,7 +370,7 @@
 <div id="deck" class="screen hidden">
   <div class="dkTop">
     <h1 id="dkTitle">Monte seu deck</h1>
-    <div class="btabs"><button class="btab on" data-el="earth">Terra</button><button class="btab" data-el="air">Ar</button><button class="btab" data-el="fire">Fogo</button><button class="btab" data-el="water">Água</button><button class="btab" data-el="smoke">Fumaça</button><button class="btab" data-el="star">Estrela</button><button class="btab" data-el="web">Teia</button><button class="btab" data-el="lapse">Lapso</button><button class="btab" data-el="heaven">Céu</button><button class="btab" data-el="umbra">Sombra</button><button class="btab" data-el="weather">Clima</button><button class="btab" data-el="causa">Causalidade</button><button class="btab" data-el="volt">Eletricidade</button><button class="btab" data-el="omni">Omnitrix</button></div>
+    <div class="btabs"><button class="btab on" data-el="earth">Terra</button><button class="btab" data-el="air">Ar</button><button class="btab" data-el="fire">Fogo</button><button class="btab" data-el="water">Água</button><button class="btab" data-el="smoke">Fumaça</button><button class="btab" data-el="star">Estrela</button><button class="btab" data-el="web">Teia</button><button class="btab" data-el="lapse">Lapso</button><button class="btab" data-el="heaven">Céu</button><button class="btab" data-el="umbra">Sombra</button><button class="btab" data-el="weather">Clima</button><button class="btab" data-el="causa">Causalidade</button><button class="btab" data-el="volt">Eletricidade</button><button class="btab" data-el="omni">Omnitrix</button><button class="btab" data-el="rubber">Borracha</button></div>
     <button class="ftab on" data-f="all">Todas</button><button class="ftab" data-f="atk">Ataque</button><button class="ftab" data-f="ctl">Controle</button><button class="ftab" data-f="def">Defesa</button><button class="ftab" data-f="mob">Mobilidade</button><button class="ftab" data-f="sup">Supremas</button>
   </div>
   <div id="cards"></div>
@@ -442,7 +447,7 @@
 <script type="module">
   import * as THREE from 'three';
   window.THREE = THREE;
-  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'gesture', 'moves-earth', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
+  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'gesture', 'moves-earth', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
   for (const f of files) {
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
   }
