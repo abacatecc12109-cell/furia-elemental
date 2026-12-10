@@ -1,8 +1,8 @@
 // CAMPANHA EM DUPLA
 // Jogador 1 (teclado) + Jogador 2 (controle) na MESMA tela (sem dividir), contra hordas de dobradores fracos
-// (no máximo 3 de cada vez, cada um focando um jogador — às vezes 2 contra 1) e 7 chefes com padrões de ataque
+// (no máximo 3 de cada vez, cada um focando um jogador — às vezes 2 contra 1) e 14 chefes (um por estilo) com padrões de ataque
 // (balas em anel, espirais, raios que giram, chuva com aviso no chão, investidas, ondas de choque, invocações).
-// 7 capítulos · 30 fases + 7 chefes. A dupla tem 3 vidas: se os DOIS caírem ao mesmo tempo perde 1 vida e repete
+// 14 capítulos (cada um com mapa próprio, ver coop-maps.js) · 43 fases + 14 chefes, cada chefe com um golpe exclusivo. A dupla tem 3 vidas: se os DOIS caírem ao mesmo tempo perde 1 vida e repete
 // a fase; sem vidas, a campanha volta do começo. Um jogador caído levanta se o parceiro ficar perto dele.
 (function () {
   const T = THREE, FX = G.FX;
@@ -13,45 +13,87 @@
   const flatD = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
   // ---------------- Capítulos ----------------
+  // um capítulo (com mapa e chefe próprios) para cada um dos 14 estilos; o último (Lapso) mistura todos
   const CH = [
-    { n: 'Vale de Pedra', el: 'earth', mix: ['earth'], stages: 4, fog: 0xe9d9bc, boss: 'golem' },
-    { n: 'Lagoa Congelada', el: 'water', mix: ['earth'], stages: 4, fog: 0xcfe2ef, boss: 'mares' },
-    { n: 'Cratera em Brasa', el: 'fire', mix: ['earth', 'water'], stages: 4, fog: 0xf0c4a4, boss: 'brasa' },
-    { n: 'Picos do Vento', el: 'air', mix: ['fire', 'water'], stages: 4, fog: 0xe4f2f6, boss: 'monge' },
-    { n: 'Pântano de Cinzas', el: 'smoke', mix: ['air', 'fire', 'earth'], stages: 5, fog: 0xbab2c4, boss: 'semrosto' },
-    { n: 'Ninho de Seda', el: 'web', mix: ['smoke', 'air', 'water'], stages: 5, fog: 0xd8d0d8, boss: 'tecela' },
-    { n: 'Fenda do Tempo', el: null, mix: ['earth', 'water', 'fire', 'air', 'smoke', 'web'], stages: 4, fog: 0xd8a8b0, boss: 'imperador' },
+    { n: 'Vale de Pedra', el: 'earth', mix: ['earth'], stages: 3, fog: 0xe9d9bc, boss: 'golem' },
+    { n: 'Lagoa Congelada', el: 'water', mix: ['earth'], stages: 3, fog: 0xcfe2ef, boss: 'mares' },
+    { n: 'Cratera em Brasa', el: 'fire', mix: ['earth', 'water'], stages: 3, fog: 0xf0c4a4, boss: 'brasa' },
+    { n: 'Picos do Vento', el: 'air', mix: ['fire', 'water'], stages: 3, fog: 0xe4f2f6, boss: 'monge' },
+    { n: 'Pântano de Cinzas', el: 'smoke', mix: ['air', 'fire', 'earth'], stages: 3, fog: 0xbab2c4, boss: 'semrosto' },
+    { n: 'Ninho de Seda', el: 'web', mix: ['smoke', 'air', 'water'], stages: 3, fog: 0xd8d0d8, boss: 'tecela' },
+    { n: 'Observatório Estelar', el: 'star', mix: ['web', 'smoke', 'fire'], stages: 3, fog: 0x1a1d33, boss: 'punho' },
+    { n: 'Torres Trovejantes', el: 'volt', mix: ['star', 'air', 'water'], stages: 3, fog: 0x5a6070, boss: 'trovao' },
+    { n: 'Planalto da Tempestade', el: 'weather', mix: ['volt', 'water', 'air'], stages: 3, fog: 0x8a96a6, boss: 'tormenta' },
+    { n: 'Bosque Eclipsado', el: 'umbra', mix: ['weather', 'smoke', 'star'], stages: 3, fog: 0x2a2236, boss: 'eclipse' },
+    { n: 'Biblioteca do Destino', el: 'causa', mix: ['umbra', 'web', 'volt'], stages: 3, fog: 0xd8c8b8, boss: 'destino' },
+    { n: 'Santuário Celeste', el: 'heaven', mix: ['causa', 'star', 'weather'], stages: 3, fog: 0xf2f6ff, boss: 'celeste' },
+    { n: 'Cratera do Meteoro', el: 'omni', mix: ['heaven', 'umbra', 'causa', 'volt'], stages: 3, fog: 0xb8d0b0, boss: 'formas' },
+    { n: 'Fenda do Tempo', el: 'lapse', mix: ['earth', 'water', 'fire', 'air', 'smoke', 'web', 'star', 'volt', 'weather', 'umbra', 'causa', 'heaven', 'omni'], stages: 4, fog: 0xd8a8b0, boss: 'imperador', final: true },
   ];
+  const LAST = CH.length - 1;
   // ---------------- Chefes ----------------
   // ph = padrões de cada fase da luta (vida >66%, >33%, resto); iv = intervalo entre padrões
+  // cada chefe tem um golpe exclusivo (o primeiro nome em MAIÚSCULAS na lista "sig" é anunciado na tela)
   const BOSS = {
     golem: { n: 'Golem Ancião', el: 'earth', look: 'earth2', scale: 1.75, hp: 4200, col: 0xd9a45a, tint: 0x6b4a20, minEl: 'earth', dmg: -0.25, iv: [3.4, 2.8, 2.1],
-      ph: [['rain', 'fan', 'shock'], ['rain', 'fan', 'shock2', 'summon', 'shock'], ['rain', 'shock2', 'spiral', 'fan2', 'summon']] },
-    mares: { n: 'Senhora das Marés', el: 'water', look: 'water2', scale: 1.6, hp: 5200, col: 0x7fd4ff, tint: 0x2a6fd0, minEl: 'water', dmg: -0.2, iv: [3.2, 2.6, 2.0],
-      ph: [['ring', 'fan', 'spiral'], ['ring', 'spiral', 'homing', 'summon', 'shock'], ['ring2', 'spiral2', 'homing', 'rain', 'summon']] },
-    brasa: { n: 'General Brasa', el: 'fire', look: 'fire2', scale: 1.65, hp: 6200, col: 0xff7a2a, tint: 0xff4a10, minEl: 'fire', dmg: -0.15, iv: [3.0, 2.4, 1.9],
-      ph: [['fan', 'beam', 'rain'], ['fan2', 'beam', 'rain', 'charge', 'summon'], ['beam2', 'rain', 'fan2', 'charge', 'spiral']] },
-    monge: { n: 'Monge da Tempestade', el: 'air', look: 'air2', scale: 1.55, hp: 6800, col: 0xe6fbff, tint: 0x88e6ff, minEl: 'air', dmg: -0.1, iv: [2.8, 2.3, 1.8],
-      ph: [['spiral', 'charge', 'ring'], ['spiral2', 'charge', 'ring', 'shock', 'summon'], ['spiral2', 'charge3', 'ring2', 'beam', 'summon']] },
-    semrosto: { n: 'O Sem-Rosto', el: 'smoke', look: 'smoke2', scale: 1.6, hp: 7600, col: 0xb4a8e0, tint: 0x302840, minEl: 'smoke', dmg: -0.05, iv: [2.8, 2.2, 1.7],
-      ph: [['blink', 'ring', 'homing'], ['blink', 'ring', 'homing', 'summon', 'rain'], ['blink', 'ring2', 'homing', 'spiral2', 'summon', 'beam']] },
-    tecela: { n: 'Rainha Tecelã', el: 'web', look: 'web2', scale: 1.7, hp: 8600, col: 0xf4f4ff, tint: 0x101018, minEl: 'web', dmg: 0, iv: [2.6, 2.1, 1.6],
-      ph: [['webrain', 'fan', 'summon'], ['webrain', 'fan2', 'summon', 'beam', 'charge'], ['webrain', 'fan2', 'summon', 'beam2', 'spiral2', 'charge']] },
+      ph: [['rain', 'fan', 'shock', 'avalanche'], ['rain', 'fan', 'shock2', 'summon', 'avalanche'], ['rain', 'shock2', 'spiral', 'fan2', 'summon', 'avalanche']] },
+    mares: { n: 'Senhora das Marés', el: 'water', look: 'water2', scale: 1.6, hp: 4700, col: 0x7fd4ff, tint: 0x2a6fd0, minEl: 'water', dmg: -0.22, iv: [3.2, 2.6, 2.0],
+      ph: [['ring', 'fan', 'spiral', 'maremoto'], ['ring', 'spiral', 'homing', 'summon', 'maremoto'], ['ring2', 'spiral2', 'homing', 'rain', 'summon', 'maremoto']] },
+    brasa: { n: 'General Brasa', el: 'fire', look: 'fire2', scale: 1.65, hp: 5200, col: 0xff7a2a, tint: 0xff4a10, minEl: 'fire', dmg: -0.19, iv: [3.0, 2.4, 1.9],
+      ph: [['fan', 'beam', 'rain', 'trilha'], ['fan2', 'beam', 'rain', 'charge', 'summon', 'trilha'], ['beam2', 'rain', 'fan2', 'charge', 'spiral', 'trilha']] },
+    monge: { n: 'Monge da Tempestade', el: 'air', look: 'air2', scale: 1.55, hp: 5700, col: 0xe6fbff, tint: 0x88e6ff, minEl: 'air', dmg: -0.16, iv: [2.8, 2.3, 1.8],
+      ph: [['spiral', 'charge', 'ring', 'tornado'], ['spiral2', 'charge', 'ring', 'shock', 'summon', 'tornado'], ['spiral2', 'charge3', 'ring2', 'beam', 'summon', 'tornado']] },
+    semrosto: { n: 'O Sem-Rosto', el: 'smoke', look: 'smoke2', scale: 1.6, hp: 6200, col: 0xb4a8e0, tint: 0x302840, minEl: 'smoke', dmg: -0.13, iv: [2.8, 2.2, 1.7],
+      ph: [['blink', 'ring', 'homing', 'sosias'], ['blink', 'ring', 'homing', 'summon', 'rain', 'sosias'], ['blink', 'ring2', 'homing', 'spiral2', 'summon', 'beam', 'sosias']] },
+    tecela: { n: 'Rainha Tecelã', el: 'web', look: 'web2', scale: 1.7, hp: 6800, col: 0xf4f4ff, tint: 0x101018, minEl: 'web', dmg: -0.1, iv: [2.6, 2.1, 1.6],
+      ph: [['webrain', 'fan', 'summon', 'tear'], ['webrain', 'fan2', 'summon', 'beam', 'charge', 'tear'], ['webrain', 'fan2', 'summon', 'beam2', 'spiral2', 'charge', 'tear']] },
+    punho: { n: 'Punho Estelar', el: 'star', look: 'star2', scale: 1.65, hp: 7300, col: 0xb48cff, tint: 0x3b2c6a, minEl: 'star', dmg: -0.08, iv: [2.7, 2.2, 1.7],
+      ph: [['fan', 'charge', 'ring', 'rajada'], ['fan2', 'charge', 'homing', 'summon', 'rajada'], ['fan2', 'charge3', 'ring2', 'summon', 'rajada', 'spiral']] },
+    trovao: { n: 'Barão Trovão', el: 'volt', look: 'volt2', scale: 1.6, hp: 7800, col: 0xfff27a, tint: 0x3aa8ff, minEl: 'volt', dmg: -0.06, iv: [2.6, 2.1, 1.6],
+      ph: [['charge', 'fan', 'beam', 'relampago'], ['charge3', 'beam', 'fan2', 'summon', 'relampago'], ['charge3', 'beam2', 'spiral2', 'summon', 'relampago', 'homing']] },
+    tormenta: { n: 'Rainha Tormenta', el: 'weather', look: 'weather2', scale: 1.65, hp: 8300, col: 0x9ad0ff, tint: 0x2c3e5c, minEl: 'weather', dmg: -0.04, iv: [2.6, 2.1, 1.6],
+      ph: [['rain', 'spiral', 'ring', 'granizo'], ['rain', 'spiral2', 'tempestade', 'summon', 'granizo'], ['tempestade', 'spiral2', 'ring2', 'summon', 'granizo', 'beam']] },
+    eclipse: { n: 'O Eclipse', el: 'umbra', look: 'umbra2', scale: 1.7, hp: 8800, col: 0x9a6cff, tint: 0x15121c, minEl: 'umbra', dmg: -0.02, iv: [2.5, 2.0, 1.55],
+      ph: [['blink', 'homing', 'fan', 'jaula'], ['blink', 'homing', 'jaula', 'summon', 'ring2'], ['blink', 'jaula', 'spiral2', 'summon', 'beam2', 'homing']] },
+    destino: { n: 'Arauto do Destino', el: 'causa', look: 'causa2', scale: 1.65, hp: 9300, col: 0xff5a3a, tint: 0x8a1020, minEl: 'causa', dmg: 0, iv: [2.5, 2.0, 1.5],
+      ph: [['fan', 'ring', 'rain', 'eco'], ['fan2', 'eco', 'ring2', 'summon', 'homing'], ['eco', 'fan2', 'spiral2', 'summon', 'beam2', 'charge']] },
+    celeste: { n: 'Sacerdote Celeste', el: 'heaven', look: 'heaven2', scale: 1.7, hp: 9900, col: 0xbff7d8, tint: 0x2a7a4a, minEl: 'heaven', dmg: 0.02, iv: [2.4, 1.95, 1.5],
+      ph: [['ring', 'spiral', 'beam', 'aceleracao'], ['ring2', 'aceleracao', 'beam2', 'summon', 'charge'], ['aceleracao', 'spiral2', 'beam4', 'summon', 'ring2', 'charge3']] },
+    formas: { n: 'Mestre das Formas', el: 'omni', look: 'omni2', scale: 1.65, hp: 10600, col: 0x3aff6a, tint: 0x0a3a1a, minEl: 'omni', dmg: 0.03, iv: [2.4, 1.9, 1.45],
+      ph: [['fan', 'shock', 'charge', 'transformar'], ['transformar', 'fan2', 'shock2', 'summon', 'homing'], ['transformar', 'beam2', 'spiral2', 'summon', 'charge3', 'rain']] },
     imperador: { n: 'Imperador Rubro', el: 'lapse', look: 'lapse2', scale: 1.75, hp: 11500, col: 0xff3050, tint: 0x7a0a20, minEl: null, dmg: 0.05, iv: [2.4, 1.9, 1.4],
-      ph: [['spiral', 'rain', 'fan2', 'charge'], ['spiral2', 'beam2', 'rain', 'summon', 'ring2', 'charge'], ['spiral2', 'beam4', 'rain', 'ring2', 'summon', 'charge3', 'homing']] },
+      ph: [['spiral', 'rain', 'fan2', 'charge', 'apagar'], ['spiral2', 'beam2', 'rain', 'summon', 'ring2', 'charge', 'apagar'], ['spiral2', 'beam4', 'rain', 'ring2', 'summon', 'charge3', 'homing', 'apagar']] },
   };
+  // nome dos golpes exclusivos (aparece na tela quando o chefe usa)
+  const SIG = { avalanche: 'AVALANCHE!', maremoto: 'MAREMOTO!', trilha: 'TRILHA DE MAGMA!', tornado: 'TORNADO FURIOSO!', sosias: 'SÓSIAS DE FUMAÇA!', tear: 'TEAR MORTAL!',
+    rajada: 'RAJADA ESTELAR!', relampago: 'RELÂMPAGO EM CADEIA!', granizo: 'CHUVA DE GRANIZO!', tempestade: 'OLHO DA TEMPESTADE!', jaula: 'JAULA DE SOMBRAS!',
+    eco: 'ECO DO DESTINO!', aceleracao: 'ACELERAÇÃO CELESTE!', transformar: 'TRANSFORMAÇÃO!', apagar: 'APAGAR O TEMPO!' };
   // lista de encontros: fases do capítulo e, no fim, o chefe
   const ENC = [];
   { let s = 0; CH.forEach((c, ci) => { for (let k = 0; k < c.stages; k++) ENC.push({ kind: 'horde', ci, k, s: s++ }); ENC.push({ kind: 'boss', ci, bi: ci, s: s - 1 }); }); }
+  const NST = ENC.filter((e) => e.kind === 'horde').length; // total de fases (sem contar chefes)
+  // saves antigos (7 capítulos, 30 fases): converte a posição para a campanha nova
+  const OLD = [[0, 4], [1, 4], [2, 4], [3, 4], [4, 5], [5, 5], [LAST, 4]];
+  function migrate(idx) {
+    let i = 0;
+    for (const [ci, n] of OLD) {
+      for (let k = 0; k <= n; k++, i++) if (i === idx) {
+        const boss = k === n, st = CH[ci].stages;
+        return ENC.findIndex((e) => e.ci === ci && (boss ? e.kind === 'boss' : e.kind === 'horde' && e.k === Math.min(k, st - 1)));
+      }
+    }
+    return 0;
+  }
 
-  // dificuldade de cada fase (s = 0..29): inimigos fracos, mas muitos e cada vez mais espertos
-  const cfgFor = (s) => ({
+  // dificuldade de cada fase: inimigos fracos, mas muitos e cada vez mais espertos
+  // (a curva é a mesma de antes, quando eram 30 fases: s vai de 0 a 29 ao longo da campanha inteira)
+  const cfgFor = (s0) => { const s = s0 * 29 / Math.max(1, NST - 1); return {
     count: Math.round(9 + s * 0.55), max: s === 0 ? 2 : 3,
     hp: 240 + s * 10, mul: 0.42 + s * 0.012,
     lv: s < 5 ? 0 : s < 15 ? 1 : 2,
     elite: s < 6 ? 0 : 0.1 + s * 0.006,
     gang: 0.18 + s * 0.012, // chance de 2 contra 1
-  });
+  }; };
   // deck simples: só ataques baratos (e um controle para os de elite)
   function minionDeck(el, elite) {
     const L = G.MOVELIST[el] || [];
@@ -67,7 +109,7 @@
   const BGEO = new T.SphereGeometry(1, 10, 8); BGEO.userData.keep = true;
   const BMAT = {};
   const bmat = (c) => BMAT[c] || (BMAT[c] = new T.MeshBasicMaterial({ color: c }));
-  const ELFX = (el, p, n) => { if (el === 'lapse') { FX.glow(p, n, { color: 0xe0203e, speed: 4 }); FX.glow(p, 4, { color: 0xffffff, size: 0.16, speed: 3 }); } else FX.elBurst(el, p, n, {}); };
+  const ELFX = (el, p, n) => { if (!/^(earth|air|fire|water|smoke|web|lapse)$/.test(el)) { FX.glow(p, n, { color: FX.elCol(el === 'omni' ? 'heaven' : el), speed: 4 }); } else if (el === 'lapse') { FX.glow(p, n, { color: 0xe0203e, speed: 4 }); FX.glow(p, 4, { color: 0xffffff, size: 0.16, speed: 3 }); } else FX.elBurst(el, p, n, {}); };
 
   class Bullet {
     constructor(o) {
@@ -188,11 +230,12 @@
 
   // jato de balas que gira (espiral)
   class Emitter {
-    constructor(o) { Object.assign(this, { dur: 2.6, rate: 0.09, arms: 2, rot: 2.4, spd: 9, a: Math.random() * 6.28, acc2: 0, coopHaz: true }, o); }
+    constructor(o) { Object.assign(this, { dur: 2.6, rate: 0.09, arms: 2, rot: 2.4, spd: 9, a: Math.random() * 6.28, acc2: 0, racc: 0, bacc: 0, coopHaz: true }, o); }
     update(dt) {
       this.t += dt; const b = this.owner; if (!alive(b)) return false;
+      this.rot += this.racc * dt * Math.sign(this.rot); // racc: o giro vai acelerando
       this.a += this.rot * dt; this.acc2 -= dt;
-      if (this.acc2 <= 0) { this.acc2 = this.rate; for (let i = 0; i < this.arms; i++) Co.shoot(b, this.a + (i / this.arms) * Math.PI * 2, this.spd, { r: 0.3 }); G.SFX.play('tick', 0.25); }
+      if (this.acc2 <= 0) { this.acc2 = this.rate; for (let i = 0; i < this.arms; i++) Co.shoot(b, this.a + (i / this.arms) * Math.PI * 2, this.spd, { r: 0.3, acc: this.bacc || undefined }); G.SFX.play('tick', 0.25); }
       return this.t < this.dur;
     }
   }
@@ -254,7 +297,11 @@
     const c = G.BASIC[b.el]; if (c && c.length) b.anim.play(c[G.randi(0, c.length - 1)].clip, { fade: 0.08, speed: 0.7 });
     FX.glow(b.pos.clone().setY(1.6 * b.def.scale), 14, { color: b.def.col, speed: 4 }); G.SFX.play('chi');
   };
-  const tierDmg = (b, base) => Math.round(base * (1 + (b.bi || 0) * 0.08));
+  const tierDmg = (b, base) => Math.round(base * (1 + (b.bi || 0) * 6 / LAST * 0.08)); // mesmo ganho de antes do 1º ao último chefe
+  // tiro solto de qualquer ponto (para golpes que não saem do corpo do chefe)
+  const shotAt = (b, pos, vel, o = {}) => G.W.add(new Bullet(Object.assign({ owner: b, pos: pos.clone(), vel, col: b.def.col, el: b.def.el, dmg: tierDmg(b, 42) }, o)));
+  const inArena = (v, m = 1) => { const r = Math.hypot(v.x, v.z); if (r > G.ARENA_R - m) v.multiplyScalar((G.ARENA_R - m) / r); return v; };
+  const blastAt = (b, pos, o = {}) => G.W.add(new Blast(Object.assign({ owner: b, pos: inArena(pos.clone().setY(0)), r: 2.2, delay: 1.1, dmg: tierDmg(b, 70), el: b.def.el, col: b.def.col, up: 7 }, o)));
   const PAT = {
     ring(b, off) { tele(b); Co.later(0.45, () => { if (!alive(b)) return; const n = 14 + b.phase * 4, a0 = (off || 0) + Math.random() * 6.28; for (let i = 0; i < n; i++) Co.shoot(b, a0 + (i / n) * Math.PI * 2, 8.5 + b.phase * 1.5); G.SFX.play('boom', 0.5); }); return 0.8; },
     ring2(b) { PAT.ring(b); Co.later(0.8, () => alive(b) && PAT.ring(b, 0.12)); return 1.3; },
@@ -298,6 +345,133 @@
       });
       return 0.8;
     },
+
+    // ----- golpes exclusivos de cada chefe -----
+    // Golem: pedregulhos enormes caem em cima de cada jogador (círculo grande, demora mais, dói muito)
+    avalanche(b) {
+      tele(b); FX.shake(0.4); G.SFX.play('rumble');
+      for (const p of players()) if (alive(p)) {
+        blastAt(b, p.pos.clone().addScaledVector(p.vel, 0.4), { r: 3.4, delay: 1.5, dmg: tierDmg(b, 95), up: 9 });
+        for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28; Co.later(0.5 + i * 0.25, () => alive(b) && blastAt(b, tv.set(p.pos.x + Math.cos(a) * 4, 0, p.pos.z + Math.sin(a) * 4), { r: 1.6, delay: 1, dmg: tierDmg(b, 50) })); }
+      }
+      return 1.4;
+    },
+    // Marés: três ondas no chão (pule!) e um anel de gotas que gelam
+    maremoto(b) {
+      tele(b);
+      for (let i = 0; i < 3; i++) Co.later(0.4 + i * 0.55, () => { if (!alive(b)) return; G.W.add(new Shock({ owner: b, c: b.pos, dmg: tierDmg(b, 55), el: 'water', col: 0x7fd4ff, spd: 9 })); G.SFX.play('splash', 0.8); });
+      Co.later(1.9, () => { if (!alive(b)) return; const n = 18; for (let i = 0; i < n; i++) Co.shoot(b, (i / n) * 6.283, 7.5, { chill: 1.5, r: 0.38 }); });
+      return 2.4;
+    },
+    // Brasa: uma trilha de explosões de magma anda do chefe até cada jogador
+    trilha(b) {
+      tele(b);
+      for (const p of players()) if (alive(p)) {
+        const from = b.pos.clone(), to = p.pos.clone(), n = Math.max(4, Math.round(flatD(from, to) / 2.2));
+        for (let i = 1; i <= n + 2; i++) { const k = i / n; Co.later(i * 0.12, () => alive(b) && blastAt(b, from.clone().lerp(to, k).setY(0), { r: 1.5, delay: 0.75, dmg: tierDmg(b, 55), up: 5 })); }
+      }
+      return 1.3;
+    },
+    // Monge: dois tornados grandes e lentos que perseguem os jogadores e jogam para cima
+    tornado(b) {
+      tele(b); G.SFX.play('whoosh');
+      Co.later(0.4, () => { if (!alive(b)) return; for (const p of players()) if (alive(p)) Co.shoot(b, aimAt(b, p), 4.2, { home: 1.1, life: 6.5, r: 0.95, dmg: tierDmg(b, 60), up: 9, kb: 3 }); });
+      return 1.0;
+    },
+    // Sem-Rosto: três sósias de fumaça aparecem em volta e atiram ao mesmo tempo
+    sosias(b) {
+      G.SFX.play('poof');
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * 6.283 + Math.random(), c = inArena(G.v3(Math.cos(a) * 9, 0, Math.sin(a) * 9), 2);
+        FX.smoke(c.clone().setY(1), 14, { spread: 1.4, size: 1 });
+        Co.later(0.6, () => {
+          if (!alive(b)) return;
+          const t = players().filter(alive).sort((x, y) => flatD(x.pos, c) - flatD(y.pos, c))[0]; if (!t) return;
+          const a0 = Math.atan2(t.pos.x - c.x, t.pos.z - c.z), o = c.clone().setY(1.1);
+          for (let k = -2; k <= 2; k++) { const aa = a0 + k * 0.22; shotAt(b, o, new T.Vector3(Math.sin(aa) * 12, 0, Math.cos(aa) * 12), { r: 0.36 }); }
+          FX.smoke(o, 8, { spread: 1, size: 0.8 });
+        });
+      }
+      return 1.2;
+    },
+    // Tecelã: fios giram em volta dela enquanto teias prendem o chão embaixo dos jogadores
+    tear(b) {
+      tele(b);
+      for (let i = 0; i < 3; i++) G.W.add(new Beam({ owner: b, a: (i / 3) * 6.283, w: 0.55, warm: 1.0, dur: 3.2, dmg: tierDmg(b, 18), el: 'web', col: 0xf4f4ff }));
+      Co.later(0.8, () => { if (!alive(b)) return; for (const p of players()) if (alive(p)) blastAt(b, p.pos, { r: 2, delay: 1.1, dmg: tierDmg(b, 40), root: 1.4, up: 0 }); });
+      return 4.3;
+    },
+    // Punho Estelar: uma rajada de socos (balas rápidas e curtas) em leque contra um jogador
+    rajada(b) {
+      const t = tgtOf(b); tele(b);
+      for (let i = 0; i < 16; i++) Co.later(0.35 + i * 0.07, () => { if (!alive(b) || !alive(t)) return; const a = aimAt(b, t) + G.rand(-0.35, 0.35); Co.shoot(b, a, 20, { r: 0.32, life: 0.9, dmg: tierDmg(b, 20), kb: 2, up: 0 }); G.SFX.play('hit', 0.25); });
+      return 1.6;
+    },
+    // Barão Trovão: raios retos travam em cada jogador por um instante e disparam
+    relampago(b) {
+      tele(b);
+      for (const p of players()) if (alive(p)) G.W.add(new Beam({ owner: b, a: aimAt(b, p), w: 0, warm: 0.7, dur: 0.45, dmg: tierDmg(b, 45), el: 'volt', col: 0xfff27a }));
+      Co.later(1.3, () => { if (!alive(b)) return; for (const p of players()) if (alive(p)) G.W.add(new Beam({ owner: b, a: aimAt(b, p), w: 0, warm: 0.5, dur: 0.4, dmg: tierDmg(b, 45), el: 'volt', col: 0xfff27a })); });
+      return 2.4;
+    },
+    // Tormenta: granizo cai do céu em cima dos jogadores (e gela)
+    granizo(b) {
+      tele(b);
+      for (let i = 0; i < 14 + b.phase * 4; i++) Co.later(0.3 + i * 0.09, () => {
+        if (!alive(b)) return;
+        const p = G.pick(players().filter(alive)); if (!p) return;
+        const x = inArena(G.v3(p.pos.x + G.rand(-3, 3), 0, p.pos.z + G.rand(-3, 3)));
+        shotAt(b, x.setY(11), new T.Vector3(0, -15, 0), { r: 0.42, chill: 1.2, dmg: tierDmg(b, 30), kb: 2, up: 0 });
+      });
+      return 1.6;
+    },
+    // Tormenta: raios caem por toda a arena (os círculos avisam)
+    tempestade(b) {
+      tele(b); G.SFX.play('zap');
+      for (let i = 0; i < 12 + b.phase * 3; i++) Co.later(i * 0.12, () => { if (!alive(b)) return; const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * (G.ARENA_R - 1.5); blastAt(b, G.v3(Math.cos(a) * d, 0, Math.sin(a) * d), { r: 1.7, delay: 0.9, dmg: tierDmg(b, 60), col: 0xfff27a, el: 'volt' }); });
+      return 1.8;
+    },
+    // Eclipse: um anel de sombras se fecha em volta de cada jogador (só um lado fica aberto)
+    jaula(b) {
+      tele(b);
+      for (const p of players()) if (alive(p)) {
+        const c = p.pos.clone(), gap = Math.random() * 6.28, n = 8;
+        for (let i = 0; i < n; i++) { const a = gap + ((i + 1) / (n + 1)) * 6.283; blastAt(b, G.v3(c.x + Math.cos(a) * 3, 0, c.z + Math.sin(a) * 3), { r: 1.35, delay: 1.3, dmg: tierDmg(b, 55) }); }
+        Co.later(1.4, () => alive(b) && blastAt(b, c, { r: 1.6, delay: 0.6, dmg: tierDmg(b, 55) }));
+      }
+      return 1.9;
+    },
+    // Arauto do Destino: marca onde os jogadores estão e a explosão se repete 3 vezes no mesmo lugar
+    eco(b) {
+      tele(b);
+      const spots = players().filter(alive).map((p) => p.pos.clone());
+      for (let k = 0; k < 3; k++) Co.later(k * 0.8, () => { if (!alive(b)) return; spots.forEach((s) => blastAt(b, s, { r: 2.4 - k * 0.2, delay: 0.95, dmg: tierDmg(b, 55) })); if (k) for (const p of players()) if (alive(p)) spots.push(p.pos.clone()); });
+      return 2.2;
+    },
+    // Sacerdote Celeste: espiral que gira cada vez mais rápido, com balas que aceleram
+    aceleracao(b) {
+      tele(b); G.SFX.play('chi');
+      G.W.add(new Emitter({ owner: b, dur: 3.4, rate: 0.08, arms: 3, rot: Math.random() < 0.5 ? -1.2 : 1.2, racc: 1.4, spd: 4.5, bacc: 0.9 }));
+      return 1.6;
+    },
+    // Mestre das Formas: vira um "alien" e usa o golpe exclusivo de outro chefe
+    transformar(b) {
+      FX.flash(b.pos.clone().setY(1.5), 0x3aff6a, 5, 0.35); FX.glow(b.pos.clone().setY(1.2), 24, { color: 0x3aff6a, speed: 5 }); G.SFX.play('zap');
+      const k = G.pick(['avalanche', 'maremoto', 'trilha', 'tornado', 'rajada', 'relampago', 'jaula', 'eco']);
+      Co.later(0.45, () => { if (!alive(b)) return; G.UI.msg(SIG[k], 1.0); PAT[k](b); });
+      return 2.2;
+    },
+    // Imperador: some, reaparece atrás de um jogador e corta em leque duas vezes
+    apagar(b) {
+      const t = tgtOf(b); if (!alive(t)) return PAT.fan2(b);
+      FX.glow(b.pos.clone().setY(1), 20, { color: 0xe0203e, speed: 5 }); FX.screen('rgba(200,20,50,.35)', 0.35); G.SFX.play('omen');
+      const back = G.v3(-Math.sin(t.yaw), 0, -Math.cos(t.yaw)).multiplyScalar(3.5);
+      b.pos.copy(inArena(t.pos.clone().add(back).setY(0), 1.5)); b.vel.set(0, 0, 0); b.yaw = aimAt(b, t);
+      FX.glow(b.pos.clone().setY(1), 20, { color: 0xe0203e, speed: 5 });
+      Co.later(0.45, () => alive(b) && PAT.fan(b, t));
+      Co.later(0.95, () => alive(b) && PAT.fan(b, t));
+      return 1.6;
+    },
   };
 
   // ---------------- O modo ----------------
@@ -311,11 +485,11 @@
       return G.W.add(new Bullet(Object.assign({ owner: b, pos: p, vel: new T.Vector3(Math.sin(a) * spd, 0, Math.cos(a) * spd), col: b.def.col, el: b.def.el === 'lapse' ? 'lapse' : b.def.el, dmg: tierDmg(b, 42) }, o)));
     },
     load() {
-      try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && d.idx >= 0 && d.idx < ENC.length) return { idx: d.idx | 0, lives: G.clamp(d.lives | 0, 1, LIVES), kills: d.kills | 0, time: +d.time || 0 }; } catch (e) {}
+      try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && !d.v && d.idx >= 0) d.idx = migrate(d.idx | 0); if (d && d.idx >= 0 && d.idx < ENC.length) return { idx: d.idx | 0, lives: G.clamp(d.lives | 0, 1, LIVES), kills: d.kills | 0, time: +d.time || 0 }; } catch (e) {}
       return { idx: 0, lives: LIVES, kills: 0, time: 0 };
     },
-    save() { localStorage.setItem(SAVE, JSON.stringify({ idx: this.idx, lives: this.lives, kills: this.kills, time: Math.round(this.time) })); },
-    label(e) { return `Cap. ${e.ci + 1} · ${CH[e.ci].n} · ` + (e.kind === 'boss' ? 'CHEFE' : `Fase ${e.s + 1}/30`); },
+    save() { localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: this.idx, lives: this.lives, kills: this.kills, time: Math.round(this.time) })); },
+    label(e) { return `Cap. ${e.ci + 1} · ${CH[e.ci].n} · ` + (e.kind === 'boss' ? 'CHEFE' : `Fase ${e.s + 1}/${NST}`); },
     progText() { const d = this.load(); return `Progresso salvo: ${this.label(ENC[d.idx])} · ${'❤'.repeat(d.lives)}${'🖤'.repeat(LIVES - d.lives)}`; },
 
     // ---------- inimigos ----------
@@ -353,7 +527,7 @@
         for (const el in cnt) need(el, Math.min(cnt[el], this.cfg.max));
       } else if (this.boss) {
         const d = this.boss.def;
-        if (d.minEl) need(d.minEl, 2); else for (const el of CH[6].mix || []) need(el, 1);
+        if (d.minEl) need(d.minEl, 2); else for (const el of CH[LAST].mix || []) need(el, 1);
       }
       let i = 0;
       for (const k in want) {
@@ -418,7 +592,7 @@
     summon(n, el, near) {
       for (let i = 0; i < n; i++) {
         if (this.foes.filter(alive).length >= 3) return;
-        this.spawnMinion(el || G.pick(CH[6].mix), false, near);
+        this.spawnMinion(el || G.pick(CH[LAST].mix), false, near);
       }
     },
     spawnBoss(e) {
@@ -461,6 +635,7 @@
       G.W.clear(); FX.clear(); this.purge(false);
       this.tm = []; this.clearT = 0; this.wipeT = 0; this.boss = null; this.over = false; this.revive = [0, 0]; this.spawnT = 0.6; this.assignT = 0;
       if (G.scene.fog) G.scene.fog.color.setHex(ch.fog);
+      if (G.CoopMaps) try { G.CoopMaps.apply(ch.el); } catch (er) { console.error(er); } // mapa do capítulo
       const sw = this.guest ? -1 : 1; // online: o convidado nasce do lado direito (as posições são as mesmas nos dois PCs)
       G.P1.reset(G.v3(-2.2 * sw, 0, -5), 0); G.P2.reset(G.v3(2.2 * sw, 0, -5), 0);
       if (keep) players().forEach((p, i) => { p.hp = Math.max(1, Math.min(p.maxHp, hp[i])); p.chi = chi[i]; });
@@ -490,6 +665,7 @@
       G.coop = false; G.fightLive = false; this.tm = []; this.fsx = null; this.pendSt = null;
       G.W.clear(); this.purge(true);
       if (G.scene.fog) G.scene.fog.color.setHex(0xe9d9bc);
+      if (G.CoopMaps) G.CoopMaps.restore();
     },
     stageClear() {
       const e = this.enc, UI = G.UI;
@@ -524,11 +700,11 @@
     finish(won) {
       const UI = G.UI, label = this.label(this.enc), mins = Math.round(this.time / 60);
       if (this.hostN) G.Net.send({ t: 'c_fin', w: won ? 1 : 0, k: this.kills, tm: Math.round(this.time) });
-      if (!this.guest) localStorage.setItem(SAVE, JSON.stringify({ idx: 0, lives: LIVES, kills: 0, time: 0 }));
+      if (!this.guest) localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 }));
       this.stop(true);
       $('#endTitle').textContent = won ? 'CAMPANHA VENCIDA!' : 'FIM DE JOGO';
       $('#endTitle').className = won ? 'win' : 'lose';
-      $('#endSub').textContent = won ? `A dupla derrotou os 7 chefes! ${this.kills} inimigos vencidos em ${mins} min.` : `As 3 vidas acabaram em ${label}. A campanha volta do começo! (${this.kills} inimigos vencidos)`;
+      $('#endSub').textContent = won ? `A dupla derrotou os ${CH.length} chefes! ${this.kills} inimigos vencidos em ${mins} min.` : `As 3 vidas acabaram em ${label}. A campanha volta do começo! (${this.kills} inimigos vencidos)`;
       $('#eAgain').textContent = won ? 'Jogar de novo' : 'Recomeçar';
       UI.show('end');
       G.mode = 'menu'; G.Cam.mode = 'orbit'; G.Cam.orbitC = G.P1.pos.clone();
@@ -723,6 +899,7 @@
         case 'c_fp': if (f && alive(f)) {
           if (d.n === 'blink') { FX.smoke(f.pos.clone().setY(1), 22, { spread: 2, size: 1.1 }); G.SFX.play('poof'); }
           else if (!d.n.startsWith('charge')) tele(f);
+          if (SIG[d.n]) G.UI.msg(SIG[d.n], 1.2);
         } break;
         case 'c_fh': if (d.sr === this.serial && f && alive(f) && HZC[d.c]) {
           const o = {}; for (const k in d.o) { const v = d.o[k]; o[k] = Array.isArray(v) ? G.v3(v[0], v[1], v[2]) : v; }
@@ -812,6 +989,7 @@
         b.endMove(true); b.state = 'free';
         b.yaw = Math.atan2(b.opp.pos.x - b.pos.x, b.opp.pos.z - b.pos.z);
         if (this.hostN) G.Net.send({ t: 'c_fp', i: b.nid, n: name });
+        if (SIG[name]) G.UI.msg(SIG[name], 1.2);
         b.busy = (PAT[name] ? PAT[name](b) : 0) || 0;
         b.inp.mx = b.inp.mz = 0; return;
       }
@@ -929,7 +1107,16 @@
       G.Net.start(G.Net.newId(), { nome, coop: true }); this.coopMode = true;
       this.netScreen('Criando a sala de campanha "' + nome + '"…', true);
     };
-    $('#coopReset').onclick = () => { G.SFX.play('ui'); localStorage.setItem(SAVE, JSON.stringify({ idx: 0, lives: LIVES, kills: 0, time: 0 })); $('#coopProg').textContent = Co.progText(); };
+    // cheat: escolher em qual fase (ou chefe) a campanha começa. Online vale o save de quem cria a sala.
+    const jump = $('#coopJump');
+    ENC.forEach((e, i) => { const o = document.createElement('option'); o.value = i; o.textContent = (e.kind === 'boss' ? '★ ' : '') + Co.label(e) + (e.kind === 'boss' ? ' · ' + BOSS[CH[e.ci].boss].n : ''); jump.appendChild(o); });
+    jump.onchange = () => {
+      G.SFX.play('ui');
+      const d = Co.load();
+      localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: +jump.value, lives: LIVES, kills: d.kills, time: Math.round(d.time) }));
+      $('#coopProg').textContent = Co.progText();
+    };
+    $('#coopReset').onclick = () => { G.SFX.play('ui'); localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 })); $('#coopProg').textContent = Co.progText(); $('#coopJump').value = 0; };
   };
   UI.onKO = function (f) { if (G.coop) return Co.onKO(f); return ui.onKO.call(this, f); };
   UI.toMenu = function () { Co.stop(); this.coopMode = false; return ui.toMenu.call(this); };
@@ -942,6 +1129,7 @@
       const net = G.Net.on, guest = net && !G.Net.host;
       $('#coopProg').textContent = guest ? 'Campanha online: o progresso salvo é o de quem criou a sala.' : Co.progText();
       $('#coopReset').classList.toggle('hidden', guest);
+      $('#coopCheat').classList.toggle('hidden', guest); if (!guest) $('#coopJump').value = Co.load().idx;
       $('#selTitle').textContent = net ? 'Campanha online · escolha seu elemento' : 'Campanha em Dupla · ' + (this.p2Step ? 'Jogador 2' : 'Jogador 1') + ': escolha seu elemento';
       $('#localSel').classList.add('hidden');
       if (net) $('#netSel').classList.add('hidden');
