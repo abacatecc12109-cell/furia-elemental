@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "furia-elemental",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "node cloudflare/build.mjs" },
+  "assets": { "directory": "./dist" },
+  "durable_objects": {
+    "bindings": [{ "name": "SALAS", "class_name": "Salas" }]
+  },
+  // plano gratuito: Durable Objects precisam do armazenamento SQLite
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salas"] }],
+  "observability": { "enabled": true }
+}
