@@ -16,7 +16,7 @@
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
     omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
-    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'] };
+    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar85'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
 
   const UI = (G.UI = {
@@ -553,6 +553,12 @@
         if (p.holdT > 0 && p.state === 'move' && p.move && p.move.hold && !p.holdDone) st.push('↔ Esticando ' + Math.round(Math.min(1, p.holdT / p.move.hold.max) * 100) + '%');
         const B = p.buffs, nm = { rbBungee: 'Aparar elástico', rbAbsorb: 'Absorvendo', rbCounter: 'Revide pronto', rbSpring: 'Guarda de mola', rbFlow: 'Cancelamento elástico', rbBalloon: 'Balão', rbSerpent: 'Forma serpente', rbOver: 'Sobretensão', rbRecoil: 'Estilingue armado', rbAnswer: 'Resposta pronta', rbBounceBack: 'Quique pronto' };
         for (const k in nm) if (B[k]) st.push('➰ ' + nm[k] + (k === 'rbSpring' ? ' ×' + B[k].n : ''));
+      }
+      if (p.el === 'arqueiro') { // arqueiro: partículas e estados ativos
+        const pt = G.arPart ? Math.round(G.arPart(p)) : 0; st.push('🏹 Partículas ' + pt);
+        if (p.holdT > 0 && p.state === 'move' && p.move && p.move.hold && !p.holdDone) st.push('🎯 Puxando ' + Math.round(Math.min(1, p.holdT / p.move.hold.max) * 100) + '%');
+        const B = p.buffs, nm = { arBlood: 'Veia de Sangue', arIron: 'Veia de Ferro', arAbsorb: 'Absorvendo', arSight: 'Olhar do futuro', arSight3: 'Visão total', arPredict: 'Previsão', arRewrite: 'Reescrever', arDoseImm: 'Dose letal', arBalance: 'Balança', arWeigh: 'Prato pesado', arMirror: 'Espelho', arReverse: 'Inversão', arUndead: 'Morto-vivo', arHero: 'Herói', arGrow: 'Ogro', arTwin: 'Duplo', arWings: 'Asas', arAscend: 'Ascensão', arAnswer: 'Reflexo' };
+        for (const k in nm) if (B[k]) st.push('✦ ' + nm[k] + (k === 'arHero' ? ' +' + B[k].n * 5 + '%' : ''));
       }
       if (p.rootT > 0) st.push('⛓ Preso'); if (p.slowT > 0) st.push('🐌 Lento'); if (p.sblindT > 0) st.push('😶‍🌫️ Cego');
       txt('#status1', st.join('  '));
