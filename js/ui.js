@@ -16,7 +16,7 @@
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
     omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
-    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar85'] };
+    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
 
   const UI = (G.UI = {

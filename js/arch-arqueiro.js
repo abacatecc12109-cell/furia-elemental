@@ -303,10 +303,11 @@
     for (let i = 0; i < n; i++) G.W.later(0.25 + (i / n) * dur, () => {
       if (c.state === 'dead') return;
       const ctr = p.follow && alive(tgt) ? tgt.pos : at;
-      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * R;
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * R * (i % 2 ? 0.3 : 1); // metade cai bem no meio (onde está o alvo)
       const goal = G.v3(ctr.x + Math.sin(a) * rr, 0, ctr.z + Math.cos(a) * rr); const from = goal.clone().add(G.v3(G.rand(-1, 1), 12, G.rand(-1, 1)));
       fire(c, { tgt: null, from, dir: goal.clone().sub(from), spd: p.spd || 40, color: p.color, size: p.size, explode: p.explode, boomDmg: p.dmg, dmg: p.dmg, pierce: true,
-        onHit: (f, ar) => arHit(c, f, Object.assign({}, p, { kb: p.kb || 1.5, dir: dirTo(ctr, f.pos) }), ar.pos), onGround: p.onGround ? (ar) => p.onGround(c, ar.pos.clone()) : null });
+        onHit: (f, ar) => arHit(c, f, Object.assign({}, p, { kb: p.kb || 1.5, dir: dirTo(ctr, f.pos) }), ar.pos),
+        onGround: (ar) => { for (const f of foes(c)) if (!ar.hitSet.has(f) && f.pos.y < 2 && flatD(f.pos, ar.pos) < (p.splash || 1.2)) { ar.hitSet.add(f); arHit(c, f, Object.assign({}, p, { kb: p.kb || 1.5, dir: dirTo(ctr, f.pos) }), ar.pos); } if (p.onGround) p.onGround(c, ar.pos.clone()); } });
     }, c);
     bowFx(c, 0.5, p.color || BLUE);
   });
@@ -321,6 +322,7 @@
     const g = new T.Group(); g.add(m); g.add(edge); g.position.copy(at).setY(0.05);
     let wall = null; if (p.cage) { wall = new T.Mesh(RINGC, glowM(p.color || GOLD, 0.25)); wall.scale.set(R, 2.6, R); g.add(wall); }
     G.W.add({ owner: c, mesh: g, update(dt) {
+      this.t += dt;
       if ((this.t > dur) || c.state === 'dead') { g.scale.multiplyScalar(0.8); return g.scale.x > 0.08; }
       if (p.follow && alive(p.follow)) g.position.lerp(tv.copy(p.follow.pos).setY(0.05), 1 - Math.exp(-3 * dt));
       edge.rotation.z += dt * 0.6;
@@ -603,6 +605,59 @@
     }
     return r;
   };
+
+  // ======================================================================
+  // SUPREMOS COMBINADOS
+  // ======================================================================
+  // raio do eixo mirado no FUTURO do alvo (visionário + eixo X): atravessa tudo e acerta onde ele vai estar
+  const futureBeam = (c, tgt, p) => {
+    if (!alive(tgt)) return 0;
+    const from = handL(c), aim = chest(tgt).addScaledVector(tgt.vel, p.lead != null ? p.lead : 0.04); // raio é instantâneo: quase sem antecipar
+    c.yaw = Math.atan2(tgt.pos.x - c.pos.x, tgt.pos.z - c.pos.z);
+    return beam(c, from, aim.sub(from), Object.assign({ axis: true, len: 40, w: 0.5, color: GOLD, core: WHITE }, p));
+  };
+  // Eixo Onisciente: por t segundos o arco dispara sozinho um raio do eixo no futuro do alvo a cada "every"
+  def('arAutoBeam', (c, p) => {
+    const t = p.t || 3, every = p.every || 0.4; let k = 0.05;
+    if (p.sight) c.addBuff('arSight', t, { n: 99, omni: true });
+    say(c, p.name || 'EIXO ONISCIENTE', 'crit');
+    G.W.add({ owner: c, update(dt) {
+      this.t += dt;
+      if (this.t > t || c.state === 'dead') return false;
+      if ((k -= dt) <= 0) { k = every; const tg = tgtOf(c, 60); if (tg) { futureBeam(c, tg, p); bowFx(c, 0.3, GOLD); } }
+      return true;
+    } });
+  });
+  // Execução: raio do eixo que bate pela vida que falta ao alvo (dose exata + eixo X), marcado no futuro
+  def('arExecute', (c, p) => {
+    const tgt = tgtOf(c, 60); if (!tgt) return;
+    const miss = tgt.maxHp - tgt.hp, dmg = (p.dmg || 30) + miss * (p.k || 0.3);
+    say(tgt, 'SENTENÇA', 'crit'); FX.screen('rgba(255,230,140,.5)', 0.4);
+    futureBeam(c, tgt, Object.assign({}, p, { dmg, w: 0.8, kb: 12, up: 6, stun: 1, heavy: true }));
+  });
+  // Julgamento: marca vários pontos do futuro do alvo e cada um vira uma coluna do eixo vinda do céu
+  def('arJudgement', (c, p) => {
+    const n = p.n || 5;
+    for (let i = 0; i < n; i++) G.W.later(i * (p.gap || 0.35), () => { if (c.state !== 'dead') A.arDestiny(c, { delay: p.delay || 0.7, dmg: p.dmg || 26, up: 4, stun: 0.6 }); }, c);
+  });
+  // Mil Eixos: o arco gira soltando raios do eixo em todas as direções, várias voltas
+  def('arThousand', (c, p) => {
+    const turns = p.turns || 3, per = p.per || 10;
+    for (let r = 0; r < turns; r++) for (let i = 0; i < per; i++) G.W.later(r * 0.35 + i * 0.02, () => {
+      if (c.state === 'dead') return;
+      const tg = tgtOf(c, 60); const a0 = tg ? Math.atan2(tg.pos.x - c.pos.x, tg.pos.z - c.pos.z) : c.yaw;
+      const a = a0 + (i / per) * Math.PI * 2 + (i ? r * 0.31 : 0); const d = G.v3(Math.sin(a), 0, Math.cos(a));
+      beam(c, chest(c), d, { axis: true, len: p.len || 22, w: 0.55, dmg: i ? (p.dmg || 8) : (p.aimDmg || 20), kb: 2, stun: 0.3, color: i % 2 ? WHITE : GOLD });
+    }, c);
+    G.W.later(turns * 0.35 + 0.2, () => { if (c.state !== 'dead') { const tg = tgtOf(c, 60); if (tg) futureBeam(c, tg, { dmg: p.final || 80, w: 0.9, kb: 14, up: 5, stun: 0.8, heavy: true }); } }, c);
+    say(c, 'MIL EIXOS', 'crit');
+  });
+  // Praga: chuva enorme de flechas zumbi com veneno que segue o alvo
+  def('arPlague', (c, p) => {
+    A.arRain(c, { n: p.n || 40, r: p.r || 5, dur: p.dur || 2.6, dmg: 5, zombie: 6, dose: 1, color: GREEN, follow: true, kb: 0.5, stun: 0.2 });
+    G.W.later(0.6, () => { if (c.state !== 'dead') A.arHorde(c, { n: 5 }); }, c);
+    say(c, 'PRAGA', 'crit');
+  });
 
   // ======================================================================
   // CORPO A CORPO do arqueiro (combo básico): tiros rápidos à queima-roupa

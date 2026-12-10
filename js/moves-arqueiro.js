@@ -1,4 +1,4 @@
-// 90 GOLPES DO ARQUEIRO SAGRADO + combo básico. Combate à distância com arco espiritual.
+// 98 GOLPES DO ARQUEIRO SAGRADO + combo básico. Combate à distância com arco espiritual.
 // Núcleo do arco (partículas, passo sagrado, veias), 26 títulos de A a Z (2 ou mais golpes cada; A, B, D, V, X e Z com mais)
 // e as técnicas do Rei (ver o futuro, reescrever, voltar no tempo, roubar poder, ascensão).
 // "hold" = segure o botão para puxar mais a corda: a flecha sai mais tarde e mais forte.
@@ -165,7 +165,16 @@
     ['ar88', 'Rei · Roubo de Poder', 'ctl', 12, 14, [0, 24], 'Rouba todos os poderes ativos do alvo e 40 de chi, e cura você.', CA(0.25, 0.6), [[0.25, 'arDevour', { chi: 40, heal: 40 }]]],
     ['ar89', 'Rei · Asas de Luz', 'mob', 8, 10, [0, 40], 'Abre asas de luz: sobe e flutua por 5s, leva menos dano de quem está no chão e atira de cima.', RI(0.15, 0.6), [[0.1, 'arBuff', { kind: 'wings', t: 5 }], [0.4, 'arShot', { n: 4, gap: 0.06, dmg: 8 }]], { noLock: true }],
     ['ar90', 'Rei · Ascensão', 'sup', 60, 45, [0, 40], 'SUPREMO: por 8s, partículas sem fim, +1 flecha em todo disparo, +30% de força e mais velocidade.', RI(0.3, 0.8), [[0.3, 'arBuff', { kind: 'ascend', t: 8 }]]],
-    ['ar91', 'Rei · Chuva Sagrada', 'sup', 55, 40, [0, 34], 'SUPREMO: 60 flechas caem por 3s numa área grande que segue o alvo.', SK(0.3, 0.8), [[0.3, 'arRain', { n: 60, r: 5, dur: 3, dmg: 6, follow: true }]]],
+    ['ar91', 'Rei · Chuva Sagrada', 'sup', 55, 40, [0, 34], 'SUPREMO: 60 flechas caem por 3s numa área grande que segue o alvo.', SK(0.3, 0.8), [[0.3, 'arRain', { n: 60, r: 5, dur: 3, dmg: 8, follow: true }]]],
+
+    // ---------- SUPREMOS COMBINADOS (letras misturadas) ----------
+    ['ar92', 'Supremo · Eixo Onisciente', 'sup', 55, 40, [0, 40], 'SUPREMO (V + X): por 3,5s você vê todo o futuro (desvia de tudo) e o arco dispara sozinho um raio do eixo onde o alvo VAI estar a cada 0,35s. Atravessa guarda, muros e reflexo.', RI(0.3, 0.8), [[0.3, 'arAutoBeam', { t: 3.5, every: 0.3, dmg: 15, sight: true }]]],
+    ['ar93', 'Supremo · Sentença do Eixo', 'sup', 55, 40, [0, 40], 'SUPREMO (D + X + V): mira o futuro e solta um raio do eixo gigante que bate 90 mais 40% da vida que falta ao alvo. Feito para terminar a luta.', K(0.45, 0.9), [[0.1, 'arBuff', { kind: 'sight', t: 2, n: 99 }], [0.48, 'arExecute', { dmg: 90, k: 0.4 }]]],
+    ['ar94', 'Supremo · Julgamento Futuro', 'sup', 55, 40, [0, 40], 'SUPREMO (V + X): seis destinos fixos seguidos no futuro do alvo; cada um vira uma coluna de luz que lança para cima. Correr não adianta.', SK(0.3, 1.2), [[0.3, 'arJudgement', { n: 6, gap: 0.3, delay: 0.7, dmg: 36 }]]],
+    ['ar95', 'Supremo · Mil Eixos', 'sup', 55, 40, [0, 22], 'SUPREMO (X + Q): o arco gira e solta 30 raios do eixo em todas as direções, em três voltas (um de cada volta mira o alvo), e fecha com um eixo gigante no futuro dele.', CA(0.25, 1.2), [[0.25, 'arBuff', { kind: 'armor', t: 1.4, val: 0.6 }], [0.3, 'arThousand', { turns: 3, per: 10, dmg: 10, aimDmg: 24, final: 90, len: 22 }]]],
+    ['ar96', 'Supremo · Antítese do Destino', 'sup', 55, 40, [0, 40], 'SUPREMO (A + V + Rei): volta 3s no tempo (vida e lugar), troca com o alvo todo o dano dos últimos 5s (até 200) e fecha com um raio do eixo no futuro dele.', RI(0.3, 0.9), [[0.2, 'arBuff', { kind: 'rewind', sec: 3 }], [0.35, 'arAntithesis', { sec: 5, cap: 200 }], [0.6, 'arBeam', { axis: true, dmg: 60, len: 40, w: 0.6, kb: 10, stun: 0.8, color: GOLD }]]],
+    ['ar97', 'Supremo · Praga do Rei', 'sup', 55, 40, [0, 34], 'SUPREMO (Z + D): chuva de 40 flechas zumbi com veneno que segue o alvo, mais uma horda de 5 flechas rastejando. Vira zumbi e estoura a dose letal.', SK(0.3, 0.9), [[0.3, 'arPlague', { n: 40, r: 5, dur: 2.6 }]]],
+    ['ar98', 'Supremo · Balança do Juízo', 'sup', 55, 40, [0, 40], 'SUPREMO (B + A + X): por 5s metade do dano que você levar volta para quem bateu, o primeiro golpe é devolvido inteiro, e raios do eixo disparam sozinhos no alvo.', CA(0.3, 0.8), [[0.2, 'arBuff', { kind: 'balance', t: 5 }], [0.25, 'arBuff', { kind: 'reverse', t: 5 }], [0.35, 'arAutoBeam', { t: 3, every: 0.35, dmg: 15, name: 'JUÍZO' }]]],
   ];
   G.MOVELIST = G.MOVELIST || {};
   G.MOVELIST.arqueiro = L.map(([id, n, type, cost, cd, r, d, a, ev, x]) => Object.assign({ id, n, type, cost, cd, r, d, a, ev }, type === 'sup' ? { sup: true } : {}, x || {}));
