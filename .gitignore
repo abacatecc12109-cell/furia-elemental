@@ -1,0 +1,13 @@
+# Backups antigos (o git ja guarda o historico)
+backup*/
+*_backup.html
+
+# Executavel grande (baixar separado)
+tools/cloudflared.exe
+
+# Configuracao local do Claude
+.claude/settings.local.json
+
+node_modules/
+.DS_Store
+Thumbs.db

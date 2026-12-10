@@ -1,0 +1,162 @@
+// 50 GOLPES DO LAPSO (stand carmesim) + combo básico
+// O stand corta e soca de perto; os poderes especiais compensam: apagar o tempo, apagar o espaço para puxar,
+// portais para uma dimensão extra e o presságio que prevê o próximo golpe.
+(function () {
+  const S = 'kStance';
+  const call = (t1, t2) => [[0, S], [0.1, 'tCall', 'out'], [t1, 'tCall'], [t2, S, 'sine']];
+  const point = (t1, t2) => [[0, S], [0.1, 'kReach', 'snap'], [t1, 'kReach'], [t2, S, 'sine']];
+  const calm = (t1, t2) => [[0, S], [0.15, 'tPoint', 'io'], [t1, 'tPoint'], [t2, S, 'sine']];
+  G.BASICLIST = G.BASICLIST || {};
+  // combo básico: soco, corte e corte forte do stand
+  G.BASICLIST.lapse = [
+    { id: 'kb1', n: 'Soco Carmesim', a: [[0, S], [0.06, 'kReach', 'snap'], [0.3, S, 'sine']], ev: [[0.02, 'lapsePunch', { reach: 1.9, dmg: 17, kb: 2, t: 0.1, after: 0.2 }]] },
+    { id: 'kb2', n: 'Corte de Mão', a: [[0, 'kReach'], [0.08, '~kReach', 'snap'], [0.32, S, 'sine']], ev: [[0.02, 'lapsePunch', { reach: 1.9, dmg: 19, kb: 3, chop: true, pose: '~eChopR', t: 0.1, after: 0.2 }]] },
+    { id: 'kb3', n: 'Corte Descendente', a: [[0, '~kReach'], [0.12, 'tCall', 'out'], [0.24, 'kReach', 'snap'], [0.55, S, 'sine']], ev: [[0.04, 'lapsePunch', { reach: 2.0, dmg: 23, kb: 13, up: 3, chop: true, wind: 'eChopUp', t: 0.18, after: 0.25 }]] },
+  ];
+
+  G.MOVELIST = G.MOVELIST || {};
+  G.MOVELIST.lapse = [
+    // ---------- ataques ----------
+    { id: 'k01', n: 'Soco Carmesim', type: 'atk', cost: 7, cd: 1.4, r: [0, 3.2], d: 'O stand aparece e acerta um soco pesado na frente.',
+      a: point(0.3, 0.5), ev: [[0.05, 'lapsePunch', { reach: 2.3, dmg: 32, kb: 9, up: 2 }]] },
+    { id: 'k02', n: 'Mão de Faca', type: 'atk', cost: 7, cd: 1.5, r: [0, 3.2], d: 'O stand corta com a mão reta, como uma lâmina.',
+      a: point(0.3, 0.5), ev: [[0.05, 'lapsePunch', { reach: 2.3, dmg: 30, kb: 6, chop: true, wind: 'eChopUp', t: 0.16 }]] },
+    { id: 'k03', n: 'Corte Duplo', type: 'atk', cost: 9, cd: 2, r: [0, 3], d: 'Dois cortes rápidos em X.',
+      a: point(0.35, 0.6), ev: [[0.05, 'lapsePunch', { reach: 2.2, n: 2, gap: 0.15, dmg: 19, dmg2: 17, kb: 7, chop: true }]] },
+    { id: 'k04', n: 'Punho Atravessador', type: 'atk', cost: 14, cd: 4.5, r: [0, 3], d: 'O stand junta força e o punho atravessa o adversário de lado a lado. Fura a defesa.',
+      a: call(0.5, 0.75), ev: [[0.05, 'lapsePunch', { reach: 2.2, dmg: 46, kb: 14, up: 3, heavy: true, ub: true, pierce: true, t: 0.34, wind: 'eThrowWind', rad: 1.1 }]] },
+    { id: 'k05', n: 'Rajada Carmesim', type: 'atk', cost: 14, cd: 3.5, r: [0, 3], d: 'Uma enxurrada de socos em um segundo e um soco final que arremessa.',
+      a: call(0.9, 1.15), ev: [[0.05, 'lapseRush', { dur: 1.0, dmg: 3, fin: 26, reach: 2.2 }]] },
+    { id: 'k06', n: 'Lâmina do Instante', type: 'atk', cost: 7, cd: 1.8, r: [3, 20], d: 'O stand corta o ar e o corte vermelho voa até o adversário.',
+      a: point(0.35, 0.55), ev: [[0.02, 'lapseSlash', { n: 1, dmg: 26, spd: 32 }]] },
+    { id: 'k07', n: 'Leque de Lâminas', type: 'atk', cost: 13, cd: 4, r: [3, 18], d: 'Três cortes voadores em leque: difícil de escapar.',
+      a: point(0.75, 0.95), ev: [[0.02, 'lapseSlash', { n: 3, gap: 0.14, dmg: 14, kb: 3, spd: 30, angs: [-0.22, 0, 0.22], size: 0.85 }]] },
+    { id: 'k08', n: 'Fenda no Espaço', type: 'atk', cost: 12, cd: 3.5, r: [2, 11], d: 'O stand corta o chão: uma fenda de vazio corre até o adversário e o joga para cima.',
+      a: call(0.5, 0.75), ev: [[0.1, 'lapseLine', { len: 11, dmg: 30, up: 9 }]] },
+    { id: 'k09', n: 'Golpe Dimensional', type: 'atk', cost: 11, cd: 3, r: [2, 14], d: 'Uma fenda abre ao lado do adversário e o punho do stand sai de dentro dela.',
+      a: calm(0.5, 0.75), ev: [[0.1, 'lapseRift', { dmg: 30, kb: 8, up: 2 }]] },
+    { id: 'k10', n: 'Gancho Carmesim', type: 'atk', cost: 10, cd: 2.6, r: [0, 3], d: 'Um gancho de baixo para cima que joga o adversário no ar.',
+      a: point(0.3, 0.55), ev: [[0.05, 'lapsePunch', { reach: 2.1, dmg: 32, kb: 3, up: 11, heavy: true, pose: 'eUpperR', wind: 'aCrouch', t: 0.18 }]] },
+    { id: 'k11', n: 'Chute do Stand', type: 'atk', cost: 9, cd: 2.2, r: [0, 3.2], d: 'O stand dá um chute frontal que empurra longe.',
+      a: point(0.3, 0.55), ev: [[0.05, 'lapsePunch', { reach: 2.3, dmg: 28, kb: 14, up: 3, kick: true, pose: 'eFrontKick', t: 0.18, rad: 1.1 }]] },
+    { id: 'k12', n: 'Pulo e Corte', type: 'atk', cost: 12, cd: 4, r: [1, 8], d: 'Você pula um instante, aparece nas costas do adversário e o stand corta.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.5, 'kReach'], [0.7, S, 'sine']],
+      ev: [[0.02, 'lapseSkip', { to: 'behind', dist: 1.5, inv: 0.3 }], [0.1, 'lapsePunch', { reach: 1.9, dmg: 30, kb: 10, up: 2, chop: true, t: 0.1 }]] },
+    { id: 'k13', n: 'Um-Dois Carmesim', type: 'atk', cost: 9, cd: 2, r: [0, 3], d: 'Dois socos rápidos do stand, direita e esquerda.',
+      a: point(0.35, 0.6), ev: [[0.05, 'lapsePunch', { reach: 2.2, n: 2, gap: 0.15, dmg: 20, dmg2: 18, kb: 7 }]] },
+    { id: 'k14', n: 'Martelo Rubro', type: 'atk', cost: 13, cd: 3.5, r: [0, 3.2], d: 'O stand ergue os punhos e martela o adversário no chão.',
+      a: call(0.45, 0.7), ev: [[0.05, 'lapsePunch', { reach: 2.2, dmg: 40, kb: 2, up: 9, heavy: true, pose: 'eSlam', wind: 'eHammerUp', t: 0.3, crack: true, rad: 1.2 }]] },
+    { id: 'k15', n: 'Rajada Dimensional', type: 'atk', cost: 15, cd: 4.5, r: [2, 14], d: 'Três fendas abrem em volta do adversário, uma depois da outra, e de cada uma sai um golpe.',
+      a: calm(1.0, 1.25), ev: [[0.05, 'lapseRift', { dmg: 15, kb: 2, side: 1 }], [0.38, 'lapseRift', { dmg: 15, kb: 2, side: -1, chop: true }], [0.72, 'lapseRift', { dmg: 22, kb: 10, up: 3, from: 'behind' }]] },
+    { id: 'k16', n: 'Soco Rápido', type: 'atk', cost: 5, cd: 1, r: [0, 2.8], d: 'Um soco curto e muito rápido do stand.',
+      a: point(0.2, 0.35), ev: [[0.02, 'lapsePunch', { reach: 2.0, dmg: 20, kb: 4, t: 0.08, after: 0.2 }]] },
+    { id: 'k17', n: 'Golpe em Dupla', type: 'atk', cost: 10, cd: 2.4, r: [0, 2.6], d: 'Você e o stand atacam juntos.',
+      a: [[0, S], [0.1, 'ePunchR', 'snap'], [0.4, S, 'sine']], fwd: [[0, 0], [0.12, 0.35]],
+      ev: [[0.02, 'lapsePunch', { reach: 2.0, dmg: 24, kb: 8, t: 0.12, chop: true }], [0.1, 'melee', { dmg: 14, kb: 3, reach: 1.2 }]] },
+
+    // ---------- controle ----------
+    { id: 'k18', n: 'Apagar o Espaço', type: 'ctl', cost: 15, cd: 5, r: [2.5, 9], d: 'O stand apaga o pedaço de espaço entre vocês: o adversário é puxado na hora e o stand emenda um combo de 4 golpes.',
+      a: point(0.8, 1.0), ev: [[0.05, 'lapsePull', { range: 9 }]] },
+    { id: 'k19', n: 'Espaço Apagado: Lançador', type: 'ctl', cost: 15, cd: 5.5, r: [2.5, 9], d: 'Puxa o adversário apagando o espaço, corta duas vezes e joga ele bem alto.',
+      a: point(0.7, 0.95), ev: [[0.05, 'lapsePull', { range: 9, combo: 'launch' }]] },
+    { id: 'k20', n: 'Espaço Apagado: Esmagar', type: 'ctl', cost: 16, cd: 6, r: [2.5, 9], d: 'Puxa o adversário, soca, chuta e esmaga ele contra o chão.',
+      a: point(0.75, 1.0), ev: [[0.05, 'lapsePull', { range: 9, combo: 'slam' }]] },
+    { id: 'k21', n: 'Gotas Rubras', type: 'ctl', cost: 9, cd: 5, r: [3, 16], d: 'Você respinga gotas vermelhas nos olhos do adversário: ele fica cego e erra a mira por 2s.',
+      a: [[0, S], [0.08, 'aSliceR', 'snap'], [0.35, 'aSliceRFin'], [0.55, S, 'sine']], ev: [[0.1, 'lapseBlood', { n: 3, dmg: 6, blind: 2 }]] },
+    { id: 'k22', n: 'Visão do Futuro', type: 'ctl', cost: 11, cd: 8, r: [0, 10], d: 'Você enxerga o rastro do que o adversário vai fazer: ele fica lento por 2s e seus golpes causam +20% por 4s.',
+      a: calm(0.6, 0.85), ev: [[0.15, 'lapseSight', { t: 4, slow: 2, pw: 0.2 }]] },
+    { id: 'k23', n: 'Rasteira Carmesim', type: 'ctl', cost: 11, cd: 3.5, r: [0, 3.2], d: 'O stand varre as pernas do adversário e o derruba.',
+      a: point(0.3, 0.55), ev: [[0.05, 'lapsePunch', { reach: 2.2, dmg: 26, kb: 3, up: 9, heavy: true, kick: true, pose: 'eSweepLow', y: 0.4, t: 0.2, rad: 1.2 }]] },
+    { id: 'k24', n: 'Empurrão do Stand', type: 'ctl', cost: 10, cd: 3.5, r: [0, 3], d: 'As duas palmas do stand empurram o adversário para muito longe.',
+      a: call(0.35, 0.6), ev: [[0.05, 'lapsePunch', { reach: 2.1, dmg: 20, kb: 20, up: 4, heavy: true, pose: 'eDoublePush', t: 0.2, rad: 1.2 }]] },
+    { id: 'k25', n: 'Fenda Dupla', type: 'ctl', cost: 14, cd: 4.5, r: [2, 11], d: 'Duas fendas de vazio cruzam o chão em ângulo: cercam o adversário.',
+      a: call(0.6, 0.85), ev: [[0.1, 'lapseLine', { len: 11, dmg: 22, up: 8, ang: -0.18 }], [0.25, 'lapseLine', { len: 11, dmg: 22, up: 8, ang: 0.18, noStand: true }]] },
+    { id: 'k26', n: 'Portal-Armadilha', type: 'ctl', cost: 13, cd: 5, r: [2, 12], d: 'O chão embaixo do adversário vira uma fenda: ele cai dentro e despenca lá do alto.',
+      a: calm(0.6, 0.85), ev: [[0.1, 'lapseTrap', { dmg: 32, h: 5 }]] },
+
+    // ---------- defesa ----------
+    { id: 'k27', n: 'Epitáfio', type: 'def', cost: 10, cd: 6, r: [0, 40], guard: true, d: 'Prevê o próximo golpe (2,5s): você pula o instante dele, aparece nas costas de quem atacou e o stand corta.',
+      a: calm(0.4, 0.6), ev: [[0.05, 'lapseOmen', { t: 2.5, n: 1, counter: 30 }]] },
+    { id: 'k28', n: 'Epitáfio Longo', type: 'def', cost: 16, cd: 11, r: [0, 40], guard: true, d: 'Prevê os próximos 3 golpes por 4s e pula cada um deles.',
+      a: calm(0.5, 0.75), ev: [[0.05, 'lapseOmen', { t: 4, n: 3 }]] },
+    { id: 'k29', n: 'Portal Dimensional', type: 'def', cost: 15, cd: 11, r: [0, 40], guard: true, d: 'O stand soca o espaço e abre um portal: você entra numa dimensão extra por 2,6s. Você vê a luta e pode bater; o adversário não te vê nem te acerta.',
+      a: [[0, S], [0.1, 'kReach', 'snap'], [0.5, 'kReach'], [0.7, S, 'sine']], ev: [[0.02, 'lapsePortal', { t: 2.6 }]] },
+    { id: 'k30', n: 'Apagar Ataques', type: 'def', cost: 11, cd: 7, r: [0, 40], guard: true, d: 'Tudo que o adversário lançou por perto (6m) deixa de existir: projéteis, ondas, áreas, muros.',
+      a: calm(0.4, 0.6), ev: [[0.08, 'lapseVoid', { r: 6 }]] },
+    { id: 'k31', n: 'Guarda Carmesim', type: 'def', cost: 12, cd: 12, r: [0, 40], d: 'O stand se cola em você: metade do dano por 4s e você não cai com golpes leves.',
+      a: call(0.5, 0.75), ev: [[0.1, 'lapsePose', { at: 'back', dur: 1.2, pose: 'eCrossGuard' }], [0.3, 'buff', { kind: 'armor', t: 4, val: 0.5 }]] },
+    { id: 'k32', n: 'Recompor', type: 'def', cost: 0, cd: 16, r: [8, 40], heal: true, d: 'O stand vigia enquanto você se recompõe: recupera 85 de vida.',
+      a: [[0, S], [0.3, 'aMeditate', 'io'], [1.3, 'aMeditate'], [1.6, S, 'sine']], ev: [[0.1, 'lapsePose', { at: 'front', dur: 1.5, pose: 'eCrossGuard' }], [0.9, 'heal', { hp: 85 }]] },
+    { id: 'k33', n: 'Calma do Chefe', type: 'def', cost: 10, cd: 16, r: [0, 40], d: 'Foco total: o chi regenera o dobro por 8s.',
+      a: calm(0.7, 0.95), ev: [[0.2, 'lapsePose', { at: 'back', dur: 1.0, pose: 'aArmsOut' }], [0.5, 'buff', { kind: 'focus', t: 8 }]] },
+    { id: 'k34', n: 'Esconderijo Dimensional', type: 'def', cost: 16, cd: 10, r: [0, 12], guard: true, d: 'Some numa fenda por 2s e sai dela bem nas costas do adversário, cortando.',
+      a: [[0, S], [0.1, 'kReach', 'snap'], [0.5, 'kReach'], [0.7, S, 'sine']], ev: [[0.02, 'lapsePortal', { t: 2, ambush: 34 }]] },
+
+    // ---------- mobilidade: pular instantes ----------
+    { id: 'k35', n: 'Instante Pulado', type: 'mob', cost: 6, cd: 2.2, r: [0, 40], d: 'Você some e reaparece ao lado, como se o meio do caminho não existisse.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.3, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'side', dist: 4, inv: 0.3 }]] },
+    { id: 'k36', n: 'Recuo no Tempo', type: 'mob', cost: 6, cd: 2.2, r: [0, 40], d: 'Some e reaparece longe, para trás.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.3, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'back', dist: 5.5, inv: 0.3 }]] },
+    { id: 'k37', n: 'Atrás de Você', type: 'mob', cost: 9, cd: 3.5, r: [1, 10], d: 'Pula o instante e aparece nas costas do adversário.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.35, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'behind', dist: 1.5, inv: 0.35 }]] },
+    { id: 'k38', n: 'Distância Apagada', type: 'mob', cost: 8, cd: 3, r: [3, 12], d: 'Apaga a distância: aparece na frente do adversário e o stand já chega socando.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.45, 'kReach'], [0.65, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'front', dist: 1.7, inv: 0.25 }], [0.1, 'lapsePunch', { reach: 1.9, dmg: 24, kb: 9, t: 0.08 }]] },
+    { id: 'k39', n: 'Passo Rubro', type: 'mob', cost: 6, cd: 2.5, r: [0, 40], d: 'Um passo rápido para o lado, intocável.',
+      a: [[0, S], [0.05, 'dashSide', 'snap'], [0.3, 'dashSide'], [0.45, S, 'sine']], ev: [[0.03, 'dash', { dir: 'side', dist: 4.5, spd: 26, inv: 0.3 }]] },
+    { id: 'k40', n: 'Salto Carmesim', type: 'mob', cost: 6, cd: 2.5, r: [0, 40], d: 'O stand te dá impulso: um salto alto para frente.',
+      a: [[0, S], [0.08, 'aCrouch', 'out'], [0.16, 'aLeap', 'snap'], [0.5, 'aLeap'], [0.75, S, 'sine']], noLock: true,
+      ev: [[0.12, 'leap', { vy: 13, fwd: 6 }], [0.12, 'lapsePose', { at: 'back', dur: 0.5, pose: 'tToss' }]] },
+    { id: 'k41', n: 'Dança dos Instantes', type: 'mob', cost: 10, cd: 4, r: [1, 10], d: 'Dois pulos seguidos: primeiro para o lado, depois para as costas do adversário.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.5, 'kReach'], [0.7, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'side', dist: 3, inv: 0.3 }], [0.32, 'lapseSkip', { to: 'behind', dist: 1.6, inv: 0.3 }]] },
+    { id: 'k42', n: 'Fuga e Lâmina', type: 'mob', cost: 9, cd: 3.5, r: [0, 10], d: 'Some para trás e o stand atira um corte voador na hora.',
+      a: [[0, S], [0.05, 'kReach', 'snap'], [0.5, 'kReach'], [0.7, S, 'sine']], ev: [[0.02, 'lapseSkip', { to: 'back', dist: 6, inv: 0.35 }], [0.12, 'lapseSlash', { n: 1, dmg: 20, spd: 32 }]] },
+
+    // ---------- supremas ----------
+    { id: 'k43', n: 'Tempo Apagado', type: 'sup', sup: true, cost: 70, cd: 22, r: [0, 40], d: 'SUPREMA: apaga o tempo e a luta volta 10 segundos (posições, vida e chi de 10s atrás; o relógio da partida continua). Depois, por 3,4s, o adversário não te vê nem te acerta.',
+      a: [[0, S], [0.2, 'tCall', 'io'], [0.7, 'tCall'], [0.9, 'aArmsOut', 'expo'], [1.2, S, 'sine']], sa: true, ev: [[0.15, 'lapseErase', { t: 3.4, rewind: 10 }]] },
+    { id: 'k44', n: 'Destino Escrito', type: 'sup', sup: true, cost: 70, cd: 22, r: [0, 40], d: 'SUPREMA: apaga 2,4s de tempo; quando o tempo volta, o stand já está nas costas do adversário e dá um corte devastador (se estiver a até 7m).',
+      a: [[0, S], [0.2, 'tCall', 'io'], [0.7, 'tCall'], [0.9, 'kReach', 'snap'], [1.2, S, 'sine']], sa: true, ev: [[0.15, 'lapseErase', { t: 2.4, fin: 72, finR: 7 }]] },
+    { id: 'k45', n: 'Fim do Instante', type: 'sup', sup: true, cost: 75, cd: 24, r: [0, 8], d: 'SUPREMA: apaga o tempo e o stand corre atrás do adversário cortando sem parar. Ele não consegue reagir.',
+      a: [[0, S], [0.2, 'tCall', 'io'], [0.6, 'tCall'], [0.8, 'kReach', 'snap'], [1.1, S, 'sine']], sa: true, ev: [[0.15, 'lapseErase', { t: 2.6, rush: 2.0 }]] },
+    { id: 'k46', n: 'Dimensão Carmesim', type: 'sup', sup: true, cost: 60, cd: 20, r: [0, 40], d: 'SUPREMA: abre um portal e você fica 5s na dimensão extra: invisível e intocável para o adversário, e seus golpes saem de fendas com +25% de dano.',
+      a: [[0, S], [0.2, 'tCall', 'io'], [0.5, 'kReach', 'snap'], [0.9, 'kReach'], [1.1, S, 'sine']], sa: true, ev: [[0.3, 'lapsePortal', { t: 5, pw: 0.25 }]] },
+    { id: 'k47', n: 'Vazio Devorador', type: 'sup', sup: true, cost: 65, cd: 20, r: [2, 16], d: 'SUPREMA: apaga um pedaço enorme de espaço (até 16m): o adversário é arrastado e o stand descarrega um combo de 7 golpes que termina atravessando ele.',
+      a: [[0, S], [0.2, 'tCall', 'io'], [0.5, 'kReach', 'snap'], [1.5, 'kReach'], [1.8, S, 'sine']], sa: true, ev: [[0.3, 'lapsePull', { range: 16, combo: 'long', w: 2.2 }]] },
+    { id: 'k48', n: 'Tempestade de Cortes', type: 'sup', sup: true, cost: 65, cd: 20, r: [0, 3.5], d: 'SUPREMA: quase três segundos de cortes que não param por nada e terminam num golpe devastador.',
+      a: call(2.6, 2.9), sa: true, ev: [[0.05, 'lapseRush', { dur: 2.7, dmg: 3, fin: 58, finKb: 20, finUp: 8, reach: 2.2, sa: true, rad: 1.4, chop: true }]] },
+
+    // ---------- extras ----------
+    { id: 'k49', n: 'Giro Cortante', type: 'atk', cost: 11, cd: 3.5, r: [0, 3.2], d: 'O stand gira com as mãos em faca e corta tudo em volta de você.',
+      a: call(0.5, 0.75), ev: [[0.05, 'lapseSpin', { r: 3.2, dmg: 30, kb: 10, up: 3 }]] },
+    { id: 'k50', n: 'Aura do Rei', type: 'def', cost: 10, cd: 14, r: [0, 40], d: 'O stand se ergue atrás de você: seus golpes causam +25% de dano por 6s.',
+      a: call(0.6, 0.85), ev: [[0.1, 'lapsePose', { at: 'back', dur: 1.2, pose: 'aArmsOut' }], [0.3, 'buff', { kind: 'power', t: 6, val: 0.25 }]] },
+  ];
+  G.MOVELIST.lapse.sort((a, b) => a.id.localeCompare(b.id));
+  // ---------- NOVAS: técnicas especulativas do Carmesim (k51–k58) ----------
+  G.MOVELIST.lapse.push(
+    { id: 'k51', n: 'Apagar o Dano', type: 'def', cost: 14, cd: 14, r: [0, 40], d: 'Apaga os últimos 3s: o dano que você sofreu nesse tempo nunca aconteceu (até 160) e efeitos ruins somem.',
+      a: [[0, S], [0.15, 'aMeditate', 'io'], [0.4, 'aArmsOut', 'snap'], [0.75, S, 'sine']],
+      ev: [[0.3, 'fUndo', { win: 3, max: 160 }]] },
+    { id: 'k52', n: 'Instante Alheio Pulado', type: 'ctl', cost: 14, cd: 6, r: [1, 12], d: 'Apaga o instante do inimigo: o golpe dele some, as recargas atrasam 2s e ele leva o corte.',
+      a: [[0, S], [0.12, 'aPalmR', 'snap'], [0.35, 'aSliceRFin', 'snap'], [0.7, S, 'sine']],
+      ev: [[0.15, 'fSkipFoe', { r: 3, dmg: 30, delay: 2 }]] },
+    { id: 'k53', n: 'Resultado sem Causa', type: 'atk', cost: 13, cd: 4, r: [2, 15], d: 'O golpe pula o próprio trajeto: só o resultado fica — o corte já aconteceu no alvo.',
+      a: [[0, S], [0.15, 'aSliceR', 'out'], [0.28, 'aSliceRFin', 'snap'], [0.65, S, 'sine']],
+      ev: [[0.28, 'fNova', { kind: 'crimson', r: 1.8, dmg: 52, kb: 8, up: 4, ub: true, shake: 0.35 }]] },
+    { id: 'k54', n: 'Epitáfio Profético', type: 'def', cost: 12, cd: 12, r: [0, 40], d: 'Vê o futuro por 6s: esquiva sozinho dos golpes e devolve um corte.',
+      a: [[0, S], [0.2, 'aMeditate', 'io'], [0.6, 'aArmsOut', 'back'], [0.9, S, 'sine']],
+      ev: [[0.4, 'fSense', { kind: 'crimson', t: 6, n: 4, ch: 0.65, counter: 22 }]] },
+    { id: 'k55', n: 'Laço Temporal', type: 'ctl', cost: 15, cd: 7, r: [2, 14], d: 'Marca os inimigos: em 2s o tempo deles repete — voltam ao ponto marcado e levam o golpe guardado.',
+      a: [[0, S], [0.15, 'aGatherR', 'out'], [0.3, 'aPalmR', 'snap'], [0.7, S, 'sine']],
+      ev: [[0.3, 'fLoop', { t: 2, multi: 3, dmg: 40 }]] },
+    { id: 'k56', n: 'Réquiem Carmesim', type: 'sup', sup: true, cost: 65, cd: 22, r: [0, 12], d: 'SUPREMA: o tempo de todos os inimigos em volta é apagado por 2,2s; quando volta, os cortes já aconteceram e as recargas deles atrasam 4s.',
+      a: [[0, S], [0.3, 'aArmsOut', 'io'], [0.8, 'aArmsUp', 'expo'], [1.5, S, 'sine']], sa: true,
+      ev: [[0.8, 'fRequiem', { r: 12, t: 2.2, dmg: 75, delay: 4, cuts: 4 }]] },
+    { id: 'k57', n: 'Golpe Inevitável', type: 'atk', cost: 11, cd: 3.6, r: [1, 9], d: 'Pula o tempo do caminho: aparece atrás do inimigo já golpeando.',
+      a: [[0, S], [0.06, 'aRun', 'snap'], [0.3, 'aSliceRFin', 'snap'], [0.6, S, 'sine']],
+      ev: [[0.05, 'dash', { dir: 'behind', spd: 60, inv: 0.35 }], [0.3, 'face', {}], [0.32, 'fSlashes', { kind: 'crimson', n: 1, reach: 3.4, ang: 1.2, dmg: 44, kbLast: 12, upLast: 5, ub: true }]] },
+    { id: 'k58', n: 'Fenda Rubra', type: 'mob', cost: 8, cd: 3, r: [2, 12], d: 'Apaga a distância até o inimigo e solta uma fenda carmesim ao chegar.',
+      a: [[0, S], [0.06, 'aRun', 'snap'], [0.3, 'aDoublePalm', 'snap'], [0.6, S, 'sine']],
+      ev: [[0.05, 'dash', { dist: 10, spd: 60, toTarget: true, inv: 0.3 }], [0.3, 'fNova', { at: 'self', kind: 'crimson', r: 2.6, dmg: 22, kb: 10, up: 3, shake: 0.2 }]] },
+  );
+})();

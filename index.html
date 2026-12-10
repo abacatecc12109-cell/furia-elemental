@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fúria Elemental — Cinco Elementos</title>
+<style>
+  :root { --earth:#6fae3c; --earthD:#4f7a3a; --air:#4cc3d9; --gold:#e8c26a; --ink:#1d1710; --paper:#f3e6c8; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#000; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; color:#fff; user-select:none; }
+  #game { position:fixed; inset:0; }
+  .hidden { display:none !important; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:10; }
+  button { font:inherit; cursor:pointer; border:0; }
+  .btn { background:linear-gradient(#f6e2b0,#d8b66a); color:var(--ink); padding:12px 34px; margin:6px; border-radius:6px; font-weight:bold; font-size:18px; letter-spacing:1px; box-shadow:0 4px 0 #8a6a2c, 0 8px 20px rgba(0,0,0,.4); transition:transform .1s; }
+  .btn:hover { transform:translateY(-2px); filter:brightness(1.08); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+  .btn.small { padding:7px 16px; font-size:14px; }
+  .btn.ghost { background:rgba(0,0,0,.45); color:#fff; box-shadow:none; border:1px solid rgba(255,255,255,.35); }
+  /* menu */
+  #menu { background:radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(0,0,0,.55)); }
+  .title { font-size:64px; font-weight:900; letter-spacing:4px; text-align:center; line-height:1; text-shadow:0 4px 0 #6b4a1c, 0 10px 30px rgba(0,0,0,.6); color:var(--paper); }
+  .title small { display:block; font-size:22px; letter-spacing:10px; margin-top:12px; color:var(--gold); }
+  .title .e { color:#9fd66a; } .title .a { color:#9be8f5; }
+  .diffs { margin:18px 0 8px; display:flex; gap:6px; }
+  .diff { background:rgba(0,0,0,.5); color:#ddd; padding:6px 14px; border-radius:20px; border:1px solid rgba(255,255,255,.3); }
+  .diff.on { background:var(--gold); color:var(--ink); font-weight:bold; }
+  .hint { opacity:.75; font-size:13px; margin-top:16px; }
+  /* seleção */
+  #select { background:rgba(10,8,5,.55); }
+  .elcards { display:flex; gap:30px; margin:24px; }
+  .elcard { width:260px; height:330px; border-radius:14px; padding:22px; display:flex; flex-direction:column; justify-content:flex-end; text-align:left; color:#fff; box-shadow:0 10px 30px rgba(0,0,0,.5); transition:transform .15s; position:relative; overflow:hidden; }
+  .elcard:hover { transform:translateY(-6px) scale(1.03); }
+  .elcard h2 { margin:0; font-size:40px; letter-spacing:3px; }
+  .elcard p { margin:8px 0 0; font-size:14px; opacity:.9; }
+  .elcard .glyph { position:absolute; top:20px; right:20px; font-size:90px; opacity:.35; }
+  .elcard.earth { background:linear-gradient(160deg,#7a9a3a,#3e5a22 60%,#2a1f12); }
+  .elcard.air { background:linear-gradient(160deg,#bfeaf3,#4cb2c8 55%,#1d4a5e); }
+  .elcard.fire { background:linear-gradient(160deg,#ffb05a,#c43a1a 55%,#3a0f08); }
+  .elcard.water { background:linear-gradient(160deg,#a8dcff,#2a6fc0 55%,#0f2448); }
+  .elcard.smoke { background:linear-gradient(160deg,#c9c2dc,#5a5470 55%,#1c1a24); }
+  .elcard.star { background:linear-gradient(160deg,#d8c4ff,#6a48c8 55%,#1a1040); }
+  .elcard.web { background:linear-gradient(160deg,#ff8a8a,#b81c24 50%,#1c2f78); }
+  .elcard.lapse { background:linear-gradient(160deg,#ff8aa0,#b0122e 50%,#1a0410); }
+  .elcard.umbra { background:linear-gradient(160deg,#c8a8ff,#3a1a5a 45%,#07040c); }
+  .pl.umbra .chibar div { background:linear-gradient(90deg,#1a0c2c,#7a3cff,#d8c4ff); }
+  .callout.el-umbra { color:#c9a6ff; }
+  .dmg.umbra { color:#d8c4ff; text-shadow:0 0 8px #7a3cff, 0 2px 0 #10061c; }
+  #umveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; background:radial-gradient(circle at 50% 55%, rgba(10,0,20,.2), rgba(4,0,10,.95) 75%); }
+  .elcard.heaven { background:linear-gradient(160deg,#fffbe8,#9ad8b8 45%,#1c2a4a); }
+  .elcard.weather { background:linear-gradient(160deg,#eaf4ff,#5a8ac8 45%,#1a2438); }
+  .elcard.causa { background:linear-gradient(160deg,#f4e0d0,#8a2a32 45%,#140a0c); }
+  .pl.weather .chibar div { background:linear-gradient(90deg,#2a4a7a,#9ad0ff,#fff07a); }
+  .pl.causa .chibar div { background:linear-gradient(90deg,#3a0a12,#c8283a,#ffb08a); }
+  .callout.el-weather { color:#bfe0ff; } .callout.el-causa { color:#ff9a8a; }
+  .dmg.weather { color:#f4faff; text-shadow:0 0 8px #4aa8ff, 0 2px 0 #10203a; }
+  .elcard.volt { background:linear-gradient(160deg,#fffbd0,#e8b820 40%,#141c34); }
+  .pl.volt .chibar div { background:linear-gradient(90deg,#1a2a5a,#3aa8ff,#fff27a); }
+  .callout.el-volt { color:#fff27a; }
+  .dmg.volt { color:#fffbe0; text-shadow:0 0 8px #3aa8ff, 0 2px 0 #10203a; }
+  .elcard.omni { background:linear-gradient(160deg,#eaffee,#3ad86a 40%,#0e1a12); }
+  .pl.omni .chibar div { background:linear-gradient(90deg,#0e2a14,#3aff6a,#eaffee); }
+  .callout.el-omni { color:#7aff9a; }
+  .dmg.omni { color:#eaffee; text-shadow:0 0 8px #3aff6a, 0 2px 0 #0e2a14; }
+  .dmg.causa { color:#ffd0c0; text-shadow:0 0 8px #c8283a, 0 2px 0 #2a0608; }
+  #wxveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .6s; background:linear-gradient(180deg, rgba(20,28,44,.55), rgba(30,40,60,.25)); }
+  .elcards { flex-wrap:wrap; justify-content:center; gap:18px; }
+  .elcards .elcard { width:190px; height:300px; }
+  @media (max-width: 980px) { .elcards .elcard { width:160px; height:230px; padding:14px; } .elcard h2 { font-size:24px; } .elcard p { font-size:11px; } .elcard .glyph { font-size:60px; } }
+  .elcard h2 { font-size:32px; }
+  .opps { display:flex; gap:6px; align-items:center; font-size:14px; }
+  .opp { background:rgba(0,0,0,.5); color:#ddd; padding:5px 12px; border-radius:16px; border:1px solid rgba(255,255,255,.3); font-size:13px; }
+  .opp.on { background:var(--gold); color:var(--ink); font-weight:bold; }
+  .title .f { color:#ff9a5a; } .title .w { color:#7ac8ff; }
+  label.mir { font-size:14px; opacity:.85; }
+  /* deck */
+  #deck { justify-content:flex-start; align-items:stretch; pointer-events:none; }
+  #deck > * { pointer-events:auto; }
+  .dkTop { display:flex; align-items:center; gap:10px; padding:12px 16px; background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0)); }
+  .dkTop h1 { margin:0 16px 0 0; font-size:24px; color:var(--paper); }
+  .ftab, .btab { background:rgba(0,0,0,.5); color:#ddd; border:1px solid rgba(255,255,255,.25); padding:5px 12px; border-radius:16px; font-size:13px; }
+  .ftab.on, .btab.on { background:var(--gold); color:var(--ink); font-weight:bold; }
+  .btabs { display:none; gap:6px; } #deck.book .btabs { display:flex; } #deck.book .deckonly { display:none !important; }
+  #cards { position:absolute; left:14px; top:64px; bottom:120px; width:440px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; padding-right:6px; }
+  #deck.book #cards { bottom:20px; }
+  #cards::-webkit-scrollbar { width:6px; } #cards::-webkit-scrollbar-thumb { background:rgba(255,255,255,.3); border-radius:3px; }
+  .card { background:rgba(20,16,10,.82); border-left:4px solid #999; border-radius:5px; padding:6px 8px; cursor:pointer; transition:background .1s; }
+  .card:hover { background:rgba(60,48,30,.92); }
+  .card.in { background:rgba(120,90,30,.9); outline:2px solid var(--gold); }
+  .card.sel { box-shadow:0 0 0 2px #fff inset; }
+  .cn { font-size:13px; font-weight:bold; }
+  .cm { display:flex; gap:8px; font-size:11px; opacity:.85; margin-top:2px; }
+  .t-atk { border-color:#e0653a !important; } .t-def { border-color:#5aa0e0 !important; } .t-mob { border-color:#7ad46a !important; } .t-ctl { border-color:#b67ae0 !important; } .t-sup { border-color:#ffd24a !important; }
+  .ty.t-atk { color:#ff9a6a; } .ty.t-def { color:#8ac4ff; } .ty.t-mob { color:#a6f08f; } .ty.t-ctl { color:#d6a8ff; } .ty.t-sup { color:#ffe07a; }
+  .cm .ty { font-weight:bold; }
+  #pv { position:absolute; right:18px; top:70px; width:360px; background:rgba(15,12,8,.82); border-radius:8px; padding:14px 16px; border-top:3px solid var(--gold); }
+  #pvName { font-size:22px; font-weight:bold; color:var(--paper); }
+  #pvType { font-size:13px; font-weight:bold; }
+  #pvDesc { margin:8px 0; font-size:14px; line-height:1.35; }
+  #pvStats { font-size:12px; opacity:.8; }
+  .dkBottom { position:absolute; left:0; right:0; bottom:0; padding:10px 16px; background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8)); display:flex; align-items:center; gap:8px; }
+  #dslots { display:flex; gap:5px; flex:1; }
+  .dslot { flex:1; height:56px; background:rgba(20,16,10,.85); border-top:3px solid #888; border-radius:5px; font-size:11px; padding:4px 6px; cursor:pointer; overflow:hidden; }
+  .dslot b { display:block; color:var(--gold); font-size:13px; }
+  .dslot.empty { opacity:.5; border-top-color:#444; cursor:default; }
+  /* telas menores (ex.: 1366x768): a barra de baixo quebra em 2 linhas para o LUTAR não sair da tela */
+  @media (max-width: 1600px) {
+    .dkBottom { flex-wrap:wrap; row-gap:6px; }
+    #dslots { flex:1 1 100%; }
+    #dkFight { margin-left:auto; }
+    #deck:not(.book) #cards { bottom:178px; }
+  }
+  @media (max-width: 1100px) { #deck:not(.book) #cards { bottom:200px; } }
+  #dkCount { font-weight:bold; font-size:18px; width:44px; text-align:center; }
+  #dkSaves { display:flex; gap:3px; align-items:center; }
+  #dkSaves .sv { padding:4px 7px; min-width:0; white-space:nowrap; }
+  #dkSaves .svl { font-size:11px; opacity:.75; margin-right:2px; }
+  #dkSaves .sv.empty { opacity:.45; }
+  #dkSaves .sv.on { border-color:#ffd54a; color:#ffd54a; }
+  #dkSaves .sk { padding:4px 5px; min-width:0; margin-right:6px; }
+  /* HUD */
+  #hud { pointer-events:none; justify-content:flex-start; }
+  .bars { display:flex; width:100%; padding:14px 22px 0; gap:20px; align-items:flex-start; }
+  .pl { flex:1; }
+  .pl.r { text-align:right; }
+  .pname { font-weight:bold; font-size:16px; text-shadow:0 2px 3px #000; display:flex; gap:10px; align-items:center; }
+  .pl.r .pname { justify-content:flex-end; }
+  .hpbar { position:relative; height:22px; background:rgba(0,0,0,.6); border:2px solid rgba(255,255,255,.75); border-radius:4px; overflow:hidden; margin-top:4px; transform:skewX(-14deg); }
+  .pl.r .hpbar { transform:skewX(14deg); }
+  .hpbar .d, .hpbar .h { position:absolute; top:0; bottom:0; left:0; }
+  .pl.r .hpbar .d, .pl.r .hpbar .h { left:auto; right:0; }
+  .hpbar .d { background:#d33; transition:none; }
+  .hpbar .h { background:linear-gradient(#ffe39a,#e6a92b); }
+  .hpn { position:absolute; inset:0; font-size:13px; font-weight:bold; color:#2a1a05; display:flex; align-items:center; justify-content:center; }
+  .chibar { height:8px; background:rgba(0,0,0,.6); margin-top:4px; border-radius:4px; overflow:hidden; width:70%; }
+  .pl.r .chibar { margin-left:auto; }
+  .chibar div { height:100%; background:linear-gradient(90deg,#46c2ff,#c6f4ff); }
+  .pl.earth .chibar div { background:linear-gradient(90deg,#7bbf3c,#e0f08a); }
+  .pl.fire .chibar div { background:linear-gradient(90deg,#ff5a1a,#ffd36b); }
+  .pl.water .chibar div { background:linear-gradient(90deg,#2a6fd0,#9fe4ff); }
+  .pl.smoke .chibar div { background:linear-gradient(90deg,#5a5070,#d4c8ff); }
+  .pl.web .chibar div { background:linear-gradient(90deg,#b81c24,#ffffff); }
+  .pl.lapse .chibar div { background:linear-gradient(90deg,#7a0a20,#ff5a78); }
+  .pl.heaven .chibar div { background:linear-gradient(90deg,#2a6a5a,#bff7d8,#ffe7a0); }
+  .pl.star .chibar div { background:linear-gradient(90deg,#6a3cd8,#ffd36b); }
+  .mid { width:110px; text-align:center; }
+  #timer { font-size:40px; font-weight:900; text-shadow:0 3px 0 #000; }
+  .pips { display:flex; gap:5px; } .pl.r .pips { justify-content:flex-end; }
+  .pips i { width:14px; height:14px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,.4); display:inline-block; }
+  .pips i.on { background:var(--gold); }
+  #status1 { font-size:13px; margin-top:6px; text-shadow:0 1px 2px #000; }
+  #slots { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); display:flex; gap:6px; }
+  .slot { position:relative; width:104px; height:62px; background:rgba(15,12,8,.82); border-top:3px solid #888; border-radius:6px; padding:4px 6px; overflow:hidden; font-size:11px; }
+  .slot b { color:var(--gold); font-size:15px; }
+  .slot .sn { display:block; font-weight:bold; line-height:1.1; margin-top:1px; }
+  .slot .sc { position:absolute; right:5px; top:4px; font-size:11px; opacity:.85; }
+  .slot .cdv { position:absolute; left:0; right:0; bottom:0; background:rgba(0,0,0,.65); }
+  .slot.nochi { opacity:.55; }
+  .slot.ready { box-shadow:0 0 10px rgba(255,220,120,.25); }
+  .slot.hint { box-shadow:0 0 0 2px #fff, 0 0 16px rgba(255,255,255,.7); transform:translateY(-4px); }
+  .slot { transition:transform .08s; }
+  #splitLine { display:none; position:fixed; top:0; bottom:0; left:50%; width:4px; margin-left:-2px; background:rgba(0,0,0,.75); pointer-events:none; }
+  .padkeys, #padWarn { display:none; }
+  /* luta de 1 jogador com os comandos do controle na tela (botão "Comandos" antes da luta) */
+  .keysPad { display:none; position:fixed; bottom:80px; left:50%; transform:translateX(-50%); font-size:13px; white-space:nowrap; background:rgba(0,0,0,.5); border-radius:10px; padding:3px 10px; text-shadow:0 1px 2px #000; }
+  .keysPad .pb { min-width:24px; height:24px; font-size:12px; margin:0 3px 0 9px; }
+  body.padview:not(.split) .keys { display:none; }
+  body.padview:not(.split) .keysPad { display:block; }
+  body.split #splitLine { display:block; }
+  body.split #bigmsg { font-size:52px; }
+  /* tela dividida: cada jogador com os seus botões de poder (grandes) e os seus comandos */
+  #slots2, .ctl1 { display:none; }
+  body.split #slots, body.split #slots2 { display:grid; grid-template-columns:repeat(4, min(112px, calc(50vw / 4 - 10px))); gap:6px; left:25%; transform:translateX(-50%); }
+  body.split #slots2 { position:fixed; bottom:14px; left:75%; }
+  body.split .slot { width:auto; height:66px; font-size:12px; }
+  body.split .keys { display:none; }
+  body.split .ctl1, body.split .padkeys { display:none; position:fixed; bottom:162px; transform:translateX(-50%); width:47%; text-align:center; font-size:clamp(11px, 1.05vw, 15px); line-height:2.1; background:rgba(0,0,0,.55); border-radius:10px; padding:6px 8px; text-shadow:0 1px 2px #000; }
+  body.split .ctl1 { left:25%; } body.split .padkeys { left:75%; }
+  .kc { display:inline-block; min-width:24px; padding:1px 8px; border-radius:6px; background:#f3e6c8; color:#222; font-weight:bold; margin:0 4px 0 10px; box-shadow:0 3px 0 #8a7a5a; line-height:1.5; }
+  .pb { display:inline-flex; align-items:center; justify-content:center; min-width:30px; height:30px; padding:0 4px; border-radius:50%; font-weight:900; color:#fff; margin:0 5px 0 12px; border:2px solid rgba(255,255,255,.6); font-size:15px; line-height:1; vertical-align:middle; box-sizing:border-box; }
+  .pb.a { background:#2f9a3e; } .pb.b { background:#c8392b; } .pb.x { background:#2a6fd0; } .pb.y { background:#d4a017; }
+  .pb.dp { background:#333; } .pb.sh { background:#555; border-radius:8px; padding:0 8px; font-size:12px; }
+  /* escolha do Jogador 2 pelo controle */
+  #p2hint { display:none; font-size:22px; margin-top:6px; }
+  #p2hint .pb { min-width:40px; height:40px; font-size:20px; }
+  #select.p2step #p2hint { display:block; }
+  #select.p1step .opps, #select.p2step .opps, #select.p2step #localSel { display:none !important; }
+  #padStatus { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:30; padding:8px 14px; border-radius:8px; font-size:15px; font-weight:bold; text-shadow:0 1px 2px #000; pointer-events:none; }
+  #padStatus.ok { background:rgba(30,120,50,.9); } #padStatus.no { background:rgba(170,40,30,.92); }
+  #p2deck { background:rgba(10,8,5,.82); overflow-y:auto; justify-content:flex-start; padding-top:18px; }
+  #p2dSlots { display:grid; grid-template-columns:repeat(8, 118px); gap:6px; margin:12px 0; }
+  #p2dSlots .ps { height:62px; border-radius:8px; background:rgba(255,255,255,.1); border:2px dashed rgba(255,255,255,.35); padding:4px 6px; font-size:12px; }
+  #p2dSlots .ps b { color:var(--gold); font-size:15px; display:block; }
+  #p2dGrid { display:grid; grid-template-columns:repeat(6, 150px); gap:8px; }
+  #p2dGrid .pm { height:58px; border-radius:8px; background:rgba(40,32,20,.95); border:2px solid #555; padding:5px 8px; font-size:13px; text-align:left; color:#fff; cursor:pointer; position:relative; }
+  #p2dGrid .pm i { position:absolute; right:6px; top:4px; font-style:normal; font-size:11px; opacity:.85; }
+  #p2dGrid .pm small { display:block; opacity:.7; font-size:11px; margin-top:3px; }
+  #p2dGrid .pm.on { border-color:var(--gold); background:rgba(120,90,30,.95); }
+  #p2dGrid .pm.focus { outline:4px solid #fff; transform:scale(1.07); z-index:2; }
+  #p2dHelp { font-size:18px; margin:14px 0 4px; line-height:2.2; }
+  /* Voltar/LUTAR sempre visíveis no rodapé, mesmo com a lista de poderes maior que a tela */
+  #p2deck > div:last-child { position:sticky; bottom:0; z-index:3; width:100%; text-align:center; padding:10px 0 12px; background:linear-gradient(rgba(10,8,5,0), rgba(10,8,5,.95) 35%); }
+  @media (max-width: 1000px) { #p2dSlots { grid-template-columns:repeat(4, 118px); } #p2dGrid { grid-template-columns:repeat(4, 140px); } }
+  .elcard.padfocus { outline:6px solid #fff; outline-offset:4px; transform:translateY(-8px) scale(1.06); box-shadow:0 0 40px rgba(255,255,255,.6); }
+  body.split.nopad #padWarn { display:block; position:fixed; left:75%; top:40%; transform:translateX(-50%); background:rgba(0,0,0,.7); padding:12px 18px; border-radius:8px; font-size:16px; text-align:center; }
+  .keys { position:fixed; bottom:84px; left:50%; transform:translateX(-50%); font-size:12px; opacity:.7; text-shadow:0 1px 2px #000; white-space:nowrap; }
+  #bigmsg { position:fixed; top:34%; left:0; right:0; text-align:center; font-size:84px; font-weight:900; letter-spacing:6px; color:var(--paper); text-shadow:0 5px 0 #6b4a1c, 0 10px 40px rgba(0,0,0,.6); pointer-events:none; z-index:20; }
+  #bigmsg.pop { animation:pop .5s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform:scale(2.2); opacity:0; } to { transform:scale(1); opacity:1; } }
+  #callouts { position:fixed; top:118px; left:0; right:0; pointer-events:none; z-index:15; }
+  .callout { position:absolute; font-size:20px; font-weight:bold; padding:4px 16px; border-radius:4px; animation:co 1.4s ease-out forwards; text-shadow:0 2px 3px #000; }
+  .callout.left { left:22px; background:linear-gradient(90deg,rgba(0,0,0,.7),rgba(0,0,0,0)); }
+  .callout.right { right:22px; background:linear-gradient(270deg,rgba(0,0,0,.7),rgba(0,0,0,0)); }
+  .callout.el-earth { color:#c8f08a; } .callout.el-air { color:#bff4ff; } .callout.el-fire { color:#ffb070; } .callout.el-water { color:#8fd4ff; } .callout.el-smoke { color:#cfc4f0; } .callout.el-star { color:#d9c2ff; } .callout.el-web { color:#ffb4b4; } .callout.el-lapse { color:#ff8aa0; } .callout.el-heaven { color:#d8ffe8; }
+  .slot.wait { opacity:.75; }
+  .dmg.fire { color:#ffb070; text-shadow:0 2px 0 #5a1a00; } .dmg.water { color:#bfe8ff; text-shadow:0 2px 0 #0f3050; } .dmg.smoke { color:#ddd6f4; text-shadow:0 2px 0 #2a2436; } .dmg.star { color:#e2d2ff; text-shadow:0 2px 0 #2a1060; } .dmg.web { color:#ffffff; text-shadow:0 2px 0 #8a1018; } .dmg.lapse { color:#ff9ab0; text-shadow:0 0 8px #e0203e, 0 2px 0 #3a0010; } .dmg.heaven { color:#eafff2; text-shadow:0 0 8px #3cff9a, 0 2px 0 #10302a; }
+  .dmg.chosen { color:#f0e4ff; font-size:24px; font-style:italic; letter-spacing:1px; text-shadow:0 0 10px #8a4dff, 0 2px 0 #2a0a5a; }
+  .dmg.chosen.big { font-size:42px; color:#ffe9a8; text-shadow:0 0 16px #8a4dff, 0 3px 0 #2a0a5a; }
+  /* parada do tempo: mundo roxo e sem cor */
+  #tsveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; background:radial-gradient(ellipse at center, rgba(150,100,255,.12), rgba(60,15,140,.55)); transition:opacity .25s; }
+  #game canvas { transition:filter .25s; }
+  body.tstop #game canvas { filter:grayscale(.8) contrast(1.15) brightness(.9); }
+  body.tstop #tsveil { opacity:1; }
+  /* céu: tempo acelerado (dia e noite passando rápido na tela) */
+  #hvveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .3s; mix-blend-mode:multiply; }
+  body.haccel #game canvas { filter:saturate(1.25) contrast(1.05); }
+  body.hbig #game canvas { filter:saturate(1.4) contrast(1.12) brightness(1.05); }
+  /* tempo apagado (Lapso): mundo carmesim, contrastado, com estilhaços nas bordas */
+  #teveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .2s; background:repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 46px, rgba(255,190,200,.12) 46px 48px), repeating-linear-gradient(35deg, rgba(255,255,255,0) 0 71px, rgba(255,120,140,.1) 71px 73px), radial-gradient(ellipse at center, rgba(255,40,80,.05) 35%, rgba(120,0,25,.55) 80%, rgba(30,0,8,.85) 100%); }
+  body.terase #teveil { opacity:1; }
+  /* dimensão extra (Lapso): só quem está lá dentro vê */
+  #ldveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .3s; background:radial-gradient(circle at 20% 30%, rgba(255,255,255,.7) 0 1px, transparent 2px), radial-gradient(circle at 70% 20%, rgba(255,200,220,.6) 0 1px, transparent 2px), radial-gradient(circle at 85% 70%, rgba(255,255,255,.6) 0 1px, transparent 2px), radial-gradient(circle at 35% 80%, rgba(200,170,255,.6) 0 1px, transparent 2px), radial-gradient(ellipse at center, rgba(90,30,160,.08) 30%, rgba(60,10,90,.6) 78%, rgba(15,0,25,.9) 100%); background-size:180px 180px, 230px 230px, 210px 210px, 260px 260px, 100% 100%; }
+  body.ldim #ldveil { opacity:1; }
+  .callout.sup { font-size:34px; color:#ffe07a !important; animation-duration:2.2s; }
+  @keyframes co { 0% { opacity:0; transform:translateY(-10px); } 10% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; } }
+  #texts { position:fixed; inset:0; pointer-events:none; z-index:14; overflow:hidden; }
+  .dmg { position:absolute; left:0; top:0; font-weight:900; font-size:22px; color:#ffe4a8; text-shadow:0 2px 0 #5a2a00, 0 0 6px rgba(0,0,0,.6); white-space:nowrap; }
+  .dmg.air { color:#e6fbff; text-shadow:0 2px 0 #1b4a5a; }
+  .dmg.big { font-size:34px; color:#ffb04a; }
+  .dmg.miss { color:#ddd; font-size:16px; font-style:italic; }
+  .dmg.blk { color:#aaa; font-size:16px; }
+  .dmg.parry { color:#fff2a0; font-size:30px; }
+  .dmg.heal { color:#9dff8a; }
+  .dmg.crit { color:#ffd36b; font-size:30px; text-shadow:0 0 12px #ff9a1f, 0 2px 0 #5a3500; }
+  #flash { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:12; }
+  #blind { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:11; background:radial-gradient(ellipse at center, rgba(190,160,100,.2), rgba(170,140,80,.95)); transition:opacity .3s; }
+  #sblind, #sblind2 { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:11; background:radial-gradient(ellipse at center, rgba(70,66,80,.35) 0%, rgba(60,56,70,.88) 45%, rgba(40,36,48,.97) 100%); transition:opacity .35s; }
+  #sblind2 { display:none; }
+  #wblind { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:11; transition:opacity .25s; background:repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,.0) 0deg 13deg, rgba(255,255,255,.55) 13deg 15deg), radial-gradient(ellipse at 50% 45%, rgba(240,240,250,.25) 0%, rgba(230,230,240,.75) 55%, rgba(220,220,232,.95) 100%); }
+  body.split #wblind { right:50%; }
+  #lblind { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:11; transition:opacity .25s; background:radial-gradient(circle at 32% 38%, rgba(150,0,22,.92) 0 9%, transparent 10%), radial-gradient(circle at 64% 52%, rgba(130,0,18,.88) 0 13%, transparent 14%), radial-gradient(circle at 48% 70%, rgba(160,10,30,.85) 0 6%, transparent 7%), radial-gradient(ellipse at center, rgba(110,0,16,.25) 0%, rgba(90,0,14,.8) 60%, rgba(50,0,8,.96) 100%); }
+  body.split #lblind { right:50%; }
+  body.split #sblind { right:50%; } body.split #sblind2 { display:block; left:50%; }
+  #pause, #end, #help { background:rgba(0,0,0,.6); z-index:30; }
+  #endTitle { font-size:80px; font-weight:900; letter-spacing:6px; }
+  #endTitle.win { color:var(--gold); } #endTitle.lose { color:#ff7a6a; }
+  .panel { background:rgba(20,16,10,.92); border-radius:10px; padding:20px 30px; max-width:760px; line-height:1.6; font-size:15px; }
+  .netRoom { display:flex; justify-content:space-between; align-items:center; width:100%; padding:10px 14px; border-radius:8px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.25); color:#fff; font-size:16px; text-align:left; cursor:pointer; }
+  .netRoom:hover:not(:disabled) { background:rgba(246,226,176,.25); }
+  .netRoom:disabled { opacity:.5; cursor:not-allowed; }
+  .netRoom span { font-size:13px; opacity:.85; margin-left:10px; white-space:nowrap; }
+  .panel kbd { background:#f3e6c8; color:#222; border-radius:3px; padding:1px 6px; font-weight:bold; font-size:13px; }
+  /* campanha em dupla: tela inteira (sem dividir), os 2 jogadores com seus poderes e comandos */
+  #coopTop, .coopk { display:none; }
+  body.coop #coopTop { display:block; }
+  body.coop .mid { width:min(40vw, 560px); }
+  body.coop #timer, body.coop .pips, body.coop .keys, body.coop .keysPad { display:none !important; }
+  #coopStage { font-size:18px; font-weight:900; letter-spacing:1px; text-shadow:0 2px 3px #000; color:var(--gold); }
+  #coopLives { font-size:20px; letter-spacing:2px; } #coopLeft { font-size:15px; font-weight:bold; text-shadow:0 1px 2px #000; margin-left:8px; }
+  #bossBox { margin-top:6px; } #bossName { font-size:17px; font-weight:900; color:#ffb4a0; text-shadow:0 2px 3px #000; }
+  .bossbar { position:relative; height:16px; background:rgba(0,0,0,.65); border:2px solid #ffd0c0; border-radius:4px; overflow:hidden; margin-top:3px; }
+  .bossbar div { position:absolute; left:0; top:0; bottom:0; } #bossHd { background:#fff2c0; } #bossHp { background:linear-gradient(#ff7a5a,#b0201a); }
+  #coopNote { font-size:15px; font-weight:bold; margin-top:6px; color:#fff; text-shadow:0 1px 3px #000, 0 0 8px #000; min-height:20px; }
+  body.coop #slots, body.coop #slots2 { display:grid; grid-template-columns:repeat(4, min(112px, calc(50vw / 4 - 10px))); gap:6px; left:25%; transform:translateX(-50%); }
+  body.coop #slots2 { position:fixed; bottom:14px; left:75%; }
+  body.coop .slot { width:auto; height:60px; font-size:12px; }
+  body.coop .coopk { display:none !important; position:fixed; bottom:150px; transform:translateX(-50%); width:47%; text-align:center; font-size:clamp(10px, .95vw, 14px); line-height:2.1; background:rgba(0,0,0,.5); border-radius:10px; padding:4px 8px; text-shadow:0 1px 2px #000; }
+  body.coop .coopk.k1 { left:25%; } body.coop .coopk.k2 { left:75%; }
+  body.coop .coopk .pb { min-width:24px; height:24px; font-size:12px; margin:0 3px 0 8px; }
+  body.coop.nopad #padWarn { display:block; position:fixed; left:75%; top:40%; transform:translateX(-50%); background:rgba(0,0,0,.7); padding:12px 18px; border-radius:8px; font-size:16px; text-align:center; }
+  #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-size:22px; background:#1d1710; color:var(--paper); z-index:100; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="flash"></div>
+<div id="tsveil"></div><div id="hvveil"></div><div id="umveil"></div><div id="teveil"></div><div id="ldveil"></div>
+<div id="blind"></div><div id="sblind"></div><div id="sblind2"></div><div id="wblind"></div><div id="lblind"></div>
+<div id="texts"></div>
+<div id="callouts"></div>
+<div id="bigmsg"></div>
+<div id="loading">Carregando a arena…</div>
+
+<div id="menu" class="screen hidden">
+  <div class="title"><span class="e">TERRA</span> · <span class="a">AR</span> · <span class="f">FOGO</span> · <span class="w">ÁGUA</span> · <span class="s" style="color:#c9b0ff">ESTRELA</span><small>FÚRIA ELEMENTAL</small></div>
+  <div class="diffs"><button class="diff" data-d="0">Aprendiz</button><button class="diff on" data-d="1">Mestre</button><button class="diff" data-d="2">Lenda</button></div>
+  <button class="btn" id="btnPlay">LUTAR</button>
+  <button class="btn" id="btnLocal2">2 JOGADORES · MESMO PC</button>
+  <button class="btn" id="btnCoop" style="background:linear-gradient(#ffcf6b,#c8741c)">CAMPANHA EM DUPLA · 30 FASES</button>
+  <button class="btn" id="btnOnline">ONLINE · 2 PCs</button>
+  <button class="btn" id="btnBook">LIVRO DE DOBRAS</button>
+  <button class="btn ghost small" id="btnHelp">Controles</button>
+  <div class="hint">300 golpes • 50 de cada lutador • melhor de 3 rounds</div>
+</div>
+
+<div id="select" class="screen hidden">
+  <div class="title" id="selTitle" style="font-size:40px">Escolha seu elemento</div>
+  <div id="p2hint">Clique no elemento do Jogador 2
+    <div style="font-size:16px;margin-top:10px;line-height:2.2">Na luta: <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>= setas (2× dobrar, segurar guiar) <span class="pb sh">RB</span>soco <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear <span class="pb dp">L</span>andar <span class="pb dp">R</span>câmera</div></div>
+  <div class="elcards">
+    <button class="elcard earth" data-el="earth"><span class="glyph">⛰</span><h2>TERRA</h2><p>Lento e pesado, mas cada golpe esmaga. Muros, colunas, terremotos e armaduras de pedra.</p></button>
+    <button class="elcard air" data-el="air"><span class="glyph">🌀</span><h2>AR</h2><p>Rápido e evasivo. Pulo duplo, lâminas, tornados, reflexos e golpes que arremessam longe.</p></button>
+    <button class="elcard fire" data-el="fire"><span class="glyph">🔥</span><h2>FOGO</h2><p>Agressivo. Socos e chutes de fogo, queimaduras, explosões, relâmpagos e meteoros.</p></button>
+    <button class="elcard water" data-el="water"><span class="glyph">🌊</span><h2>ÁGUA</h2><p>Fluida e versátil. Chicotes, ondas, gelo que prende, cura e escudos de água.</p></button>
+    <button class="elcard smoke" data-el="smoke"><span class="glyph">🌫</span><h2>FUMAÇA</h2><p>Furtiva e traiçoeira. Some, vira névoa, cria clones e cega o inimigo com cortinas e bombas.</p></button>
+    <button class="elcard star" data-el="star"><span class="glyph">⭐</span><h2>ESTRELA</h2><p>Stand, não dobra. Um espírito lutador soca de perto por você — "CHOSEN!" — para o tempo, rebate tudo e arremessa você para desviar.</p></button>
+    <button class="elcard web" data-el="web"><span class="glyph">🕸</span><h2>TEIA</h2><p>Evasiva e acrobática. Prende e deixa lento com teia, se balança, dá mortais, arma armadilhas e esquiva sozinha com o sentido aranha.</p></button>
+    <button class="elcard lapse" data-el="lapse"><span class="glyph">♛</span><h2>LAPSO</h2><p>Stand carmesim. Corta e soca de perto, apaga o tempo (o inimigo age, mas não te acerta nem te vê), apaga o espaço para puxar e abre portais para outra dimensão.</p></button>
+    <button class="elcard umbra" data-el="umbra"><span class="glyph">☾</span><h2>SOMBRA</h2><p>Garras e feras de sombra, soldados que se erguem do chão, mergulho na própria sombra, escuridão que anula poderes e buracos negros.</p></button>
+    <button class="elcard heaven" data-el="heaven"><span class="glyph">☀</span><h2>CÉU</h2><p>Stand branco que acelera o tempo. Facas que ganham velocidade, imagens residuais, discos que roubam memória, gravidade invertida e o reinício do universo.</p></button>
+    <button class="elcard weather" data-el="weather"><span class="glyph">☁</span><h2>CLIMA</h2><p>Stand que manda no tempo. Raios, granizo, chuva de sapos, neblina, tornados, bolhas de nuvem, miragens, arco-íris e a tempestade perfeita.</p></button>
+    <button class="elcard causa" data-el="causa"><span class="glyph">⚠</span><h2>CAUSALIDADE</h2><p>Quem te persegue sofre calamidades. Objetos caem do alto, o chão treme, golpes voltam para quem bateu, o destino é fixado e as consequências são adiadas.</p></button>
+    <button class="elcard volt" data-el="volt"><span class="glyph">⚡</span><h2>ELETRICIDADE</h2><p>Raios rápidos e em cadeia, passo-relâmpago, paralisia, torres tesla, ímãs, reflexo automático e o julgamento do céu.</p></button>
+    <button class="elcard omni" data-el="omni"><span class="glyph">⌚</span><h2>OMNITRIX</h2><p>O relógio alienígena: cada golpe vira um herói diferente — Chama, XLR8, Diamante, Quatro Braços, Lobisomem, Múmia, Frankenstrike, Insectóide, Ultra-T, Bala de Canhão, Alien X e Atômico X.</p></button>
+  </div>
+  <div id="netSel" class="hidden" style="font-size:16px">Online contra seu amigo: cada um escolhe o seu elemento.</div>
+  <div id="localSel" class="hidden" style="font-size:16px">O Jogador 1 escolhe primeiro e monta as dobras. Depois é a vez do Jogador 2. Tudo com o mouse.</div>
+  <div id="coopInfo" class="hidden panel" style="text-align:center;margin-top:6px"><b style="color:var(--gold);font-size:18px">Campanha em Dupla</b> · 7 capítulos · 30 fases · 7 chefes · Jogador 1 no teclado, Jogador 2 no controle<br><span id="coopProg"></span> <button class="btn ghost small" id="coopReset" style="margin:6px 0 0 10px">Recomeçar do zero</button></div>
+  <div class="opps"><span id="oppLbl">Oponente:</span> <button class="opp on" data-o="rand">Aleatório</button><button class="opp" data-o="earth">Terra</button><button class="opp" data-o="air">Ar</button><button class="opp" data-o="fire">Fogo</button><button class="opp" data-o="water">Água</button><button class="opp" data-o="smoke">Fumaça</button><button class="opp" data-o="star">Estrela</button><button class="opp" data-o="web">Teia</button><button class="opp" data-o="lapse">Lapso</button><button class="opp" data-o="heaven">Céu</button><button class="opp" data-o="umbra">Sombra</button><button class="opp" data-o="weather">Clima</button><button class="opp" data-o="causa">Causalidade</button><button class="opp" data-o="volt">Eletricidade</button><button class="opp" data-o="omni">Omnitrix</button><button class="opp" data-o="same">Mesmo elemento</button></div>
+  <button class="btn ghost small" id="selBack" style="margin-top:14px">Voltar</button>
+</div>
+
+<div id="padStatus" class="hidden"></div>
+<div id="p2deck" class="screen hidden">
+  <div class="title" style="font-size:36px">Jogador 2: escolha 8 poderes</div>
+  <div id="p2dSlots"></div>
+  <div id="p2dGrid"></div>
+  <div id="p2dHelp">Clique num poder para pôr ou tirar. Quando tiver 8, clique em LUTAR.</div>
+  <div><button class="btn ghost" id="p2dBack">Voltar</button><button class="btn" id="p2dFight">LUTAR</button></div>
+</div>
+
+<div id="online" class="screen hidden">
+  <div class="title" style="font-size:44px">Luta online</div>
+  <div class="panel" style="max-width:560px;text-align:center">
+    <div id="netMsg" style="font-size:18px;margin-bottom:14px">Conectando…</div>
+    <div id="netLobby" class="hidden">
+      <div style="display:flex;gap:8px;align-items:center;justify-content:center">
+        <input id="netName" maxlength="24" placeholder="Nome da sala" style="flex:1;font-size:16px;padding:9px;border-radius:8px;border:1px solid #0004">
+        <button class="btn small" id="netCreate" style="margin:0">Criar sala</button>
+      </div>
+      <button class="btn small" id="netCreateCoop" style="margin:10px 0 0;background:linear-gradient(#ffcf6b,#c8741c)">Criar sala de Campanha (os 2 juntos contra as fases)</button>
+      <div style="font-size:15px;opacity:.85;margin:16px 0 6px;text-align:left">Salas abertas (clique para entrar):</div>
+      <div id="netRooms" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+      <button class="btn ghost small" id="netPrivate" style="margin-top:14px">Criar sala só por link (não aparece na lista)</button>
+    </div>
+    <div id="netLinkBox" class="hidden">
+      <input id="netLink" readonly style="width:100%;font-size:16px;padding:10px;border-radius:8px;border:1px solid #0004;text-align:center" onclick="this.select()">
+      <button class="btn small" id="netCopy" style="margin-top:10px">Copiar link</button>
+      <div style="font-size:14px;opacity:.8;margin-top:10px">Mande esse link pro seu amigo. Quando ele abrir, a luta começa a ser montada.</div>
+    </div>
+  </div>
+  <button class="btn ghost small" id="netBack" style="margin-top:14px">Sair do online</button>
+</div>
+
+<div id="deck" class="screen hidden">
+  <div class="dkTop">
+    <h1 id="dkTitle">Monte seu deck</h1>
+    <div class="btabs"><button class="btab on" data-el="earth">Terra</button><button class="btab" data-el="air">Ar</button><button class="btab" data-el="fire">Fogo</button><button class="btab" data-el="water">Água</button><button class="btab" data-el="smoke">Fumaça</button><button class="btab" data-el="star">Estrela</button><button class="btab" data-el="web">Teia</button><button class="btab" data-el="lapse">Lapso</button><button class="btab" data-el="heaven">Céu</button><button class="btab" data-el="umbra">Sombra</button><button class="btab" data-el="weather">Clima</button><button class="btab" data-el="causa">Causalidade</button><button class="btab" data-el="volt">Eletricidade</button><button class="btab" data-el="omni">Omnitrix</button></div>
+    <button class="ftab on" data-f="all">Todas</button><button class="ftab" data-f="atk">Ataque</button><button class="ftab" data-f="ctl">Controle</button><button class="ftab" data-f="def">Defesa</button><button class="ftab" data-f="mob">Mobilidade</button><button class="ftab" data-f="sup">Supremas</button>
+  </div>
+  <div id="cards"></div>
+  <div id="pv"><div id="pvName">Passe o mouse numa dobra</div><div id="pvType" class="ty"></div><div id="pvDesc">A prévia animada aparece na arena. Clique para colocar ou tirar do deck.</div><div id="pvStats"></div></div>
+  <div class="dkBottom">
+    <div id="dslots" class="deckonly"></div>
+    <span id="dkCount" class="deckonly">0/8</span>
+    <span id="dkSaves" class="deckonly" title="Decks salvos deste personagem: clique no número para usar, no 💾 para salvar o deck atual (com a ordem)"></span>
+    <button class="btn small ghost deckonly" id="dkRec">Recomendado</button>
+    <button class="btn small ghost deckonly" id="dkRandom">Aleatório</button>
+    <button class="btn small ghost deckonly" id="dkClear">Limpar</button>
+    <button class="btn small ghost" id="dkBack">Menu</button>
+    <button class="btn small ghost deckonly" id="dkCtl" title="Quais comandos aparecem na tela durante a luta">Comandos: ⌨ Teclado</button>
+    <button class="btn deckonly" id="dkFight">LUTAR!</button>
+  </div>
+</div>
+
+<div id="help" class="screen hidden">
+  <div class="panel">
+    <h2 style="margin-top:0">Controles</h2>
+    <kbd>W A S D</kbd> mover (sempre de frente pro inimigo) &nbsp; <kbd>Espaço</kbd> pular (Ar tem pulo duplo)<br>
+    <kbd>Shift</kbd> ou <kbd>L</kbd> esquiva com rolamento (invencível por um instante)<br>
+    <kbd>J</kbd> ou clique esquerdo: combo básico de 3 golpes &nbsp; <kbd>K</kbd> ou botão direito (segurar): bloquear<br>
+    Bloquear <b>no momento exato</b> do impacto = <b>PARRY</b>: zero dano, atordoa o atacante e enche chi.<br>
+    <b>Setas = suas mãos de dobrador.</b> Toque duas setas rápido para lançar a dobra do slot:<br>
+    &nbsp;&nbsp;<kbd>↑↑</kbd> slot 1 · <kbd>↓↓</kbd> 2 · <kbd>←←</kbd> 3 · <kbd>→→</kbd> 4 · <kbd>↓↑</kbd> 5 · <kbd>↑↓</kbd> 6 · <kbd>←→</kbd> 7 · <kbd>→←</kbd> 8 &nbsp; (Supremas: + <kbd>↑</kbd>)<br>
+    ↑ é sempre na direção do inimigo. Toques no <b>ritmo certo</b> (nem rápido nem lento) = <b style="color:#ffd36b">PERFEITO</b>: +20% de dano.<br>
+    <b>Segure uma seta</b> depois de lançar para <b>guiar o elemento</b>: curva rochas e rajadas, dirige tornados e ondas, move a mira de colunas e meteoros, empurra muros (↑), puxa mais forte (↓). Guiar gasta chi.<br>
+    <kbd>1</kbd>–<kbd>8</kbd> também lançam as dobras direto (sem bônus de ritmo)<br>
+    Dá para <b>dobrar andando</b>: segure <kbd>W A S D</kbd> enquanto lança — só os braços fazem o golpe.<br>
+    Depois de cada dobra há uma pequena pausa antes da próxima (o Ar é o mais rápido de mexer, mas o mais lento para recarregar).<br>
+    <kbd>Q</kbd>/<kbd>E</kbd> ou arrastar com o botão do meio: girar a câmera &nbsp; <kbd>Esc</kbd> pausa<br><br>
+    O chi enche sozinho e mais rápido quando você acerta ou apanha. As <b>Supremas</b> custam 60–70 de chi, têm câmera lenta e não são interrompidas.
+  </div>
+  <button class="btn ghost small" id="helpBack" style="margin-top:14px">Voltar</button>
+</div>
+
+<div id="hud" class="screen hidden">
+  <div class="bars">
+    <div class="pl" id="pl1"><div class="pname"><span id="n1">Você</span><span class="pips" id="pips1"></span></div><div class="hpbar"><div class="d" id="hd1"></div><div class="h" id="hp1"></div><div class="hpn" id="hpn1"></div></div><div class="chibar"><div id="chi1"></div></div><div id="status1"></div></div>
+    <div class="mid"><div id="timer">99</div>
+      <div id="coopTop"><div id="coopStage"></div><div><span id="coopLives"></span> <span id="coopLeft"></span></div>
+        <div id="bossBox" class="hidden"><div id="bossName"></div><div class="bossbar"><div id="bossHd"></div><div id="bossHp"></div></div></div>
+        <div id="coopNote"></div></div></div>
+    <div class="pl r" id="pl2"><div class="pname"><span class="pips" id="pips2"></span><span id="n2">IA</span></div><div class="hpbar"><div class="d" id="hd2"></div><div class="h" id="hp2"></div><div class="hpn" id="hpn2"></div></div><div class="chibar"><div id="chi2"></div></div></div>
+  </div>
+  <div id="splitLine"></div>
+  <div class="ctl1"><b>JOGADOR 1 · TECLADO</b><br><span class="kc">W A S D</span>andar <span class="kc">Setas 2×</span>dobrar <span class="kc">Espaço</span>pular <span class="kc">Shift</span>esquivar <span class="kc">J</span>golpe <span class="kc">K</span>bloquear</div>
+  <div class="padkeys"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb dp">✚</span>2× dobrar <span class="pb a">A</span>pular <span class="pb b">B</span>esquivar <span class="pb x">X</span>golpe <span class="pb y">Y</span>bloquear <span class="pb sh">LT RT</span>câmera</div>
+  <div id="slots2"></div>
+  <div class="coopk k1"><b>JOGADOR 1 · TECLADO</b><br><span class="kc">WASD</span>andar <span class="kc">Setas 2×</span>dobrar <span class="kc">Espaço</span>pular <span class="kc">Shift</span>esquiva <span class="kc">J</span>golpe <span class="kc">K</span>bloquear <span class="kc">Q E</span>câmera</div>
+  <div class="coopk k2"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>2× dobrar <span class="pb sh">RB</span>golpe <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear</div>
+  <div id="padWarn">Conecte um controle no PC e aperte qualquer botão dele</div>
+  <div class="keys">WASD mover • Setas 2× dobrar / segurar guiar • Espaço pular • Shift esquivar • J golpe • K bloquear • Esc pausa</div>
+  <div class="keysPad"><span class="pb dp">L</span>andar <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>2× dobrar / segurar guiar <span class="pb sh">RB</span>soco <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear <span class="pb dp">R</span>câmera <span class="pb sh">Start</span>pausa</div>
+  <div id="slots"></div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="title" style="font-size:54px">PAUSA</div>
+  <button class="btn" id="pResume" style="margin-top:20px">Continuar</button>
+  <button class="btn ghost" id="pQuit">Sair para o menu</button>
+</div>
+
+<div id="end" class="screen hidden">
+  <div id="endTitle">VITÓRIA!</div>
+  <div id="endSub" style="margin:8px 0 22px; font-size:18px"></div>
+  <button class="btn" id="eAgain">Revanche</button>
+  <button class="btn ghost" id="eDeck">Trocar deck</button>
+  <button class="btn ghost" id="eMenu">Menu</button>
+</div>
+
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+<script type="module">
+  import * as THREE from 'three';
+  window.THREE = THREE;
+  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'gesture', 'moves-earth', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
+  for (const f of files) {
+    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
+  }
+  G.boot();
+  document.getElementById('loading').remove();
+</script>
+<script>
+  window.addEventListener('error', (e) => { const l = document.getElementById('loading'); if (l) l.textContent = 'Erro: ' + e.message; });
+</script>
+</body>
+</html>
