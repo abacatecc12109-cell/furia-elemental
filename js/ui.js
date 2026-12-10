@@ -548,6 +548,12 @@
       if (p.buffs.umDive) st.push('🌑 Na sombra'); if (p.buffs.umNull) st.push('🌑 Vazio ×' + p.buffs.umNull.n); if (p.buffs.umSealed) st.push('⛓ Poder anulado'); if (p.buffs.umDevour) st.push('🌑 Devorando a luz'); if (p.buffs.umDomain) st.push('🌑 Reino das sombras'); if (p.buffs.umRot) st.push('🌑 Corroído');
       if (p.el === 'heaven' && p.hvNat > 1) st.push('🕐 Aceleração natural ×' + p.hvNat.toFixed(2));
       if (G.TS && G.TS.frozen) st.push(G.tsFrozen(p) ? '⏱ Congelado' : '⏱ Tempo parado ' + Math.max(0, G.TS.t).toFixed(1) + 's');
+      if (p.el === 'rubber') { // borracha: tensão acumulada e estados elásticos
+        const tn = G.rbTension ? Math.round(G.rbTension(p)) : 0; st.push((tn >= 100 ? '💥 TENSÃO MÁXIMA' : '➰ Tensão ' + tn + '%'));
+        if (p.holdT > 0 && p.state === 'move' && p.move && p.move.hold && !p.holdDone) st.push('↔ Esticando ' + Math.round(Math.min(1, p.holdT / p.move.hold.max) * 100) + '%');
+        const B = p.buffs, nm = { rbBungee: 'Aparar elástico', rbAbsorb: 'Absorvendo', rbCounter: 'Revide pronto', rbSpring: 'Guarda de mola', rbFlow: 'Cancelamento elástico', rbBalloon: 'Balão', rbSerpent: 'Forma serpente', rbOver: 'Sobretensão', rbRecoil: 'Estilingue armado' };
+        for (const k in nm) if (B[k]) st.push('➰ ' + nm[k] + (k === 'rbSpring' ? ' ×' + B[k].n : ''));
+      }
       if (p.rootT > 0) st.push('⛓ Preso'); if (p.slowT > 0) st.push('🐌 Lento'); if (p.sblindT > 0) st.push('😶‍🌫️ Cego');
       txt('#status1', st.join('  '));
       this.slotTick(p, this.slotEls, G.Gesture, 's', C, sty);

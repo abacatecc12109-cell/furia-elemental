@@ -588,9 +588,10 @@
     distOpp() { return Math.hypot(this.opp.pos.x - this.pos.x, this.opp.pos.z - this.pos.z); }
     canAct() {
       if (this.state === 'free') return true;
-      if (this.state === 'move' && this.mt >= this.move.rec && !(this.gcd > 0 && !this.move.basic)) return true;
+      if (this.state === 'move' && this.mt >= this.recT() && !(this.gcd > 0 && !this.move.basic)) return true;
       return false;
     }
+    recT() { return this.buffs.rbFlow ? this.move.rec * 0.55 : this.move.rec; } // borracha: cancelamento elástico encurta a recuperação
     ready(id) {
       const m = G.MOVES[id];
       return m && !(this.cds[id] > 0) && this.chi >= m.cost;
@@ -606,6 +607,7 @@
       this.chi -= m.cost; this.cds[id] = m.cd; this.bufCast = null;
       this.startMove(m);
       this.gcd = m.dur / this.tempo + (G.GAP[this.el] || 0.6);
+      if (this.buffs.rbFlow) this.gcd *= 0.4; // borracha: cancelamento elástico emenda uma dobra na outra
       if (perfect) { this.perfectUntil = G.W.time + m.dur + 2.5; G.Gesture.perfectFx(this, m.dur + 0.3); }
       if (G.Net) G.Net.act(this, 'cast', { s: slot, pf: perfect ? 1 : 0 });
       return true;
@@ -779,7 +781,7 @@
             if (D.t <= 0) { this.dash = null; if (D.end) D.end(this); }
           }
           if (this.mt >= m.dur) { this.endMove(); break; }
-          if (this.mt >= m.rec && (inp.dodge || (inp.cast >= 0 && !(this.gcd > 0)) || (inp.atk && !m.basic) || (ml > 0.5 && !m.mob) || inp.jump)) {
+          if (this.mt >= this.recT() && (inp.dodge || (inp.cast >= 0 && !(this.gcd > 0)) || (inp.atk && !m.basic) || (ml > 0.5 && !m.mob) || inp.jump)) {
             this.endMove(true); this.state = 'free'; this.anim.stop(0.15);
             if (inp.dodge) this.doDodge(mdx, mdz); else if (inp.cast >= 0) this.cast(inp.cast, inp.perfect); else if (inp.atk) this.basic(); else if (inp.jump) this.doJump();
           } else if (m.basic && inp.atk && this.mt > m.dur * 0.55) this.basic();

@@ -230,7 +230,9 @@
       if (n >= 50) extra = { heavy: true, ub: true, gbreak: true };
       FX.flash(c.pos.clone().setY(1.2), PINK, 1.5 + n / 40, 0.2);
     }
-    const reach = ((p.reach || 7) + (p.reachHold != null ? p.reachHold : 4) * k) * over;
+    let reachX = 0;
+    if (c.buffs.rbRecoil && !p.under) { delete c.buffs.rbRecoil; dmgK *= 1.25; reachX = 2; FX.text(c.pos.clone().setY(c.pos.y + 2.4), 'ESTILINGUE!', 'rubber'); }
+    const reach = ((p.reach || 7) + (p.reachHold != null ? p.reachHold : 4) * k + reachX) * over;
     const n = (p.n || 1) + Math.round((p.nHold || 0) * k);
     const first = tgtOf(c, reach + 3);
     const list = p.spread ? foes(c).filter((f) => flatD(f.pos, c.pos) < reach + 2).sort((a, b) => flatD(a.pos, c.pos) - flatD(b.pos, c.pos)).slice(0, p.spread) : null;
@@ -704,6 +706,38 @@
     return r;
   };
 
+
+  // ======================================================================
+  // ESQUIVA ELÁSTICA (controle de distância em volta do alvo travado)
+  //  - para o lado: orbita o alvo mantendo a distância (circula sem se afastar)
+  //  - para frente: encosta e para a 1,6 m (não passa do ponto)
+  //  - para trás: estica o corpo e o PRÓXIMO soco esticado em 0,9 s sai como estilingue (+25% de dano e +2 m)
+  // ======================================================================
+  const FP = G.Fighter.prototype, dodge0 = FP.doDodge, upd0 = FP.update;
+  FP.doDodge = function (mx, mz, v) {
+    dodge0.call(this, mx, mz, v);
+    if (this.el !== EL || this.state !== 'dodge') return;
+    const tgt = tgtOf(this, 14); this._rbDg = null; if (!tgt) return;
+    const to = dirTo(this.pos, tgt.pos), d = Math.hypot(this.vel.x, this.vel.z) || 1;
+    const dx = this.vel.x / d, dz = this.vel.z / d, dot = dx * to.x + dz * to.z, sp = d;
+    if (dot > 0.6) this._rbDg = { k: 'in', tgt };
+    else if (dot < -0.6) { this._rbDg = null; this.addBuff('rbRecoil', 0.9 + 0.36); addTen(this, 6); snap(0.4); }
+    else { const side = dx * to.z - dz * to.x > 0 ? 1 : -1; this._rbDg = { k: 'orbit', tgt, sgn: side, R: Math.max(2, flatD(this.pos, tgt.pos)), sp }; boing(this.pos.clone().setY(1), 0.3); }
+  };
+  FP.update = function (dt) {
+    const g = this._rbDg;
+    if (g) {
+      if (this.state !== 'dodge' || !alive(g.tgt)) this._rbDg = null;
+      else if (g.k === 'in') { if (flatD(this.pos, g.tgt.pos) < 1.6) { this.vel.x = 0; this.vel.z = 0; this._rbDg = null; } }
+      else {
+        const rx = this.pos.x - g.tgt.pos.x, rz = this.pos.z - g.tgt.pos.z, r = Math.hypot(rx, rz) || 1;
+        const tx = (-rz / r) * g.sgn, tz = (rx / r) * g.sgn, corr = (g.R - r) * 6; // tangente + correção do raio
+        this.vel.x = tx * g.sp + (rx / r) * corr; this.vel.z = tz * g.sp + (rz / r) * corr;
+        this.yaw = Math.atan2(-rx, -rz);
+      }
+    }
+    return upd0.call(this, dt);
+  };
   // golpes da sinfonia final: puxa, rebate na membrana, rajada e o estalo final
   def('rbSymphony', (c, p) => {
     const tgt = tgtOf(c, 16); if (!tgt) return;
