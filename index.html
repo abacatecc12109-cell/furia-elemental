@@ -46,7 +46,6 @@
   .pl.umbra .chibar div { background:linear-gradient(90deg,#1a0c2c,#7a3cff,#d8c4ff); }
   .callout.el-umbra { color:#c9a6ff; }
   .dmg.umbra { color:#d8c4ff; text-shadow:0 0 8px #7a3cff, 0 2px 0 #10061c; }
-  #umveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; background:radial-gradient(circle at 50% 55%, rgba(10,0,20,.2), rgba(4,0,10,.95) 75%); }
   .elcard.heaven { background:linear-gradient(160deg,#fffbe8,#9ad8b8 45%,#1c2a4a); }
   .elcard.weather { background:linear-gradient(160deg,#eaf4ff,#5a8ac8 45%,#1a2438); }
   .elcard.causa { background:linear-gradient(160deg,#f4e0d0,#8a2a32 45%,#140a0c); }
@@ -63,7 +62,6 @@
   .callout.el-omni { color:#7aff9a; }
   .dmg.omni { color:#eaffee; text-shadow:0 0 8px #3aff6a, 0 2px 0 #0e2a14; }
   .dmg.causa { color:#ffd0c0; text-shadow:0 0 8px #c8283a, 0 2px 0 #2a0608; }
-  #wxveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .6s; background:linear-gradient(180deg, rgba(20,28,44,.55), rgba(30,40,60,.25)); }
   .elcards { flex-wrap:wrap; justify-content:center; gap:18px; }
   .elcards .elcard { width:190px; height:300px; }
   @media (max-width: 980px) { .elcards .elcard { width:160px; height:230px; padding:14px; } .elcard h2 { font-size:24px; } .elcard p { font-size:11px; } .elcard .glyph { font-size:60px; } }
@@ -216,21 +214,6 @@
   .dmg.fire { color:#ffb070; text-shadow:0 2px 0 #5a1a00; } .dmg.water { color:#bfe8ff; text-shadow:0 2px 0 #0f3050; } .dmg.smoke { color:#ddd6f4; text-shadow:0 2px 0 #2a2436; } .dmg.star { color:#e2d2ff; text-shadow:0 2px 0 #2a1060; } .dmg.web { color:#ffffff; text-shadow:0 2px 0 #8a1018; } .dmg.lapse { color:#ff9ab0; text-shadow:0 0 8px #e0203e, 0 2px 0 #3a0010; } .dmg.heaven { color:#eafff2; text-shadow:0 0 8px #3cff9a, 0 2px 0 #10302a; }
   .dmg.chosen { color:#f0e4ff; font-size:24px; font-style:italic; letter-spacing:1px; text-shadow:0 0 10px #8a4dff, 0 2px 0 #2a0a5a; }
   .dmg.chosen.big { font-size:42px; color:#ffe9a8; text-shadow:0 0 16px #8a4dff, 0 3px 0 #2a0a5a; }
-  /* parada do tempo: mundo roxo e sem cor */
-  #tsveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; background:radial-gradient(ellipse at center, rgba(150,100,255,.12), rgba(60,15,140,.55)); transition:opacity .25s; }
-  #game canvas { transition:filter .25s; }
-  body.tstop #game canvas { filter:grayscale(.8) contrast(1.15) brightness(.9); }
-  body.tstop #tsveil { opacity:1; }
-  /* céu: tempo acelerado (dia e noite passando rápido na tela) */
-  #hvveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .3s; mix-blend-mode:multiply; }
-  body.haccel #game canvas { filter:saturate(1.25) contrast(1.05); }
-  body.hbig #game canvas { filter:saturate(1.4) contrast(1.12) brightness(1.05); }
-  /* tempo apagado (Lapso): mundo carmesim, contrastado, com estilhaços nas bordas */
-  #teveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .2s; background:repeating-linear-gradient(115deg, rgba(255,255,255,0) 0 46px, rgba(255,190,200,.12) 46px 48px), repeating-linear-gradient(35deg, rgba(255,255,255,0) 0 71px, rgba(255,120,140,.1) 71px 73px), radial-gradient(ellipse at center, rgba(255,40,80,.05) 35%, rgba(120,0,25,.55) 80%, rgba(30,0,8,.85) 100%); }
-  body.terase #teveil { opacity:1; }
-  /* dimensão extra (Lapso): só quem está lá dentro vê */
-  #ldveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .3s; background:radial-gradient(circle at 20% 30%, rgba(255,255,255,.7) 0 1px, transparent 2px), radial-gradient(circle at 70% 20%, rgba(255,200,220,.6) 0 1px, transparent 2px), radial-gradient(circle at 85% 70%, rgba(255,255,255,.6) 0 1px, transparent 2px), radial-gradient(circle at 35% 80%, rgba(200,170,255,.6) 0 1px, transparent 2px), radial-gradient(ellipse at center, rgba(90,30,160,.08) 30%, rgba(60,10,90,.6) 78%, rgba(15,0,25,.9) 100%); background-size:180px 180px, 230px 230px, 210px 210px, 260px 260px, 100% 100%; }
-  body.ldim #ldveil { opacity:1; }
   .callout.sup { font-size:34px; color:#ffe07a !important; animation-duration:2.2s; }
   @keyframes co { 0% { opacity:0; transform:translateY(-10px); } 10% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; } }
   #texts { position:fixed; inset:0; pointer-events:none; z-index:14; overflow:hidden; }
@@ -284,7 +267,6 @@
 <body>
 <div id="game"></div>
 <div id="flash"></div>
-<div id="tsveil"></div><div id="hvveil"></div><div id="umveil"></div><div id="teveil"></div><div id="ldveil"></div>
 <div id="blind"></div><div id="sblind"></div><div id="sblind2"></div><div id="wblind"></div><div id="lblind"></div>
 <div id="texts"></div>
 <div id="callouts"></div>

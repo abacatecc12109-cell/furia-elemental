@@ -572,8 +572,6 @@
   }
   A.umBeast = (c, p) => {
     G.umbraSay('Fera do eclipse!', 0.85, true);
-    FX.screen('rgba(20,0,40,.75)', 0.6);
-    G.W.add(new Veil({ owner: c, dur: (p.passes || 3) * 0.95 + 0.8, a: 0.5 }));
     G.W.add(new Beast(Object.assign({ owner: c }, p)));
   };
 
@@ -1247,16 +1245,8 @@
     G.W.add(new Tar(Object.assign({ owner: c }, p, { at })));
     G.SFX.play('umsink', 0.9);
   };
-  // VÉU ESCURO na tela (entidade: some sozinho e é limpo no fim da luta)
-  class Veil {
-    constructor(o) { Object.assign(this, { dur: 3, a: 0.85 }, o); this.el = typeof document !== 'undefined' ? document.getElementById('umveil') : null; }
-    update(dt) { this.t += dt; const f = Math.max(0, Math.min(1, this.t / 0.3, (this.dur - this.t) / 0.5)); if (this.el) this.el.style.opacity = String(f * this.a); return this.t < this.dur; }
-    cleanup() { if (this.el) this.el.style.opacity = '0'; }
-  }
   A.umVeil = (c, p) => {
     const R = p.R || 10, t = p.t || 3;
-    FX.screen('rgba(6,0,16,.85)', 0.6);
-    G.W.add(new Veil({ owner: c, dur: t, a: c.isP ? 0.45 : 0.85 }));
     const m = new T.Mesh(HEMI, new T.MeshBasicMaterial({ color: 0x050308, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
     m.position.copy(c.pos).setY(0);
     FX.temp(m, t, (e, k) => { const el = k * e.max, s = R * G.E.out(Math.min(1, el / 0.4)); m.scale.set(Math.max(0.01, s), Math.max(0.01, s * 0.55), Math.max(0.01, s)); m.material.opacity = 0.42 * Math.max(0, Math.min(1, el / 0.3, (e.max - el) / 0.6)); });
@@ -1346,7 +1336,6 @@
   };
   A.umFear = (c, p) => {
     const R = p.R || 9;
-    FX.screen('rgba(10,0,20,.7)', 0.5);
     for (let i = 0; i < (low() ? 8 : 22); i++) { const a = Math.random() * 6.283, r = G.rand(1.5, R); eyesFx(G.v3(c.pos.x + Math.sin(a) * r, G.rand(0.3, 3.2), c.pos.z + Math.cos(a) * r), G.rand(0.8, 1.6), G.rand(0, 0.4), Math.random() < 0.3); }
     puddle(c.pos, R * 0.6, 1.4);
     G.SFX.play('umeclipse', 0.6);
@@ -1446,8 +1435,7 @@
     const rim = new T.Mesh(RING, add({ color: COL, opacity: 0.6 }));
     rim.rotation.x = -Math.PI / 2;
     FX.temp(rim, t, (e, k) => { const el = k * e.max, s = Math.max(0.01, R * G.E.out(Math.min(1, el / 0.4))); rim.position.set(c.pos.x, 0.05, c.pos.z); rim.scale.set(s, s, 1); rim.rotation.z += 0.01; rim.material.opacity = 0.6 * Math.max(0, Math.min(1, (e.max - el) / 0.5)); });
-    G.W.add(new Veil({ owner: c, dur: t, a: c.isP ? 0.3 : 0.6 }));
-    FX.screen('rgba(20,0,40,.7)', 0.6); G.SFX.play('umeclipse', 0.7);
+    G.SFX.play('umeclipse', 0.7);
     G.umbraSay('Reino das sombras.', 0.85);
   };
 
@@ -1562,8 +1550,6 @@
   // ======================================================================
   A.umArmy = (c, p) => {
     G.umbraSay('Levantem-se!', 0.85, true);
-    FX.screen('rgba(20,0,40,.75)', 0.8);
-    G.W.add(new Veil({ owner: c, dur: 2.2, a: 0.5 }));
     puddle(c.pos, 6, 2.2); FX.ring(G.v3(c.pos.x, 0.1, c.pos.z), 0.5, 9, 0.8, { color: COL });
     const kinds = p.kinds || ['general', 'knight', 'knight', 'archer', 'archer', 'giant'];
     const SLOT = { general: [[0, 1.8]], knight: [[1.9, 1.0], [-1.9, 1.0]], archer: [[1.6, -1.6], [-1.6, -1.6]], giant: [[0, -2.8]] }, used = {};
@@ -1578,15 +1564,11 @@
     const fs = foesOf(c).filter((f) => flatD(f.pos, c.pos) < 22), at = new T.Vector3();
     if (fs.length) { for (const f of fs) at.add(f.pos); at.multiplyScalar(1 / fs.length); } else at.copy(c.pos).addScaledVector(c.fwdV, 6);
     at.setY(0); inArena(at, 2);
-    G.W.add(new Veil({ owner: c, dur: (p.dur || 3.2) + 0.6, a: 0.7 }));
-    FX.screen('rgba(0,0,0,.9)', 0.6);
     G.W.add(new Hole(Object.assign({ owner: c, big: true, h: 2.6 }, p, { at })));
   };
   A.umEclipse = (c, p) => {
     G.umbraSay('Eclipse.', 0.8, true);
     const t = p.t || 3.2;
-    G.W.add(new Veil({ owner: c, dur: t + 0.8, a: 0.85 }));
-    FX.screen('rgba(0,0,0,.95)', 0.9);
     G.SFX.play('umeclipse', 1);
     // o sol negro no céu, com a coroa acesa
     const sun = new T.Group(), core = new T.Mesh(SPH, MD), cor = new T.Mesh(TOR, MACC), cor2 = new T.Mesh(TOR, MRIM), glow = new T.Mesh(SPH, MGL);
@@ -1613,7 +1595,6 @@
   A.umAbyss = (c, p) => {
     G.umbraSay('O abismo devora tudo.', 0.8, true);
     const R = p.R || 13, at = c.pos.clone().setY(0);
-    G.W.add(new Veil({ owner: c, dur: 2.8, a: 0.7 }));
     puddle(at, R, 2.8, { alpha: 0.92 }); FX.ring(G.v3(at.x, 0.1, at.z), 0.5, R, 0.6, { color: COL });
     G.SFX.play('umvoid', 1);
     const J = ['handL', 'handR', 'chest', 'footL', 'footR'];

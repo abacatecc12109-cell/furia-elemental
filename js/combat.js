@@ -647,7 +647,6 @@
       if ((this.isP || this.remote || this.pad) && m.aimable && o) this.aim = o.pos.clone().addScaledVector(o.vel, 0.3).setY(0);
       if (m.sup) {
         if (this.el !== 'lapse') FX.slowmo(0.3, 0.9); // câmera lenta (tempo parando) é só das outras supremas
-        FX.screen({ earth: 'rgba(255,170,60,.5)', air: 'rgba(180,240,255,.6)', fire: 'rgba(255,90,30,.55)', water: 'rgba(60,150,255,.55)', smoke: 'rgba(70,60,90,.65)', star: 'rgba(140,90,240,.6)', web: 'rgba(220,40,50,.55)', lapse: 'rgba(200,20,50,.65)', heaven: 'rgba(230,255,240,.7)', umbra: 'rgba(40,10,70,.75)', weather: 'rgba(200,225,255,.65)', causa: 'rgba(120,20,30,.6)', volt: 'rgba(255,240,120,.55)', omni: 'rgba(60,255,110,.55)' }[this.el], 0.6);
         G.SFX.play('super'); if (G.Cam) G.Cam.focus(this, 1.0);
       }
       if (G.UI && !m.basic) G.UI.callout(this, m);

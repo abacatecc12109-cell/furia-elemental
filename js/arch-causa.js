@@ -329,7 +329,7 @@
       if (b.t > 0.05 || !alive(ff) || G.mode !== 'fight') return;
       ff.inv = 0;
       const extra = b.miss ? (ff.maxHp - ff.hp) * b.miss : 0;
-      FX.flash(ff.pos.clone().setY(1.2), OMEN, 2.4, 0.2); FX.screen('rgba(120,10,20,.35)', 0.25);
+      FX.flash(ff.pos.clone().setY(1.2), OMEN, 2.4, 0.2);
       G.hit(ff, { src: b.src, dmg: b.dmg + extra, kb: 6, up: 6, heavy: true, ub: true, el: EL, _cx: true, dir: G.fwd(ff.yaw).multiplyScalar(-1) });
       say(ff, 'DESTINO CUMPRIDO');
       G.SFX.play('fatebell', 1); G.SFX.play('heavy', 0.8); FX.shake(0.6);
@@ -502,7 +502,6 @@
   A.cxReap = (c, p) => {
     const dur = p.dur || 6;
     let el = 0, acc = 0.3;
-    FX.screen('rgba(80,0,10,.45)', 0.5);
     G.W.add({ owner: c, t: 0, update(dt) {
       el += dt; acc -= dt;
       if (c.state === 'dead' || G.mode !== 'fight') return false;
@@ -523,12 +522,12 @@
         dropOn(c, at, kind, { wait: 0.3 + i * 0.1, mark: i === 0 || i === n - 1, stay: i === n - 1, q: { dmg: i === n - 1 ? (p.fin || 40) : p.dmg || 8, kb: i === n - 1 ? 8 : 1, up: i === n - 1 ? 7 : 0.5, heavy: i === n - 1, minor: i !== n - 1 } });
       }
     }
-    FX.screen('rgba(60,30,20,.4)', 0.4); G.SFX.play('rumble', 1); G.SFX.play('fatebell', 0.8);
+    G.SFX.play('rumble', 1); G.SFX.play('fatebell', 0.8);
   };
   // DESTINO INEVITÁVEL: todos são marcados; em 2,5s o destino chega (dano + parte da vida que já perderam)
   A.cxDoomAll = (c, p) => {
     for (const f of foes(c)) if (flatD(f.pos, c.pos) < (p.range || 30)) markFate(c, f, { t: p.t || 2.5, dmg: p.dmg || 40, miss: p.miss || 0.15, lock: true });
-    FX.screen('rgba(120,20,30,.4)', 0.4); G.SFX.play('fatebell', 1);
+    G.SFX.play('fatebell', 1);
   };
 
   // ======================================================================
