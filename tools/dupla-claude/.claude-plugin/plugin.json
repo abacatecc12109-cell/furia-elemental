@@ -1,0 +1,11 @@
+{
+  "name": "dupla",
+  "version": "0.1.0",
+  "description": "Trabalho em dupla: registra pedidos, arquivos mexidos, comandos e resumos numa branch do GitHub, e troca mensagens entre os dois terminais.",
+  "mcpServers": {
+    "dupla": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp.js"]
+    }
+  }
+}

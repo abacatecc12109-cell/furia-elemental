@@ -1,0 +1,11 @@
+{
+  "name": "furia-elemental",
+  "owner": { "name": "Lykluk" },
+  "plugins": [
+    {
+      "name": "dupla",
+      "source": "./tools/dupla-claude",
+      "description": "Compartilha o que cada Claude Code está fazendo no projeto e troca mensagens entre os dois terminais, sem gastar tokens."
+    }
+  ]
+}
