@@ -609,29 +609,17 @@
 
   // ---------- PARADA DO TEMPO (suprema) ----------
   // o inimigo e tudo dele congela; golpes dados nele ficam guardados e caem todos quando o tempo volta.
-  let sph = null, sph2 = null;
-  function tsVisual(on) {
-    document.body.classList.toggle('tstop', !!on && !G.noTime);
-  }
+  // sem efeito na tela (nem véu, nem filtro, nem esfera gigante): travava o jogo em PC sem placa de vídeo
   G.TSclear = () => {
     if (!G.TS) return;
-    G.TS = null; tsVisual(false);
-    if (sph) { G.scene.remove(sph); G.scene.remove(sph2); }
+    G.TS = null;
   };
   A.timeStop = (c, p) => {
     if (G.TS) return;
     const o = c.opp;
     G.TS = { owner: c, frozen: null, t: p.t || 3.2, q: [], rt: 0, tick: 0, n: 0, rush: p.rush, center: c.pos.clone().setY(1) };
-    if (!sph) {
-      sph = new T.Mesh(bigSphG, new T.MeshBasicMaterial({ color: 0x9a5cff, transparent: true, opacity: 0.35, depthWrite: false, side: T.BackSide, blending: T.AdditiveBlending }));
-      sph2 = new T.Mesh(bigSphG, new T.MeshBasicMaterial({ color: 0xe0c8ff, transparent: true, opacity: 0.25, depthWrite: false, side: T.FrontSide, blending: T.AdditiveBlending }));
-      sph.renderOrder = 5; sph2.renderOrder = 5;
-    }
-    sph.scale.setScalar(0.1); sph2.scale.setScalar(0.1); sph.position.copy(G.TS.center); sph2.position.copy(G.TS.center);
-    if (!G.noTime) { G.scene.add(sph); G.scene.add(sph2); }
     G.SFX.play('tstop');
     G.starSay('Time... stop!', 0.9, true);
-    FX.screen('rgba(130,60,230,.85)', 1.2);
     act(c, { at: 'side', dur: 1.2, clip: clipOf('tsPose', [[0, 'tStand'], [0.25, 'aArmsOut', 'io'], [2, 'aArmsOut']]), lift: 0.4, interrupt: false });
   };
   // quem congela: no 1x1 o oponente; na campanha TODOS os inimigos vivos do dono
@@ -651,7 +639,6 @@
     if (mine.length < 16 && TS.q.length < 48) TS.q.push(h);
     else if (mine.length) { const last = mine[mine.length - 1]; last.dmg += h.dmg * 0.5; }
     const hp = h.pos || tgt.pos.clone().setY(tgt.pos.y + 1.1);
-    if (!G.noTime) FX.flash(hp, 0xd8b8ff, 0.5, 0.2);
     G.SFX.play('tick', 0.5);
     TS.n++;
     if (TS.n % 2 === 1) FX.text(hp, '×' + TS.q.filter((x) => x._tgt === tgt).length, 'chosen');
@@ -661,17 +648,11 @@
     const TS = G.TS; if (!TS) return;
     const c = TS.owner, o = c.opp;
     TS.rt += dt;
-    // esfera: cresce rápido, depois encolhe rápido (câmera lenta no começo)
     const k = TS.rt;
-    if (sph && k < 1.1) {
-      const s = k < 0.5 ? 40 * G.E.out(k / 0.5) : 40 * Math.max(0, 1 - G.E.in((k - 0.5) / 0.6));
-      sph.scale.setScalar(Math.max(0.05, s)); sph2.scale.setScalar(Math.max(0.05, s * 0.97));
-      sph.material.opacity = 0.4 * (k < 0.5 ? 1 : 1 - (k - 0.5) / 0.6); sph2.material.opacity = 0.22 * (k < 0.5 ? 1 : 1 - (k - 0.5) / 0.6);
-    } else if (sph && sph.parent) { G.scene.remove(sph); G.scene.remove(sph2); }
     if (!TS.frozen && k >= 0.35) {
       const list = tsFoes(c);
       if (c.state === 'dead' || !list.length) { G.TSclear(); return; }
-      TS.frozen = list.includes(o) ? o : list[0]; TS.set = new Set(list); tsVisual(true);
+      TS.frozen = list.includes(o) ? o : list[0]; TS.set = new Set(list);
       for (const f of list) { f.inp.mx = f.inp.mz = 0; f.inp.cast = -1; f.inp.atk = false; }
       FX.text(TS.frozen.pos.clone().setY(TS.frozen.pos.y + 2.4), list.length > 1 ? 'TEMPO PARADO ×' + list.length : 'TEMPO PARADO', 'crit');
       if (TS.rush) G.W.later(0.15, () => { if (G.TS && G.TS.frozen) { const o = c.opp && G.tsFrozen(c.opp) ? c.opp : G.TS.frozen; c.yaw = Math.atan2(o.pos.x - c.pos.x, o.pos.z - c.pos.z); A.standRush(c, { dur: TS.rush, dmg: 3, fin: 30, follow: true, sa: true, ub: true }); } }, c);
@@ -685,7 +666,6 @@
       const q = TS.q.slice();
       G.TSclear();
       G.SFX.play('tresume');
-      FX.screen('rgba(200,170,255,.6)', 0.5);
       // cada congelado recebe de uma vez os golpes que levou
       const byT = new Map();
       for (const h of q) { const t = h._tgt || o; if (!byT.has(t)) byT.set(t, []); byT.get(t).push(h); }

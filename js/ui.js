@@ -47,14 +47,6 @@
       this.ctlView = localStorage.getItem('fe3d_ctl') === 'pad' ? 'pad' : 'kb';
       $('#dkCtl').onclick = () => { G.SFX.play('ui'); this.ctlView = this.ctlView === 'pad' ? 'kb' : 'pad'; localStorage.setItem('fe3d_ctl', this.ctlView); this.ctlRefresh(); };
       this.ctlRefresh();
-      // modo gráfico "sem efeitos de tempo" (fica salvo): só o visual some, o golpe funciona igual
-      const gfx = () => {
-        document.body.classList.toggle('notime', G.noTime);
-        document.querySelectorAll('.gfxNoTime').forEach((b) => (b.textContent = G.noTime ? 'Gráfico: Sem efeitos de tempo' : 'Gráfico: Normal'));
-      };
-      G.noTime = localStorage.getItem('fe3d_notime') === '1';
-      document.querySelectorAll('.gfxNoTime').forEach((b) => (b.onclick = () => { G.SFX.play('ui'); G.noTime = !G.noTime; localStorage.setItem('fe3d_notime', G.noTime ? '1' : '0'); gfx(); }));
-      gfx();
       $('#pResume').onclick = () => this.pause(false);
       $('#pQuit').onclick = () => { this.pause(false); this.toMenu(); };
       $('#eAgain').onclick = () => this.startMatch();

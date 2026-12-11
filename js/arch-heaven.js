@@ -107,21 +107,8 @@
   }
   G.heavenAfter = afterimage;
   // mostrador de relógio no chão (ponteiros girando)
-  function clockFx(p, r = 1.6, life = 0.8, col = COL) {
-    if (G.noTime) return; // modo sem efeitos de tempo
-    const g = new T.Group();
-    const ring = new T.Mesh(keep(clockFx.ringG || (clockFx.ringG = keep(new T.RingGeometry(0.92, 1, 48)))), add({ color: col, opacity: 0.8 }));
-    ring.rotation.x = -Math.PI / 2; g.add(ring);
-    for (let i = 0; i < 12; i++) { const t = new T.Mesh(clockFx.tickG || (clockFx.tickG = keep(new T.PlaneGeometry(0.05, 0.16))), add({ color: col, opacity: 0.8 })); const a = (i / 12) * 6.283; t.position.set(Math.sin(a) * 0.84, 0.01, Math.cos(a) * 0.84); t.rotation.set(-Math.PI / 2, 0, -a); g.add(t); }
-    const hh = new T.Mesh(handG, add({ color: GOLD, opacity: 0.85 })); hh.scale.set(0.8, 0.3, 0.38); hh.position.y = 0.02; g.add(hh);
-    const mh = new T.Mesh(handG, add({ color: WHITE, opacity: 0.85 })); mh.scale.set(0.5, 0.3, 0.55); mh.position.y = 0.03; g.add(mh);
-    g.position.copy(p).setY(0.05); g.scale.setScalar(r);
-    FX.temp(g, life, (e, k, dt) => {
-      const d = dt || 0.016; hh.rotation.y -= d * 6; mh.rotation.y -= d * 40;
-      g.traverse((m) => { if (m.material) m.material.opacity = 0.85 * (1 - k); });
-      g.scale.setScalar(r * (0.8 + 0.2 * G.E.out(Math.min(1, k * 4))));
-    });
-  }
+  // mostrador de relógio no chão: desligado (efeito de tempo pesava no PC sem placa de vídeo)
+  function clockFx() {}
   G.heavenClock = clockFx;
   // traço de velocidade entre dois pontos
   function blurLine(a, b, col = COL) {
@@ -188,13 +175,6 @@
     G.SFX.play('hslow', 0.7);
   }
   G.heavenDecel = decel;
-  let veil = null;
-  function veilEl() {
-    if (veil || typeof document === 'undefined') return veil;
-    veil = document.getElementById('hvveil');
-    if (!veil) { veil = document.createElement('div'); veil.id = 'hvveil'; document.body.appendChild(veil); }
-    return veil;
-  }
   function accel(c, p) {
     const h = G.HV;
     const self = p.self || 1.5, other = p.other || 0.6, t = p.t || 6;
@@ -202,12 +182,7 @@
     if (G.HV && G.HV.owner === c) { const H = G.HV; H.t = Math.max(H.t, t); H.tot = Math.max(H.tot, H.t); H.self = Math.max(H.self, self); H.other = Math.min(H.other, other); }
     else G.HV = { owner: c, t, tot: t, self, other, tick: 0, ph: 0, big: !!p.big };
     if (p.big) G.HV.big = true;
-    document.body.classList.add('haccel');
-    if (p.big) document.body.classList.add('hbig');
-    if (G.noTime) document.body.classList.remove('haccel', 'hbig');
     clockFx(c.pos, p.big ? 4 : 2.4, 1.2, p.big ? GOLD : COL);
-    if (!G.noTime) FX.ring(c.pos.clone().setY(0.1), 0.4, p.big ? 22 : 12, 0.7, { color: COL });
-    FX.screen(p.big ? 'rgba(255,250,220,.75)' : 'rgba(200,255,230,.4)', p.big ? 0.6 : 0.3);
     G.SFX.play(p.big ? 'hheaven' : 'haccel', 1);
     if (p.say !== false) G.heavenSay(p.big ? 'O tempo acelera! Céu!' : 'Acelere!', 1.05, !!p.big);
   }
@@ -217,28 +192,13 @@
     const c = h.owner;
     h.t -= rdt;
     if (h.t <= 0 || !c || c.state === 'dead' || c.dummyOff || G.mode !== 'fight') { G.HVclear(); return; }
-    // dia e noite passando rápido na tela
-    h.ph += rdt * (h.big ? 2.2 : 1.3);
-    const v = G.noTime ? null : veilEl();
-    if (v) {
-      const k = (Math.sin(h.ph * 6.283) + 1) / 2, fade = Math.min(1, h.t / 0.5, (h.tot - h.t) / 0.3);
-      const top = `rgba(${Math.round(255 - k * 225)},${Math.round(240 - k * 200)},${Math.round(200 - k * 90)},${(0.08 + k * 0.32) * fade})`;
-      const bot = `rgba(${Math.round(255 - k * 235)},${Math.round(200 - k * 170)},${Math.round(140 - k * 40)},${(0.05 + k * 0.22) * fade})`;
-      v.style.background = `linear-gradient(180deg, ${top}, ${bot})`;
-      v.style.opacity = '1';
-    }
     // relógio acelerado
     h.tick -= rdt;
     if (h.tick <= 0) { h.tick = h.big ? 0.07 : 0.11; G.SFX.play((h.n = (h.n || 0) + 1) % 2 ? 'tick' : 'tock', 0.35); }
-    if (G.noTime) return; // sem rastros nem imagens residuais do tempo acelerado
-    if ((h.ai = (h.ai || 0) - rdt) <= 0) { h.ai = low() ? 0.12 : 0.05; afterimage(c, h.big ? GOLD : COL, 0.35, 0.45); }
-    // o resto do mundo fica com um rastro arrastado
-    if ((h.bi = (h.bi || 0) - rdt) <= 0) { h.bi = 0.25; for (const f of foesOf(c)) FX.glow(f.pos.clone().setY(f.pos.y + 1), 1, { color: MOON, speed: 0.1, size: 0.6, alpha: 0.25, life: 0.6 }); }
   };
   G.HVclear = () => {
     if (!G.HV) return;
     G.HV = null;
-    if (typeof document !== 'undefined') { document.body.classList.remove('haccel', 'hbig'); const v = veilEl(); if (v) v.style.opacity = '0'; }
   };
   A.hvAccel = (c, p) => accel(c, p);
 
@@ -618,7 +578,6 @@
   // ---------- SOL DO MEIO-DIA / NOITE INSTANTÂNEA: o céu muda num piscar e cega ----------
   A.hvSun = (c, p) => {
     const night = !!p.night, R = p.R || 9;
-    FX.screen(night ? 'rgba(10,15,50,.8)' : 'rgba(255,250,210,.85)', night ? 0.7 : 0.35);
     FX.flash(c.pos.clone().setY(c.pos.y + 3), night ? MOON : GOLD, night ? 2 : 4, 0.3);
     G.SFX.play(night ? 'hgrav' : 'hsun', 0.9);
     for (const f of foesOf(c)) {
@@ -801,7 +760,6 @@
   A.hvDecel = (c, p) => {
     const R = p.R || 10;
     FX.ring(c.pos.clone().setY(0.15), R, 0.4, 0.6, { color: MOON }); clockFx(c.pos, Math.min(R, 6), 1.2, MOON);
-    FX.screen('rgba(80,100,170,.35)', 0.4);
     for (const f of foesOf(c)) if (flatD(f.pos, c.pos) < R) { decel(f, p.val || 0.6, p.t || 3); if (p.dmg) hitOne(c, f, { dmg: p.dmg, kb: 1, up: 0, stun: 0.3, minor: true }); }
     if (p.stand) act(c, { at: 'back', dur: 0.9, lift: 0.5, clip: clipOf('hdec', [[0, 'tStand'], [0.15, 'aPalmR', 'out'], [0.7, 'aPalmR'], [0.9, 'tStand', 'sine']]) });
   };
@@ -824,7 +782,7 @@
   // ---------- QUEDA LATERAL: a gravidade aponta para o lado — todos despencam na horizontal ----------
   A.hvSide = (c, p) => {
     const R = p.R || 9, side = c.rightV.multiplyScalar(Math.random() < 0.5 ? 1 : -1);
-    G.SFX.play('hgrav', 1); FX.screen('rgba(90,110,190,.3)', 0.3);
+    G.SFX.play('hgrav', 1);
     for (let i = 0; i < (low() ? 4 : 10); i++) FX.streak(c.pos.clone().add(new T.Vector3(G.rand(-R, R) * 0.6, G.rand(0.3, 2.2), G.rand(-R, R) * 0.6)), side.clone(), 4, { speed: 22, life: 0.35, color: MOON, w: 2 });
     for (const f of foesOf(c)) {
       if (flatD(f.pos, c.pos) > R) continue;
@@ -897,7 +855,6 @@
   A.hvReset = (c, p) => {
     accel(c, { t: 1.6, self: 2.4, other: 0.2, big: true, say: false });
     G.heavenSay('O universo recomeça!', 1.0, true);
-    FX.screen('rgba(255,255,255,.95)', 1.0);
     act(c, { at: 'back', dur: 2.2, lift: 0.6, clip: clipOf('hreset', [[0, 'tStand'], [0.3, 'aArmsUp', 'out'], [1.6, 'aArmsUp'], [2.2, 'tStand', 'sine']]) });
     for (let i = 0; i < 6; i++) G.W.later(i * 0.2, () => clockFx(c.pos, 2 + i * 1.8, 0.9, i % 2 ? GOLD : COL), c);
     G.W.later(1.3, () => {
@@ -939,7 +896,6 @@
   A.hvMoon = (c, p) => {
     const R = p.R || 14;
     G.heavenSay('Gravidade invertida!', 1.05, true);
-    FX.screen('rgba(60,70,140,.6)', 0.6);
     act(c, { at: 'back', dur: 1.6, lift: 0.8, clip: clipOf('hmoon', [[0, 'tStand'], [0.2, 'aArmsUp', 'out'], [1.2, 'aArmsUp'], [1.6, 'tStand', 'sine']]) });
     FX.ring(c.pos.clone().setY(0.15), 0.4, R, 0.7, { color: MOON }); FX.ring(c.pos.clone().setY(3), R, 0.4, 0.7, { color: WHITE, alpha: 0.5 });
     G.SFX.play('hgrav', 1);
