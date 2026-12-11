@@ -192,11 +192,12 @@ function padBroadcast(line) { padLast = line; for (const s of padSubs) wsSend(s,
 function isLocalReq(req) {
   return !req.headers['cf-connecting-ip'] && !req.headers['cf-ray'] && !req.headers['x-forwarded-for'] && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host || '');
 }
+let padChild = null;
 function startPadBridge() {
   const exe = path.join(ROOT, 'tools', 'ponte-controle.exe');
   if (process.platform !== 'win32' || !fs.existsSync(exe)) return;
   let child;
-  try { child = require('child_process').spawn(exe, [], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); }
+  try { child = padChild = require('child_process').spawn(exe, [], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }); }
   catch (e) { setTimeout(startPadBridge, 10000); return; }
   let buf = '', done = false;
   const again = (ms) => { if (done) return; done = true; padBroadcast(PAD_OFF); setTimeout(startPadBridge, ms); };
@@ -214,5 +215,12 @@ function startPadBridge() {
   child.on('exit', () => again(3000));
 }
 startPadBridge();
+
+// tools/vigia.js pede para sair quando chega versão nova do server.js: fecha a ponte do controle junto
+process.on('message', (m) => {
+  if (m !== 'sair') return;
+  try { if (padChild) padChild.kill(); } catch (e) {}
+  process.exit(0);
+});
 
 server.listen(PORT, () => console.log(`Fúria Elemental online em http://localhost:${PORT}`));
