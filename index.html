@@ -452,7 +452,7 @@
 <script type="module">
   import * as THREE from 'three';
   window.THREE = THREE;
-  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'gesture', 'moves-earth', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
+  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'gesture', 'moves-earth', 'earth-flow', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
   for (const f of files) {
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
   }

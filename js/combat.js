@@ -607,7 +607,7 @@
       if (this.chi < m.cost) { if (this.isP) { FX.text(this.pos.clone().setY(this.pos.y + 2.3), 'sem chi', 'miss'); } return false; }
       this.chi -= m.cost; this.cds[id] = m.cd; this.bufCast = null;
       this.startMove(m);
-      this.gcd = m.dur / this.tempo + (G.GAP[this.el] || 0.6);
+      this.gcd = (m.gcdT || m.dur) / this.tempo + (G.GAP[this.el] || 0.6);
       if (this.buffs.rbFlow) this.gcd *= 0.4; // borracha: cancelamento elástico emenda uma dobra na outra
       if (perfect) { this.perfectUntil = G.W.time + m.dur + 2.5; G.Gesture.perfectFx(this, m.dur + 0.3); }
       if (G.Net) G.Net.act(this, 'cast', { s: slot, pf: perfect ? 1 : 0 });
@@ -623,7 +623,7 @@
         unstick();
         this.chi = Math.max(0, this.chi - m.cost); this.cds[m.id] = m.cd;
         this.startMove(m);
-        this.gcd = m.dur / this.tempo + (G.GAP[this.el] || 0.6);
+        this.gcd = (m.gcdT || m.dur) / this.tempo + (G.GAP[this.el] || 0.6);
         if (d.pf) { this.perfectUntil = G.W.time + m.dur + 2.5; G.Gesture.perfectFx(this, m.dur + 0.3); }
       } else if (k === 'atk') {
         const chain = G.BASIC[this.el], m = chain[d.c] || chain[0];
@@ -633,7 +633,7 @@
       else if (k === 'dodge') { unstick(); this.endMove(true); this.doDodge(d.x || 0, d.z || 0, d.v); }
     }
     basic() {
-      if (!this.canAct() && !(this.state === 'move' && this.move.basic && this.mt > this.move.dur * 0.55)) return;
+      if (!this.canAct() && !(this.state === 'move' && this.move.basic && this.mt > (this.move.chainT || this.move.dur * 0.55))) return;
       const chain = G.BASIC[this.el];
       this.combo = this.comboT > 0 ? (this.combo + 1) % chain.length : 0;
       const m = chain[this.combo];
@@ -782,10 +782,10 @@
             if (D.t <= 0) { this.dash = null; if (D.end) D.end(this); }
           }
           if (this.mt >= m.dur) { this.endMove(); break; }
-          if (this.mt >= this.recT(m) && (inp.dodge || (inp.cast >= 0 && !(this.gcd > 0)) || (inp.atk && !m.basic) || (ml > 0.5 && !m.mob) || inp.jump)) {
+          if (this.mt >= this.recT(m) && (inp.dodge || (inp.cast >= 0 && !(this.gcd > 0)) || (inp.atk && !m.basic) || (ml > 0.5 && (!m.mob || m.flow)) || inp.jump)) {
             this.endMove(true); this.state = 'free'; this.anim.stop(0.15);
             if (inp.dodge) this.doDodge(mdx, mdz); else if (inp.cast >= 0) this.cast(inp.cast, inp.perfect); else if (inp.atk) this.basic(); else if (inp.jump) this.doJump();
-          } else if (m.basic && inp.atk && this.mt > m.dur * 0.55) this.basic();
+          } else if (m.basic && inp.atk && this.mt > (m.chainT || m.dur * 0.55)) this.basic();
           break;
         }
         case 'dodge':
