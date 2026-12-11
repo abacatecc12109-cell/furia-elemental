@@ -152,6 +152,12 @@
       hstand: () => ({ robe: [], pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.012),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s) && p.y > Y.knee - 0.02, 0.022))], trim: [belt(0.03, 0.03), ...wraps(0.14)] }),
       // Omnitrix (Ben): camiseta de manga curta com a listra preta no meio do peito e calça cargo larga
+      // Papel (usuário): sobretudo preto comprido e fechado, de gola alta, mangas compridas
+      papel: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.24), 0.017), ...sleeves(true, 0.014),
+        ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.knee - 0.2 && p.y < Y.waist, (p) => 0.05 + 0.04 * clamp01((Y.knee - p.y + 0.1) / 0.35)))],
+        pants: pants(0.014), trim: [belt(0.026, 0.036), ...wraps(0.22)] }),
+      // stand de papel: corpo liso (as peças de papel vêm em js/papel-base.js)
+      pstand: () => ({ robe: [], pants: [], trim: [] }),
       omni: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.16), 0.014),
         ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'chest', 'arm' + s) && p.y > Y.elbow + 0.08, 0.018))],
         pants: pants(0.04), trim: [shell(torso, (p) => body(p) && p.z > 0 && Math.abs(p.x) < 0.04 && p.y > Y.waist + 0.02, 0.024), belt(0.02, 0.05)] }),
@@ -206,6 +212,7 @@
       const b = sh(new T.Mesh(new T.BoxGeometry(0.09, 0.065, 0.02), gold)); b.position.set(0, Y.waist - 1.0, Y.frontZ + 0.02); j.hips.add(b);
       hairOn(rig, j, 'long');
     }
+    if (style === 'papel') { pauldron('L', M.robe, 0.1); pauldron('R', M.robe, 0.1); apron(false, 0.62, M.robe); hairOn(rig, j, 'short'); if (G.papelHat) G.papelHat(rig, j); }
     if (style === 'lapse') {
       // cabelo comprido com manchas escuras e uma gola alta
       hairOn(rig, j, 'long');

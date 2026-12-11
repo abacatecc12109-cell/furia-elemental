@@ -131,6 +131,7 @@
       if (down(5)) inp.atk = true;   // RB = soco
       if (down(6)) inp.dodge = true; // LT = esquiva
       if (down(4)) inp.jump = true;  // LB = pular
+      if (down(10) && f.el === 'papel') inp.stand = true; // L3 = liga/desliga o stand de papel
       inp.block = merge ? inp.block || B(7) : B(7); // RT = bloquear
       // câmera do jogador 2: analógico direito
       const cx = dz(g.axes[2]);

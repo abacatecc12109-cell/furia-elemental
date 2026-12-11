@@ -168,6 +168,7 @@
   G.keys = keys;
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (e.code === 'ShiftLeft' && !keys[k]) pressed['lshift'] = true; // Papel: liga/desliga o stand
     if (!keys[k]) { pressed[k] = true; if (G.Gesture && G.Gesture.ARROWS[k] && G.mode === 'fight') arrowQ.push({ d: G.Gesture.ARROWS[k], t: e.timeStamp / 1000 }); }
     keys[k] = true;
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && G.mode === 'fight') e.preventDefault();
@@ -201,7 +202,9 @@
     p.steerOn = p.steer.lengthSq() > 0.01;
     if (p.steerOn) p.steer.normalize();
     if (pressed[' ']) inp.jump = true;
-    if (pressed['shift'] || pressed['l']) inp.dodge = true;
+    const stK = p.el === 'papel' && pressed['lshift']; // Papel: Shift esquerdo é o stand (esquiva no L / Shift direito)
+    if (stK) inp.stand = true;
+    if ((pressed['shift'] && !stK) || pressed['l']) inp.dodge = true;
     inp.block = !!(keys['k'] || keys['mouse2']);
     if (pressed['j'] || pressed['mouse0']) inp.atk = true;
     for (let i = 1; i <= 8; i++) if (pressed[String(i)]) { inp.cast = i - 1; inp.perfect = false; }
