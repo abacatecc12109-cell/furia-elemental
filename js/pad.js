@@ -132,6 +132,7 @@
       if (down(6)) inp.dodge = true; // LT = esquiva
       if (down(4)) inp.jump = true;  // LB = pular
       if (down(10) && f.el === 'papel') inp.stand = true; // L3 = liga/desliga o stand de papel
+      if (down(11) && f.el === 'papel') inp.boom = true;  // R3 = explode os golpes controláveis
       inp.block = merge ? inp.block || B(7) : B(7); // RT = bloquear
       // câmera do jogador 2: analógico direito
       const cx = dz(g.axes[2]);

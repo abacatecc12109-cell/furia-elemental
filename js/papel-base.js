@@ -1,7 +1,7 @@
 // PAPEL (key 'papel'): stand de origami.
 // Base: registro da dobra, papel (material com vincos e dissolução), partículas de folhas (1 InstancedMesh só),
 // formas de origami (tsuru que se dobra em etapas, cão, lobo, pássaro...), o stand e a transformação.
-//  - Shift esquerdo (controle: L3) liga/desliga o stand. Sem stand não ataca (só a Explosão de Papel).
+//  - Shift direito (controle: L3) liga/desliga o stand; Ctrl (controle: R3) explode os controláveis. Sem stand não ataca (só a Explosão de Papel).
 //  - Ao ligar: o braço direito vira papel, se desdobra em folhas e as folhas dobram o stand de cima para baixo.
 //    Enquanto o stand está ligado o usuário fica sem o braço direito.
 //  - Stand: orelhas de origami, olhos vermelhos, cabelo vermelho espetado para trás, L no peito e,
@@ -439,7 +439,7 @@
   }
   G.papelArm = (f, k) => armScale(f, k);
 
-  // ---------- liga / desliga (Shift esquerdo) ----------
+  // ---------- liga / desliga (Shift direito) ----------
   const FORM = 1.15, UNFORM = 0.7;
   G.papelToggle = (f, force) => {
     if (f.el !== EL || f.state === 'dead') return;
@@ -584,8 +584,9 @@
     if (this.el !== EL) return UP0.call(this, dt);
     const inp = this.inp, st = getSt(this);
     if (inp.stand) { inp.stand = false; if (this.state !== 'dead') G.papelToggle(this); }
-    // golpes controláveis: J explode os origamis guiados
-    if (inp.atk && this._paCtl && this._paCtl.length) { inp.atk = false; const l = this._paCtl.slice(); this._paCtl.length = 0; for (const e of l) { try { e.boom && e.boom(); } catch (er) {} } }
+    // golpes controláveis: Ctrl (R3 no controle) explode os origamis guiados
+    const boom = inp.boom; inp.boom = false;
+    if (boom && this._paCtl && this._paCtl.length) { const l = this._paCtl.slice(); this._paCtl.length = 0; for (const e of l) { try { e.boom && e.boom(); } catch (er) {} } }
     // Explosão de Papel: a qualquer momento (no meio de golpes, apanhando, no chão), incancelável
     if (inp.cast >= 0) {
       const m = G.MOVES[this.deck[inp.cast]];
@@ -601,7 +602,7 @@
       const want = inp.atk || (inp.cast >= 0 && !(G.MOVES[this.deck[inp.cast]] || {}).anyTime);
       if (want) {
         inp.atk = false; if (inp.cast >= 0 && !(G.MOVES[this.deck[inp.cast]] || {}).anyTime) inp.cast = -1; this.bufCast = null;
-        if (this.isP && performance.now() - nagT > 1500) { nagT = performance.now(); FX.text(this.pos.clone().setY(this.pos.y + 2.4), 'Shift esquerdo: stand', 'miss'); }
+        if (this.isP && performance.now() - nagT > 1500) { nagT = performance.now(); FX.text(this.pos.clone().setY(this.pos.y + 2.4), 'Shift direito: stand', 'miss'); }
       }
     }
     UP0.call(this, dt);

@@ -416,7 +416,7 @@
   };
 
   // ======================================================================
-  // CONTROLÁVEIS: seguem as setas e explodem no J
+  // CONTROLÁVEIS: seguem as setas e explodem no Ctrl
   // ======================================================================
   const SHUR = (() => { const g = new T.BufferGeometry(); const v = []; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, b = a + Math.PI / 4; v.push(0, 0.03, 0, Math.cos(a) * 0.45, 0, Math.sin(a) * 0.45, Math.cos(b) * 0.14, 0, Math.sin(b) * 0.14, 0, -0.03, 0, Math.cos(b) * 0.14, 0, Math.sin(b) * 0.14, Math.cos(a + Math.PI / 2) * 0.45, 0, Math.sin(a + Math.PI / 2) * 0.45); } g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.userData.keep = true; return g; })();
   const PLANE = (() => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0.6, -0.42, 0.04, -0.4, 0, -0.02, -0.4, 0, 0, 0.6, 0, -0.02, -0.4, 0.42, 0.04, -0.4, 0, 0, 0.6, 0, -0.02, -0.4, 0, -0.16, -0.35], 3)); g.userData.keep = true; return g; })();

@@ -1,5 +1,5 @@
 // 50 GOLPES DO PAPEL (stand de origami) + combo básico.
-// Só ataca com o stand ligado (Shift esquerdo). O usuário comanda com o braço esquerdo: o direito virou o stand.
+// Só ataca com o stand ligado (Shift direito). O usuário comanda com o braço esquerdo: o direito virou o stand.
 // Todo golpe vira um clipe denso (>= 81 quadros a 22 por segundo) com antecipação, passagem do ponto e um
 // fechamento próprio do papel (ajeita a aba do chapéu, sacode as folhas do casaco, o stand se curva) que pode
 // ser cancelado logo depois do último efeito.
@@ -66,12 +66,12 @@
       a: call(1.2, 1.5), ev: [[0.05, 'paPack', {}]] },
     { id: 'pa05', n: 'Surfe de Papel', type: 'mob', cost: 12, cd: 10, r: [0, 40], d: 'O stand envolve suas pernas: você flutua 1 m do chão e surfa pela arena 50% mais rápido por 8s. Dá para atacar surfando.',
       a: [[0, S], [0.18, 'paCrouch', 'out'], [0.5, 'paSurf', 'back'], [1.0, 'paSurf'], [1.2, S, 'sine']], ev: [[0.08, 'paSurf', { t: 8 }]] },
-    // ---------- controláveis: seguem as setas, J explode ----------
+    // ---------- controláveis: seguem as setas, Ctrl explode ----------
     { id: 'pa06', n: 'Grou Guiado', type: 'ctl', cost: 12, cd: 4.5, r: [3, 20], d: 'Um tsuru grande voa guiado pelas setas. J (ou o tempo acabar) explode numa chuva de lâminas de papel.',
       a: point(0.9, 1.2), ev: [[0.08, 'paGuided', { kind: 'crane', n: 1, dmg: 30, rad: 2.4, life: 4, spd: 11 }]] },
     { id: 'pa07', n: 'Serpente de Papel', type: 'ctl', cost: 12, cd: 5, r: [2, 16], d: 'Uma cobra de tiras rasteja pelo chão guiada. Ao explodir prende as pernas por 1,2s.',
       a: kneel(0.9, 1.25), ev: [[0.1, 'paGuided', { kind: 'snake', n: 1, dmg: 18, rad: 2.2, life: 4.5, spd: 9, root: 1.2 }]] },
-    { id: 'pa08', n: 'Bando de Tsurus', type: 'ctl', cost: 14, cd: 5.5, r: [3, 18], d: '5 tsurus pequenos voam juntos guiados; cada toque no J explode um.',
+    { id: 'pa08', n: 'Bando de Tsurus', type: 'ctl', cost: 14, cd: 5.5, r: [3, 18], d: '5 tsurus pequenos voam juntos guiados; cada toque no Ctrl explode um.',
       a: call(1.0, 1.3), ev: [[0.08, 'paGuided', { kind: 'crane', n: 5, scale: 0.55, dmg: 9, rad: 1.4, life: 5, spd: 12, one: true }]] },
     { id: 'pa09', n: 'Shurikens Dobradas', type: 'ctl', cost: 10, cd: 4, r: [2, 16], d: 'Duas estrelas de papel giram em curva, guiadas; explodem em cruz.',
       a: sweep(0.8, 1.1), ev: [[0.1, 'paGuided', { kind: 'shuriken', n: 2, dmg: 14, rad: 1.6, life: 3, spd: 13, turn: 5, curve: true }]] },

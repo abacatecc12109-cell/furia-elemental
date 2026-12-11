@@ -31,9 +31,10 @@ antecipação, passagem do ponto e um fechamento próprio que pode ser cancelado
 > e chapéu de bruxa + roupa preta são do **personagem**. Se o cabelo vermelho/olhos/L forem do personagem,
 > me avise (posso dar aos dois).
 
-## 3. Ligar o stand — Shift esquerdo [VOCÊ]
-- **Shift esquerdo liga e desliga o stand.** No controle: clicar o analógico esquerdo (L3).
-- A esquiva continua no **L** (e no Shift direito / LT do controle).
+## 3. Ligar o stand — Shift direito [VOCÊ]
+- **Shift direito liga e desliga o stand.** No controle: clicar o analógico esquerdo (L3).
+- A esquiva continua no **Shift esquerdo** (e no L / LT do controle).
+- **Ctrl explode os golpes controláveis.** No controle: clicar o analógico direito (R3).
 - **Sem o stand ligado ele não ataca** (nem soco básico nem golpes). Só anda, pula, esquiva e bloqueia.
   Exceção: a Explosão de Papel (golpe 3), que funciona a qualquer momento.
 - **Transformação (a parte mais importante):** ~1,1 s, em etapas que aparecem na animação:
@@ -46,14 +47,14 @@ antecipação, passagem do ponto e um fechamento próprio que pode ser cancelado
 - Desligar: o stand se desdobra em folhas que voltam e refazem o braço (mesmas etapas ao contrário, ~0,7 s).
 - Se o stand é desligado à força (golpe 3, morte), o braço volta junto.
 
-> Dúvida 2: Shift esquerdo hoje é esquiva. Vou deixar esquiva só no L/Shift direito para este personagem.
+> Resposta (11/12): esquiva no Shift esquerdo, stand no Shift direito, Ctrl explode os controláveis, e sempre que o stand liga o braço direito vira o stand aos poucos.
 
 ## 4. Mecânicas gerais
 - **Papel** (0–100): barra própria. O stand gasta papel para criar origamis; recarrega sozinho com o stand
   ligado e parado, e mais rápido recolhendo origamis que caíram no chão. (Isso explica "usa uma parte dele":
   quando gasta papel o stand fica visivelmente com partes faltando e vai se refazendo.)
 - **Controláveis:** origamis guiados seguem as **setas** seguradas (igual ao sistema de guiar que já existe) e
-  **explodem quando você aperta J (soco)**, ou sozinhos no fim do tempo.
+  **explodem quando você aperta Ctrl**, ou sozinhos no fim do tempo.
 - **A mais defensiva do jogo:** DEF 0,85 (recebe menos dano que todos), dano um pouco menor (0,95).
 - **Partículas leves:** todos os pedaços de papel são um só InstancedMesh (1 desenho por quadro), no máximo
   300 folhas (120 no modo leve). Nada de efeito de tela cheia, véu, filtro ou esfera gigante.
@@ -79,10 +80,10 @@ antecipação, passagem do ponto e um fechamento próprio que pode ser cancelado
 5. **Surfe de Papel** [VOCÊ] — o stand envolve as pernas do usuário, ele sobe ~1 m do chão e surfa pela arena
    50% mais rápido (8 s). Pode atacar surfando.
 
-### Controláveis (seguem as setas, J explode) [CRIADO]
+### Controláveis (seguem as setas, Ctrl explode) [CRIADO]
 6. **Grou Guiado** — um tsuru grande voa guiado; ao explodir vira uma chuva de lâminas de papel.
 7. **Serpente de Papel** — cobra de tiras rasteja pelo chão guiada; explode e prende as pernas por 1 s.
-8. **Bando de Tsurus** — 5 tsurus pequenos voam juntos guiados; cada toque no J explode um.
+8. **Bando de Tsurus** — 5 tsurus pequenos voam juntos guiados; cada toque no Ctrl explode um.
 9. **Shurikens Dobradas** — duas estrelas ninja de papel giram em curva; explodem em cruz.
 10. **Avião de Papel** — aviãozinho rápido e guiado; explode em confete cortante.
 11. **Sapo Saltador** — sapo de origami pula em direção ao alvo (guiado entre pulos); explode grudando papel (lento).
@@ -150,8 +151,8 @@ antecipação, passagem do ponto e um fechamento próprio que pode ser cancelado
 ## 6. Onde ligar no código
 - Registro sozinho em `arch-papel.js` (igual Arqueiro): `G.ELS`, `ELN`, `TEMPO`, `CDMULT`, `GAP`, `DMG`, `DEF`, `SPD`, `LOOK`.
 - `index.html`: cartão, oponente, aba do livro, CSS, lista `files`.
-- `main.js`: Shift esquerdo (`e.code === 'ShiftLeft'`) → `inp.stand`; esquiva fica com L/Shift direito.
-- `pad.js`: L3 (botão 10) → `inp.stand`.
+- `main.js`: Shift direito (`e.code === 'ShiftRight'`) → `inp.stand`; Ctrl → `inp.boom`; esquiva continua no Shift esquerdo / L.
+- `pad.js`: L3 (botão 10) → `inp.stand`; R3 (botão 11) → `inp.boom`.
 - `combat.js`: bloquear ataques sem stand (`basic`, `cast`), Explosão de Papel liberada em qualquer estado.
 - `rig.js`: estilo `papel` (chapéu de bruxa) e `pstand` (orelhas, cabelo, L, dissolução de baixo).
 - `ai.js`: IA liga o stand antes de atacar.
