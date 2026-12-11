@@ -184,8 +184,8 @@
     // touca de cabelo por baixo do chapéu e franja
     const cap = sh(new T.Mesh(new T.SphereGeometry(0.143, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hm)); cap.position.set(0, 0.11, -0.014); cap.scale.set(0.99, 1.04, 1.08); j.head.add(cap);
     for (let i = 0; i < 7; i++) {
-      const g = new T.ConeGeometry(0.03, 0.13, 6); g.translate(0, -0.065, 0);
-      const m = sh(new T.Mesh(g, hm)); m.position.set((i - 3) * 0.034, 0.215, 0.085 - Math.abs(i - 3) * 0.012); m.rotation.set(-0.45, 0, (i - 3) * 0.12); j.head.add(m);
+      const g = new T.ConeGeometry(0.03, 0.075, 6); g.translate(0, -0.037, 0);
+      const m = sh(new T.Mesh(g, hm)); m.position.set((i - 3) * 0.034, 0.22, 0.09 - Math.abs(i - 3) * 0.012); m.rotation.set(-0.7, 0, (i - 3) * 0.12); j.head.add(m);
     }
     for (const s of [1, -1]) for (let i = 0; i < 3; i++) { // mechas nas laterais do rosto
       const len = 0.24 + i * 0.05, g = new T.ConeGeometry(0.032, len, 6); g.translate(0, -len / 2, 0);
