@@ -560,14 +560,14 @@
       tick: (f, dt, b) => {
         f.inv = Math.max(f.inv, 0.06);
         if ((b._f = (b._f || 0) - dt) <= 0) { b._f = 0.4; setGhost(f, true); }
-        if ((b._g = (b._g || 0) - dt) <= 0) { b._g = low() ? 0.18 : 0.07; FX.glow(f.pos.clone().setY(f.pos.y + G.rand(0.2, 1.9)).add(new T.Vector3(G.rand(-0.5, 0.5), 0, G.rand(-0.5, 0.5))), 1, { color: G.pick([LILAC, COL]), speed: 0.5, size: 0.2, alpha: veiledFor(f) ? 0.1 : 0.5 }); }
+        if (!G.noTime && (b._g = (b._g || 0) - dt) <= 0) { b._g = low() ? 0.18 : 0.07; FX.glow(f.pos.clone().setY(f.pos.y + G.rand(0.2, 1.9)).add(new T.Vector3(G.rand(-0.5, 0.5), 0, G.rand(-0.5, 0.5))), 1, { color: G.pick([LILAC, COL]), speed: 0.5, size: 0.2, alpha: veiledFor(f) ? 0.1 : 0.5 }); }
       },
       end: (f, b) => exitDim(f, b),
     });
     if (p.pw) c.addBuff('power', t, { val: p.pw });
     setGhost(c, true);
-    if (c.isP) document.body.classList.add('ldim');
-    if (c.isP && !(G.TE)) skyTint(0x140a24, 0x2a1440);
+    if (c.isP && !G.noTime) document.body.classList.add('ldim');
+    if (c.isP && !(G.TE) && !G.noTime) skyTint(0x140a24, 0x2a1440);
     FX.text(c.pos.clone().setY(c.pos.y + 2.4), 'outra dimensão', 'lapse');
   }
   function exitDim(f, b) {
@@ -612,8 +612,8 @@
       const k = this.t;
       c.inv = Math.max(c.inv, 0.06);
       if ((this.fadeT -= dt) <= 0) { this.fadeT = 0.4; setGhost(c, true); }
-      if ((this.trail -= dt) <= 0) { this.trail = low() ? 0.25 : 0.1; afterimage(o, COL, 0.55, 1.2); }
-      if (!low() && Math.random() < 0.3) FX.glow(c.pos.clone().setY(c.pos.y + G.rand(0.3, 1.8)), 1, { color: PALE, speed: 0.6, size: 0.2, alpha: veiledFor(c) ? 0.06 : 0.4 });
+      if (!G.noTime && (this.trail -= dt) <= 0) { this.trail = low() ? 0.25 : 0.1; afterimage(o, COL, 0.55, 1.2); }
+      if (!low() && !G.noTime && Math.random() < 0.3) FX.glow(c.pos.clone().setY(c.pos.y + G.rand(0.3, 1.8)), 1, { color: PALE, speed: 0.6, size: 0.2, alpha: veiledFor(c) ? 0.06 : 0.4 });
       if ((this.beat -= dt) <= 0) { this.beat = 0.75; G.SFX.play('tbeat', 0.9); }
       if (this.p.rush && !this.rushed && k > 0.3) {
         this.rushed = true;
@@ -641,7 +641,7 @@
     const o = c.opp;
     for (const e of G.W.ents) if (!e.dead && e.owner === o) { if (e.die) e.die(); else e.dead = true; } // o que ele lançou deixa de existir
     for (const [f, d] of [[G.P1, s.a], [G.P2, s.b]]) {
-      for (let i = 0; i < 6; i++) FX.glow(f.pos.clone().lerp(d.pos, i / 5).setY(1), 2, { color: PALE, speed: 0.4, size: 0.3 });
+      if (!G.noTime) for (let i = 0; i < 6; i++) FX.glow(f.pos.clone().lerp(d.pos, i / 5).setY(1), 2, { color: PALE, speed: 0.4, size: 0.3 });
       if (f !== c) f.endMove(true);
       if (f.state === 'hit' || f.state === 'down') { f.state = 'free'; f.stun = 0; f.anim.stop(0.1); }
       f.pos.copy(d.pos); f.yaw = d.yaw; f.vel.set(0, 0, 0); f.dash = null; f.rig.root.position.copy(f.pos); f.rig.resetChains();
@@ -659,15 +659,16 @@
     if (G.TE) { if (G.TE.owner === c) G.TE.dur += 0.5; return; }
     const f = new EraseField(c, p);
     G.TE = f; G.W.add(f);
-    skyTint(0x3a0612, 0x5a0a1c);
-    document.body.classList.add('terase');
+    if (!G.noTime) { skyTint(0x3a0612, 0x5a0a1c); document.body.classList.add('terase'); }
     G.SFX.play('terase');
     G.lapseSay('Este instante não existe.', 0.8);
     FX.screen('rgba(230,20,60,.8)', 0.5); FX.shake(0.4);
     const mid = c.pos.clone().setY(c.pos.y + 1.2);
-    shatter(mid, 34, 11);
-    FX.ring(c.pos.clone().setY(0.1), 0.5, 14, 0.6, { color: COL, alpha: 0.8 });
-    FX.ring(mid.clone(), 0.3, 6, 0.5, { vertical: c.fwdV, color: PALE });
+    if (!G.noTime) {
+      shatter(mid, 34, 11);
+      FX.ring(c.pos.clone().setY(0.1), 0.5, 14, 0.6, { color: COL, alpha: 0.8 });
+      FX.ring(mid.clone(), 0.3, 6, 0.5, { vertical: c.fwdV, color: PALE });
+    }
     FX.text(c.pos.clone().setY(c.pos.y + 2.6), 'TEMPO APAGADO', 'crit');
     setGhost(c, true);
     act(c, { at: 'back', dur: 1.2, clip: clipOf('kerasePose', [[0, 'tStand'], [0.25, 'aArmsOut', 'io'], [2, 'aArmsOut']]), lift: 0.45, interrupt: false });
@@ -682,7 +683,7 @@
     if (!f.natural) return; // fim de luta ou troca de tela: só limpa
     G.SFX.play('treturn');
     FX.screen('rgba(255,170,190,.7)', 0.5);
-    shatter(c.pos.clone().setY(c.pos.y + 1.2), 14, 6);
+    if (!G.noTime) shatter(c.pos.clone().setY(c.pos.y + 1.2), 14, 6);
     if (o && o.state !== 'dead' && c.state !== 'dead') {
       FX.text(o.pos.clone().setY(o.pos.y + 2.5), 'o tempo pulou', 'lapse');
       if (f.p.fin) destiny(c, f.p);

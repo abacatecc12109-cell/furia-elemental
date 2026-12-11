@@ -108,6 +108,7 @@
   G.heavenAfter = afterimage;
   // mostrador de relógio no chão (ponteiros girando)
   function clockFx(p, r = 1.6, life = 0.8, col = COL) {
+    if (G.noTime) return; // modo sem efeitos de tempo
     const g = new T.Group();
     const ring = new T.Mesh(keep(clockFx.ringG || (clockFx.ringG = keep(new T.RingGeometry(0.92, 1, 48)))), add({ color: col, opacity: 0.8 }));
     ring.rotation.x = -Math.PI / 2; g.add(ring);
@@ -203,8 +204,9 @@
     if (p.big) G.HV.big = true;
     document.body.classList.add('haccel');
     if (p.big) document.body.classList.add('hbig');
+    if (G.noTime) document.body.classList.remove('haccel', 'hbig');
     clockFx(c.pos, p.big ? 4 : 2.4, 1.2, p.big ? GOLD : COL);
-    FX.ring(c.pos.clone().setY(0.1), 0.4, p.big ? 22 : 12, 0.7, { color: COL });
+    if (!G.noTime) FX.ring(c.pos.clone().setY(0.1), 0.4, p.big ? 22 : 12, 0.7, { color: COL });
     FX.screen(p.big ? 'rgba(255,250,220,.75)' : 'rgba(200,255,230,.4)', p.big ? 0.6 : 0.3);
     G.SFX.play(p.big ? 'hheaven' : 'haccel', 1);
     if (p.say !== false) G.heavenSay(p.big ? 'O tempo acelera! Céu!' : 'Acelere!', 1.05, !!p.big);
@@ -217,7 +219,7 @@
     if (h.t <= 0 || !c || c.state === 'dead' || c.dummyOff || G.mode !== 'fight') { G.HVclear(); return; }
     // dia e noite passando rápido na tela
     h.ph += rdt * (h.big ? 2.2 : 1.3);
-    const v = veilEl();
+    const v = G.noTime ? null : veilEl();
     if (v) {
       const k = (Math.sin(h.ph * 6.283) + 1) / 2, fade = Math.min(1, h.t / 0.5, (h.tot - h.t) / 0.3);
       const top = `rgba(${Math.round(255 - k * 225)},${Math.round(240 - k * 200)},${Math.round(200 - k * 90)},${(0.08 + k * 0.32) * fade})`;
@@ -228,6 +230,7 @@
     // relógio acelerado
     h.tick -= rdt;
     if (h.tick <= 0) { h.tick = h.big ? 0.07 : 0.11; G.SFX.play((h.n = (h.n || 0) + 1) % 2 ? 'tick' : 'tock', 0.35); }
+    if (G.noTime) return; // sem rastros nem imagens residuais do tempo acelerado
     if ((h.ai = (h.ai || 0) - rdt) <= 0) { h.ai = low() ? 0.12 : 0.05; afterimage(c, h.big ? GOLD : COL, 0.35, 0.45); }
     // o resto do mundo fica com um rastro arrastado
     if ((h.bi = (h.bi || 0) - rdt) <= 0) { h.bi = 0.25; for (const f of foesOf(c)) FX.glow(f.pos.clone().setY(f.pos.y + 1), 1, { color: MOON, speed: 0.1, size: 0.6, alpha: 0.25, life: 0.6 }); }

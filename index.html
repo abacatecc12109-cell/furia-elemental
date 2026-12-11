@@ -239,6 +239,9 @@
   /* dimensão extra (Lapso): só quem está lá dentro vê */
   #ldveil { position:fixed; inset:0; pointer-events:none; z-index:5; opacity:0; transition:opacity .3s; background:radial-gradient(circle at 20% 30%, rgba(255,255,255,.7) 0 1px, transparent 2px), radial-gradient(circle at 70% 20%, rgba(255,200,220,.6) 0 1px, transparent 2px), radial-gradient(circle at 85% 70%, rgba(255,255,255,.6) 0 1px, transparent 2px), radial-gradient(circle at 35% 80%, rgba(200,170,255,.6) 0 1px, transparent 2px), radial-gradient(ellipse at center, rgba(90,30,160,.08) 30%, rgba(60,10,90,.6) 78%, rgba(15,0,25,.9) 100%); background-size:180px 180px, 230px 230px, 210px 210px, 260px 260px, 100% 100%; }
   body.ldim #ldveil { opacity:1; }
+  /* modo gráfico "sem efeitos de tempo": nada de véu, filtro ou transição na tela durante tempo parado/acelerado/apagado */
+  body.notime #tsveil, body.notime #hvveil, body.notime #teveil, body.notime #ldveil { display:none !important; }
+  body.notime #game canvas { filter:none !important; transition:none !important; }
   .callout.sup { font-size:34px; color:#ffe07a !important; animation-duration:2.2s; }
   @keyframes co { 0% { opacity:0; transform:translateY(-10px); } 10% { opacity:1; transform:none; } 80% { opacity:1; } 100% { opacity:0; } }
   #texts { position:fixed; inset:0; pointer-events:none; z-index:14; overflow:hidden; }
@@ -308,6 +311,7 @@
   <button class="btn" id="btnOnline">ONLINE · 2 PCs</button>
   <button class="btn" id="btnBook">LIVRO DE DOBRAS</button>
   <button class="btn ghost small" id="btnHelp">Controles</button>
+  <button class="btn ghost small gfxNoTime" title="Desliga todo efeito visual de tempo parado, acelerado ou apagado (o golpe continua funcionando)">Gráfico: Normal</button>
   <div class="hint">300 golpes • 50 de cada lutador • melhor de 3 rounds</div>
 </div>
 
@@ -438,6 +442,7 @@
   <div class="title" style="font-size:54px">PAUSA</div>
   <button class="btn" id="pResume" style="margin-top:20px">Continuar</button>
   <button class="btn ghost" id="pQuit">Sair para o menu</button>
+  <button class="btn ghost small gfxNoTime">Gráfico: Normal</button>
 </div>
 
 <div id="end" class="screen hidden">

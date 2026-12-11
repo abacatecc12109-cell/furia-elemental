@@ -611,7 +611,7 @@
   // o inimigo e tudo dele congela; golpes dados nele ficam guardados e caem todos quando o tempo volta.
   let sph = null, sph2 = null;
   function tsVisual(on) {
-    document.body.classList.toggle('tstop', !!on);
+    document.body.classList.toggle('tstop', !!on && !G.noTime);
   }
   G.TSclear = () => {
     if (!G.TS) return;
@@ -628,7 +628,7 @@
       sph.renderOrder = 5; sph2.renderOrder = 5;
     }
     sph.scale.setScalar(0.1); sph2.scale.setScalar(0.1); sph.position.copy(G.TS.center); sph2.position.copy(G.TS.center);
-    G.scene.add(sph); G.scene.add(sph2);
+    if (!G.noTime) { G.scene.add(sph); G.scene.add(sph2); }
     G.SFX.play('tstop');
     G.starSay('Time... stop!', 0.9, true);
     FX.screen('rgba(130,60,230,.85)', 1.2);
@@ -651,7 +651,8 @@
     if (mine.length < 16 && TS.q.length < 48) TS.q.push(h);
     else if (mine.length) { const last = mine[mine.length - 1]; last.dmg += h.dmg * 0.5; }
     const hp = h.pos || tgt.pos.clone().setY(tgt.pos.y + 1.1);
-    FX.flash(hp, 0xd8b8ff, 0.5, 0.2); G.SFX.play('tick', 0.5);
+    if (!G.noTime) FX.flash(hp, 0xd8b8ff, 0.5, 0.2);
+    G.SFX.play('tick', 0.5);
     TS.n++;
     if (TS.n % 2 === 1) FX.text(hp, '×' + TS.q.filter((x) => x._tgt === tgt).length, 'chosen');
   };

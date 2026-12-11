@@ -371,6 +371,7 @@
   FX.hitstop = (t) => { FX.hitstopT = Math.max(FX.hitstopT, t); };
   FX.slowmo = (scale, t) => { FX.slowScale = scale; FX.slowT = t; };
   FX.screen = (color, dur = 0.25) => {
+    if (G.noTime) return; // modo sem efeitos de tempo: nenhum clarão de tela cheia
     const el = document.getElementById('flash');
     if (!el) return;
     el.style.transition = 'none'; el.style.background = color; el.style.opacity = 0.55;
