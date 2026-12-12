@@ -219,7 +219,9 @@
   A.paBurst = (c, p) => {
     const scatter = p.scatter || 1.15;
     c.inv = Math.max(c.inv, scatter + 0.75);
-    c.addBuff('paWeak', 9 + scatter + 0.8, { end: () => {} });
+    // jogador espalhado fica sumido até apertar Espaço (IA e preview voltam sozinhos)
+    const waits = !!(c.isP || c.pad) && G.mode === 'fight';
+    let tBack = null;
     say(c, 'EXPLOSÃO DE PAPEL');
     G.SFX.play('paBurst', 1);
     const st = stOf(c);
@@ -245,9 +247,11 @@
         }
         return true;
       }
-      if (!gone) { gone = true; c.hidden = true; c.rig.setVisible(false); if (st && st.on) st.hide = scatter + 0.6; PP().burst(chest(c), low() ? 10 : 24, { speed: 9, life: scatter + 1.3, grav: 4, upMin: 0.1, spread: 0.6 }); FX.shake(0.25); }
+      if (!gone) { gone = true; c._paHidden = true; c._paGo = false; c.hidden = true; c.rig.setVisible(false); if (st && st.on) st.hide = scatter + 0.6; PP().burst(chest(c), low() ? 10 : 24, { speed: 9, life: scatter + 1.3, grav: 4, upMin: 0.1, spread: 0.6 }); FX.shake(0.25); }
       // espalhado pela arena: WASD aponta onde ele vai se juntar
-      if (t < scatter) {
+      if (tBack == null && (waits ? !c._paGo && c.state !== 'dead' && G.mode === 'fight' : t < scatter)) {
+        if (!c.hidden) { c.hidden = true; c.rig.setVisible(false); } // o fim do golpe não pode fazê-lo reaparecer
+        c.inv = Math.max(c.inv, 0.6); if (st && st.on) st.hide = Math.max(st.hide || 0, 0.6);
         const inp = c.inp, ml = Math.hypot(inp.mx, inp.mz);
         if (ml > 0.1) { target.x += inp.mx / ml * 9 * dt; target.z += inp.mz / ml * 9 * dt; inArena(target, 1); }
         else if (!isHuman(c) && c.opp) { const away = dirTo(c.opp.pos, c.pos); target.addScaledVector(away, 5 * dt); inArena(target, 1); }
@@ -257,17 +261,18 @@
       }
       // tudo voa de volta e se junta, e ele reaparece
       if (!back) {
-        back = true; G.SFX.play('paForm', 0.7);
+        back = true; tBack = t; c._paHidden = false; c.inv = Math.max(c.inv, 0.75); G.SFX.play('paForm', 0.7);
+        c.addBuff('paWeak', 9 + 0.5, { end: () => {} }); // -50% de dano por 9s depois de voltar
         const L = PP().list;
         for (const q of L) if (!q.seek && q.t < 3) { q.seek = () => tv3.set(target.x, 1.0, target.z); q.spd = 14; q.sk = 8; q.arrive = 0.35; q.life = q.t + 1.2; }
         PP().stream(tv.set(target.x, 0.1, target.z), () => tv3.set(target.x, 1.0, target.z), 18, { speed: 6, spread: 2.5, life: 1 });
       }
-      const k = G.clamp((t - scatter) / 0.5, 0, 1);
+      const k = G.clamp((t - tBack) / 0.5, 0, 1);
       if (k > 0.35 && c.hidden) { c.hidden = false; c.rig.setVisible(true); }
       for (let i = 0; i < BODY.length; i++) { const b = BODY[i], when = 1 - (i + 1) / BODY.length; const kk = G.clamp((k - 0.35) / 0.65 * 1.3 - when * 0.3, 0, 1); if (!(b === 'armR' || b === 'foreR' || b === 'handR') || !(st && st.on)) c.rig.j[b].scale.setScalar(Math.max(0.001, kk * (scale0[b] || 1))); }
       if (k >= 1) { for (const b of BODY) if (!(st && st.on && (b === 'armR' || b === 'foreR' || b === 'handR'))) c.rig.j[b].scale.setScalar(scale0[b] || 1); FX.glow(chest(c), 6, { color: 0xffffff, speed: 2 }); return false; }
       return true;
-    }, cleanup() { if (c.hidden) { c.hidden = false; c.rig.setVisible(true); } for (const b of BODY) if (c.rig.j[b].scale.x < 0.01 && !(st && st.on && (b === 'armR' || b === 'foreR' || b === 'handR'))) c.rig.j[b].scale.setScalar(1); } });
+    }, cleanup() { c._paHidden = false; if (c.hidden) { c.hidden = false; c.rig.setVisible(true); } for (const b of BODY) if (c.rig.j[b].scale.x < 0.01 && !(st && st.on && (b === 'armR' || b === 'foreR' || b === 'handR'))) c.rig.j[b].scale.setScalar(1); } });
   };
 
   // ======================================================================

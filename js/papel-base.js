@@ -594,6 +594,11 @@
     if (!hookAI.done) hookAI();
     if (this.el !== EL) return UP0.call(this, dt);
     const inp = this.inp, st = getSt(this);
+    // Explosão de Papel: espalhado pela arena até apertar Espaço (só anda com WASD, não faz mais nada)
+    if (this._paHidden) {
+      if (inp.jump) this._paGo = true;
+      inp.jump = false; inp.dodge = false; inp.atk = false; inp.cast = -1; inp.block = false; inp.stand = false; inp.boom = false; this.bufCast = null;
+    }
     if (inp.stand) { inp.stand = false; if (this.state !== 'dead') G.papelToggle(this); }
     // golpes controláveis: Ctrl (R3 no controle) explode os origamis guiados
     const boom = inp.boom; inp.boom = false;

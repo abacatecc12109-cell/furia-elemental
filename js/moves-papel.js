@@ -60,7 +60,7 @@
       a: call(1.5, 1.8), ev: [[0.05, 'paSwarm', { n: 6, bone: 'foreL', foldT: 1.1, dmg: 9, spd: 15 }]] },
     { id: 'pa02', n: 'Escudo Redondo', type: 'def', cost: 14, cd: 7, r: [0, 14], d: 'O stand tira folhas de si; os origamis voam para a sua frente e formam uma parede redonda que não fecha e não é perfeita. Bloqueia tudo que vem pela frente por 5s.',
       a: guard(1.0, 1.3), ev: [[0.05, 'paShield', { life: 5 }]] },
-    { id: 'pa03', n: 'Explosão de Papel', type: 'def', anyTime: true, noFlow: true, cost: 18, cd: 12, r: [0, 40], d: 'Funciona a QUALQUER momento (no meio de golpes, apanhando, caído) e não pode ser cancelado: o corpo vira papel parte por parte, some espalhado pela arena e se junta de novo onde você apontar (WASD). Depois você causa 50% menos dano por 9s.',
+    { id: 'pa03', n: 'Explosão de Papel', type: 'def', anyTime: true, noFlow: true, cost: 18, cd: 12, r: [0, 40], d: 'Funciona a QUALQUER momento (no meio de golpes, apanhando, caído) e não pode ser cancelado: o corpo vira papel parte por parte, some espalhado pela arena e só se junta de novo quando você aperta Espaço, no lugar que você apontar (WASD). Depois você causa 50% menos dano por 9s.',
       a: [[0, 'paBurstA', 'snap'], [0.22, 'paBurstB', 'expo'], [0.3, 'paBurstB'], [1.55, 'paBurstB'], [1.75, 'paCrouch', 'out'], [2.1, S, 'sine']], ev: [[0.0, 'paBurst', { scatter: 1.15 }]] },
     { id: 'pa04', n: 'Matilha de Papel', type: 'atk', cost: 20, cd: 9, r: [2, 18], d: 'O stand se divide em 3 cães que perseguem o adversário. Enquanto correm: seta ↑ = viram 7 pássaros numa parede difícil de fugir; seta ↓ = se unem num lobo grande que luta por vários golpes.',
       a: call(1.2, 1.5), ev: [[0.05, 'paPack', {}]] },

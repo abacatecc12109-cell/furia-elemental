@@ -71,7 +71,8 @@ antecipação, passagem do ponto e um fechamento próprio que pode ser cancelado
    alturas diferentes, alguns buracos). Bloqueia tudo o que vem pela frente por 5 s.
 3. **Explosão de Papel** [VOCÊ] — o usuário explode em papel: parte por parte do corpo vira folha, bem rápido
    (mão, braço, cabeça, tronco, pernas), ele some e as folhas ficam espalhadas pela arena; depois tudo voa de
-   volta e se junta e ele reaparece (onde você apontar com WASD enquanto espalhado). **Pode ser usado a qualquer
+   volta e se junta e ele reaparece (onde você apontar com WASD enquanto espalhado). **Ele fica sumido até você
+   apertar Espaço (pedido de 12/12); enquanto isso não ataca e não leva dano.** **Pode ser usado a qualquer
    momento, inclusive no meio de golpes ou apanhando. Não pode ser cancelado. Depois disso o usuário causa 50%
    menos dano por 9 segundos.**
 4. **Matilha de Papel** [VOCÊ] — o stand se divide em 3 cachorros de origami que perseguem o adversário.
