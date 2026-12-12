@@ -8,7 +8,9 @@
   const T = THREE, FX = G.FX;
   const $ = (s) => document.querySelector(s);
   const tv = new T.Vector3(), tv2 = new T.Vector3();
-  const SAVE = 'fe3d_coop', LIVES = 3;
+  const LIVES = 3;
+  // campanha solo (só o Jogador 1, teclado ou controle) guarda o progresso separado da dupla
+  const saveKey = () => (G.coopSolo ? 'fe3d_solo' : 'fe3d_coop');
   const alive = (f) => !!f && f.state !== 'dead' && !f.dummyOff;
   const flatD = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
@@ -87,12 +89,12 @@
 
   // dificuldade de cada fase: inimigos fracos, mas muitos e cada vez mais espertos
   // (a curva é a mesma de antes, quando eram 30 fases: s vai de 0 a 29 ao longo da campanha inteira)
-  const cfgFor = (s0) => { const s = s0 * 29 / Math.max(1, NST - 1); return {
-    count: Math.round(9 + s * 0.55), max: s === 0 ? 2 : 3,
+  const cfgFor = (s0) => { const s = s0 * 29 / Math.max(1, NST - 1), solo = !!G.coopSolo; return {
+    count: Math.round((9 + s * 0.55) * (solo ? 0.7 : 1)), max: s === 0 || (solo && s < 12) ? 2 : 3, // solo: menos inimigos
     hp: 240 + s * 10, mul: 0.42 + s * 0.012,
     lv: s < 5 ? 0 : s < 15 ? 1 : 2,
     elite: s < 6 ? 0 : 0.1 + s * 0.006,
-    gang: 0.18 + s * 0.012, // chance de 2 contra 1
+    gang: solo ? 0 : 0.18 + s * 0.012, // chance de 2 contra 1
   }; };
   // deck simples: só ataques baratos (e um controle para os de elite)
   function minionDeck(el, elite) {
@@ -105,7 +107,7 @@
   }
 
   // ---------------- Entidades dos chefes (acertam OS DOIS jogadores) ----------------
-  const players = () => [G.P1, G.P2];
+  const players = () => (G.coopSolo ? [G.P1] : [G.P1, G.P2]);
   const BGEO = new T.SphereGeometry(1, 10, 8); BGEO.userData.keep = true;
   const BMAT = {};
   const bmat = (c) => BMAT[c] || (BMAT[c] = new T.MeshBasicMaterial({ color: c }));
@@ -306,7 +308,7 @@
     ring(b, off) { tele(b); Co.later(0.45, () => { if (!alive(b)) return; const n = 14 + b.phase * 4, a0 = (off || 0) + Math.random() * 6.28; for (let i = 0; i < n; i++) Co.shoot(b, a0 + (i / n) * Math.PI * 2, 8.5 + b.phase * 1.5); G.SFX.play('boom', 0.5); }); return 0.8; },
     ring2(b) { PAT.ring(b); Co.later(0.8, () => alive(b) && PAT.ring(b, 0.12)); return 1.3; },
     fan(b, t) { tele(b); Co.later(0.4, () => { if (!alive(b)) return; const tg = t || tgtOf(b), a = aimAt(b, tg), n = 5 + b.phase * 2, sp = 0.95; for (let i = 0; i < n; i++) Co.shoot(b, a + (i / (n - 1) - 0.5) * sp, 15, { r: 0.42 }); G.SFX.play('whoosh'); }); return 0.7; },
-    fan2(b) { PAT.fan(b, G.P1.state !== 'dead' ? G.P1 : G.P2); Co.later(0.55, () => alive(b) && PAT.fan(b, G.P2.state !== 'dead' ? G.P2 : G.P1)); return 1.1; },
+    fan2(b) { const P = players(), a = P[0], c = P[P.length - 1]; PAT.fan(b, a.state !== 'dead' ? a : c); Co.later(0.55, () => alive(b) && PAT.fan(b, c.state !== 'dead' ? c : a)); return 1.1; },
     spiral(b) { tele(b); G.W.add(new Emitter({ owner: b, dur: 2.6, rate: 0.1 - b.phase * 0.01, arms: 2, rot: 2.4, spd: 8.5 })); return 1.0; },
     spiral2(b) { tele(b); G.W.add(new Emitter({ owner: b, dur: 3.2, rate: 0.085, arms: 3, rot: Math.random() < 0.5 ? -2.7 : 2.7, spd: 9.5 })); return 1.2; },
     rain(b, root) {
@@ -485,10 +487,10 @@
       return G.W.add(new Bullet(Object.assign({ owner: b, pos: p, vel: new T.Vector3(Math.sin(a) * spd, 0, Math.cos(a) * spd), col: b.def.col, el: b.def.el === 'lapse' ? 'lapse' : b.def.el, dmg: tierDmg(b, 42) }, o)));
     },
     load() {
-      try { const d = JSON.parse(localStorage.getItem(SAVE)); if (d && !d.v && d.idx >= 0) d.idx = migrate(d.idx | 0); if (d && d.idx >= 0 && d.idx < ENC.length) return { idx: d.idx | 0, lives: G.clamp(d.lives | 0, 1, LIVES), kills: d.kills | 0, time: +d.time || 0 }; } catch (e) {}
+      try { const d = JSON.parse(localStorage.getItem(saveKey())); if (d && !d.v && d.idx >= 0) d.idx = migrate(d.idx | 0); if (d && d.idx >= 0 && d.idx < ENC.length) return { idx: d.idx | 0, lives: G.clamp(d.lives | 0, 1, LIVES), kills: d.kills | 0, time: +d.time || 0 }; } catch (e) {}
       return { idx: 0, lives: LIVES, kills: 0, time: 0 };
     },
-    save() { localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: this.idx, lives: this.lives, kills: this.kills, time: Math.round(this.time) })); },
+    save() { localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: this.idx, lives: this.lives, kills: this.kills, time: Math.round(this.time) })); },
     label(e) { return `Cap. ${e.ci + 1} · ${CH[e.ci].n} · ` + (e.kind === 'boss' ? 'CHEFE' : `Fase ${e.s + 1}/${NST}`); },
     progText() { const d = this.load(); return `Progresso salvo: ${this.label(ENC[d.idx])} · ${'❤'.repeat(d.lives)}${'🖤'.repeat(LIVES - d.lives)}`; },
 
@@ -600,7 +602,7 @@
       const def = BOSS[CH[e.ci].boss];
       const f = this.getFoe(def.el, def.look);
       f.boss = true; f.minion = false; f.def = def; f.bi = e.ci;
-      f.maxHp = Math.round(def.hp * 0.25); f.reset(G.v3(0, 0, 9), Math.PI); // chefes: vida cortada pela metade duas vezes (25%)
+      f.maxHp = Math.round(def.hp * 0.25 * (G.coopSolo ? 0.7 : 1)); f.reset(G.v3(0, 0, 9), Math.PI); // chefes: vida cortada pela metade duas vezes (25%)
       f.deck = G.AI.deckFor(def.el);
       f.addBuff('power', 1e9, { val: def.dmg });
       f.rig.root.scale.setScalar(def.scale);
@@ -613,14 +615,14 @@
     },
 
     // ---------- fluxo ----------
-    begin(p1El, p1Deck, p2El, p2Deck) {
+    begin(p1El, p1Deck, p2El, p2Deck, solo) {
       const UI = G.UI;
       this.purge(true);
-      G.coop = true; document.body.classList.add('coop');
+      G.coop = true; G.coopSolo = !!solo; document.body.classList.add('coop'); document.body.classList.toggle('solo', !!solo);
       UI.rebuild(p1El, p2El, false);
-      G.P2.pad = true; G.P1.coopPl = 1; G.P2.coopPl = 2;
+      G.P2.pad = !solo; G.P1.coopPl = 1; G.P2.coopPl = 2;
       G.P1.deck = p1Deck.slice(); G.P2.deck = p2Deck.slice();
-      G.P1.name = 'Jogador 1 (' + G.ELN[p1El] + ')'; G.P2.name = 'Jogador 2 (' + G.ELN[p2El] + ')';
+      G.P1.name = (solo ? 'Você (' : 'Jogador 1 (') + G.ELN[p1El] + ')'; G.P2.name = 'Jogador 2 (' + G.ELN[p2El] + ')';
       $('#n1').textContent = G.P1.name; $('#n2').textContent = G.P2.name;
       $('#pl1').className = 'pl ' + p1El; $('#pl2').className = 'pl r ' + p2El;
       UI.buildSlots(); this.C = {}; UI.dmgBar = [1, 1]; UI.wins = [0, 0];
@@ -639,6 +641,7 @@
       const sw = this.guest ? -1 : 1; // online: o convidado nasce do lado direito (as posições são as mesmas nos dois PCs)
       G.P1.reset(G.v3(-2.2 * sw, 0, -5), 0); G.P2.reset(G.v3(2.2 * sw, 0, -5), 0);
       if (keep) players().forEach((p, i) => { p.hp = Math.max(1, Math.min(p.maxHp, hp[i])); p.chi = chi[i]; });
+      if (G.coopSolo) this.hideP2();
       this.cfg = cfgFor(e.s);
       G.fightLive = false;
       if (this.net) { if (G.Net.host) this.serial = (this.serial || 0) + 1; G.UI.round = this.serial; G.Net.roundReset(); this.fsx = null; this.snT = 0; this.deadRx = null; }
@@ -657,12 +660,19 @@
       else if (e.k === 0) { UI.msg('CAPÍTULO ' + (e.ci + 1), 1.4); this.later(1.4, () => UI.msg(ch.n.toUpperCase(), 1.4)); this.later(2.8, () => UI.msg('FASE ' + (e.s + 1), 1.0)); this.later(3.8, () => this.go()); }
       else { UI.msg('FASE ' + (e.s + 1), 1.2); this.later(1.3, () => this.go()); }
     },
+    // solo: o lutador 2 some da arena (ninguém mira nele, não aparece, não leva dano)
+    hideP2() {
+      const e = G.P2; if (!e) return;
+      if (G.starRemove) try { G.starRemove(e); } catch (er) {}
+      e.reset(G.v3(0, -80, 0), 0); e.rig.setVisible(false); e.shadow.visible = false;
+      e.dummyOff = true; e.pad = false; e.inp.mx = e.inp.mz = 0; e.opp = G.P1;
+    },
     go(fromNet) { if (!G.coop || G.mode !== 'fight') return; if (this.guest && !fromNet) return; if (this.hostN) G.Net.send({ t: 'c_go', sr: this.serial }); G.fightLive = true; G.UI.msg('LUTEM!', 0.8); G.SFX.play('rock'); },
     stop(keepEnd) {
-      document.body.classList.remove('coop', 'nopad');
+      document.body.classList.remove('coop', 'nopad', 'solo');
       if (!keepEnd) $('#eAgain').textContent = 'Revanche';
       if (!G.coop) return;
-      G.coop = false; G.fightLive = false; this.tm = []; this.fsx = null; this.pendSt = null;
+      G.coop = false; G.coopSolo = false; G.fightLive = false; this.tm = []; this.fsx = null; this.pendSt = null;
       G.W.clear(); this.purge(true);
       if (G.scene.fog) G.scene.fog.color.setHex(0xe9d9bc);
       if (G.CoopMaps) G.CoopMaps.restore();
@@ -699,12 +709,13 @@
     },
     finish(won) {
       const UI = G.UI, label = this.label(this.enc), mins = Math.round(this.time / 60);
+      const solo = !!G.coopSolo;
       if (this.hostN) G.Net.send({ t: 'c_fin', w: won ? 1 : 0, k: this.kills, tm: Math.round(this.time) });
-      if (!this.guest) localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 }));
+      if (!this.guest) localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 }));
       this.stop(true);
       $('#endTitle').textContent = won ? 'CAMPANHA VENCIDA!' : 'FIM DE JOGO';
       $('#endTitle').className = won ? 'win' : 'lose';
-      $('#endSub').textContent = won ? `A dupla derrotou os ${CH.length} chefes! ${this.kills} inimigos vencidos em ${mins} min.` : `As 3 vidas acabaram em ${label}. A campanha volta do começo! (${this.kills} inimigos vencidos)`;
+      $('#endSub').textContent = won ? `${solo ? 'Você derrotou' : 'A dupla derrotou'} os ${CH.length} chefes! ${this.kills} inimigos vencidos em ${mins} min.` : `As 3 vidas acabaram em ${label}. A campanha volta do começo! (${this.kills} inimigos vencidos)`;
       $('#eAgain').textContent = won ? 'Jogar de novo' : 'Recomeçar';
       UI.show('end');
       G.mode = 'menu'; G.Cam.mode = 'orbit'; G.Cam.orbitC = G.P1.pos.clone();
@@ -732,7 +743,7 @@
       }
       // jogador caiu
       if (this.net && f === G.P2) this.deadRx = G.Net.rx; // só levanta com um estado novo do amigo
-      G.UI.msg(this.net ? (f === G.P1 ? 'VOCÊ CAIU!' : 'SEU AMIGO CAIU!') : (f === G.P1 ? 'JOGADOR 1' : 'JOGADOR 2') + ' CAIU!', 1.4);
+      G.UI.msg(G.coopSolo ? 'VOCÊ CAIU!' : this.net ? (f === G.P1 ? 'VOCÊ CAIU!' : 'SEU AMIGO CAIU!') : (f === G.P1 ? 'JOGADOR 1' : 'JOGADOR 2') + ' CAIU!', 1.4);
       this.assignT = 0;
     },
 
@@ -969,7 +980,7 @@
       });
       // os dois caídos = perde uma vida
       if (this.guest) return; // online: perder vida e passar de fase é o host que decide
-      if (G.P1.state === 'dead' && G.P2.state === 'dead') { this.wipeT += dt; if (this.wipeT > 2.2 && !this.over) { this.over = true; this.wipe(); } }
+      if (players().every((p) => p.state === 'dead')) { this.wipeT += dt; if (this.wipeT > 2.2 && !this.over) { this.over = true; this.wipe(); } }
       else this.wipeT = 0;
       // fase limpa
       if (this.enc.kind === 'horde' && !this.queue.length && !live) { this.clearT += dt; if (this.clearT > 1.2 && !this.over) { this.over = true; this.stageClear(); } }
@@ -1030,7 +1041,8 @@
         if (C.bd !== wd) { C.bd = wd; $('#bossHd').style.width = wd; }
       } else this.bossD = 1;
       let note = '';
-      if (this.net) players().forEach((p, i) => { if (p.state === 'dead' && G.fightLive) note += i ? 'Seu amigo caiu! Fique perto dele para levantar.  ' : `Você caiu! Seu amigo precisa ficar perto (${Math.round(this.revive[0] * 100)}%)  `; });
+      if (G.coopSolo) note = '';
+      else if (this.net) players().forEach((p, i) => { if (p.state === 'dead' && G.fightLive) note += i ? 'Seu amigo caiu! Fique perto dele para levantar.  ' : `Você caiu! Seu amigo precisa ficar perto (${Math.round(this.revive[0] * 100)}%)  `; });
       else players().forEach((p, i) => { if (p.state === 'dead' && G.fightLive) note += `Jogador ${i + 1} caiu! ${i ? 'Jogador 1' : 'Jogador 2'}: fique perto para levantar (${Math.round(this.revive[i] * 100)}%)  `; });
       set('#coopNote', note);
     },
@@ -1098,13 +1110,14 @@
   const ui = { init: UI.init, onKO: UI.onKO, toMenu: UI.toMenu, startMatch: UI.startMatch, show: UI.show, frame: UI.frame, callout: UI.callout, startOnline: UI.startOnline };
   UI.init = function () {
     ui.init.call(this);
-    const wrapBtn = (id) => { const b = $(id), f = b.onclick; b.onclick = (ev) => { this.coopMode = false; f.call(b, ev); }; };
+    const wrapBtn = (id) => { const b = $(id), f = b.onclick; b.onclick = (ev) => { this.coopMode = false; this.soloMode = false; G.coopSolo = false; f.call(b, ev); }; };
     wrapBtn('#btnPlay'); wrapBtn('#btnLocal2'); wrapBtn('#btnOnline');
-    $('#btnCoop').onclick = () => { G.SFX.play('ui'); this.local2 = true; this.coopMode = true; this.p2Picked = false; this.p2Step = false; this.show('select'); };
+    $('#btnSolo').onclick = () => { G.SFX.play('ui'); this.local2 = false; this.coopMode = true; this.soloMode = true; G.coopSolo = true; this.p2Picked = false; this.p2Step = false; this.show('select'); };
+    $('#btnCoop').onclick = () => { G.SFX.play('ui'); this.local2 = true; this.coopMode = true; this.soloMode = false; G.coopSolo = false; this.p2Picked = false; this.p2Step = false; this.show('select'); };
     $('#netCreateCoop').onclick = () => { // sala de campanha online (aparece como "Campanha" na lista)
       G.SFX.play('ui');
       const nome = $('#netName').value.trim() || 'Campanha ' + Math.floor(Math.random() * 90 + 10);
-      G.Net.start(G.Net.newId(), { nome, coop: true }); this.coopMode = true;
+      G.Net.start(G.Net.newId(), { nome, coop: true }); this.coopMode = true; this.soloMode = false; G.coopSolo = false;
       this.netScreen('Criando a sala de campanha "' + nome + '"…', true);
     };
     // cheat: escolher em qual fase (ou chefe) a campanha começa. Online vale o save de quem cria a sala.
@@ -1113,13 +1126,13 @@
     jump.onchange = () => {
       G.SFX.play('ui');
       const d = Co.load();
-      localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: +jump.value, lives: LIVES, kills: d.kills, time: Math.round(d.time) }));
+      localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: +jump.value, lives: LIVES, kills: d.kills, time: Math.round(d.time) }));
       $('#coopProg').textContent = Co.progText();
     };
-    $('#coopReset').onclick = () => { G.SFX.play('ui'); localStorage.setItem(SAVE, JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 })); $('#coopProg').textContent = Co.progText(); $('#coopJump').value = 0; };
+    $('#coopReset').onclick = () => { G.SFX.play('ui'); localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 })); $('#coopProg').textContent = Co.progText(); $('#coopJump').value = 0; };
   };
   UI.onKO = function (f) { if (G.coop) return Co.onKO(f); return ui.onKO.call(this, f); };
-  UI.toMenu = function () { Co.stop(); this.coopMode = false; return ui.toMenu.call(this); };
+  UI.toMenu = function () { Co.stop(); this.coopMode = false; this.soloMode = false; G.coopSolo = false; return ui.toMenu.call(this); };
   UI.callout = function (f, m) { if (G.coop && f.foe && !f.boss) return; return ui.callout.call(this, f, m); };
   UI.show = function (id) {
     ui.show.call(this, id);
@@ -1130,13 +1143,18 @@
       $('#coopProg').textContent = guest ? 'Campanha online: o progresso salvo é o de quem criou a sala.' : Co.progText();
       $('#coopReset').classList.toggle('hidden', guest);
       $('#coopCheat').classList.toggle('hidden', guest); if (!guest) $('#coopJump').value = Co.load().idx;
-      $('#selTitle').textContent = net ? 'Campanha online · escolha seu elemento' : 'Campanha em Dupla · ' + (this.p2Step ? 'Jogador 2' : 'Jogador 1') + ': escolha seu elemento';
+      const solo = !!this.soloMode && !net;
+      $('#coopTitle').textContent = solo ? 'Campanha Solo' : 'Campanha em Dupla';
+      $('#coopWho').textContent = solo ? 'Só você, no teclado ou no controle · menos inimigos e chefes mais fracos' : 'Jogador 1 no teclado, Jogador 2 no controle';
+      $('#select .opps').classList.toggle('hidden', solo || net);
+      $('#selTitle').textContent = solo ? 'Campanha Solo · escolha seu elemento' : net ? 'Campanha online · escolha seu elemento' : 'Campanha em Dupla · ' + (this.p2Step ? 'Jogador 2' : 'Jogador 1') + ': escolha seu elemento';
       $('#localSel').classList.add('hidden');
       if (net) $('#netSel').classList.add('hidden');
     }
   };
   UI.startMatch = function () {
     if (!this.coopMode || G.Net.on) return ui.startMatch.call(this); // online: o "pronto" é o mesmo do 1x1
+    if (this.soloMode) { G.SFX.unlock(); localStorage.setItem('fe3d_deck_' + this.pEl, JSON.stringify(this.deck)); G.coopSolo = true; Co.begin(this.pEl, this.deck, this.pEl, [], true); return; }
 
     G.SFX.unlock();
     if (this.p2Building) { // terminou o deck do Jogador 2: guarda e volta o Jogador 1
@@ -1159,10 +1177,10 @@
     ui.frame.call(this, rdt);
     const C = this._c || (this._c = {});
     const sty = (key, el, prop, v) => { if (C[key] !== v) { C[key] = v; el.style[prop] = v; } };
-    this.slotTick(G.P2, this.slotEls2, G.Pad, 't', C, sty);
+    if (!G.coopSolo) this.slotTick(G.P2, this.slotEls2, G.Pad, 't', C, sty);
     // a tela é dos dois: nada de cobrir a tela inteira por causa de um só
     for (const [k, id] of [['blind', '#blind'], ['sblind', '#sblind'], ['wblind', '#wblind'], ['lblind', '#lblind'], ['sblind2', '#sblind2']]) sty(k, $(id), 'opacity', '0');
-    document.body.classList.toggle('nopad', !G.Net.on && !G.Pad.get());
+    document.body.classList.toggle('nopad', !G.coopSolo && !G.Net.on && !G.Pad.get());
     Co.hud();
   };
 })();

@@ -324,7 +324,7 @@
       if (FX.hitstopT > 0) { FX.hitstopT -= rdt; dt = 0; }
       if (FX.slowT > 0) { FX.slowT -= rdt; dt *= FX.slowScale; }
       const p = G.P1, e = G.P2;
-      if (G.coop && !e.remote && G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); G.Pad.read(e, G.split ? cam2 : cam, G.split ? Cam2 : null); } // campanha em dupla: tela dividida, cada um com a sua câmera
+      if (G.coop && !G.coopSolo && !e.remote && G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); G.Pad.read(e, G.split ? cam2 : cam, G.split ? Cam2 : null); } // campanha em dupla: tela dividida, cada um com a sua câmera
       else if (G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); if (e.pad) G.Pad.read(e, cam2, Cam2); else if (G.Pad) G.Pad.read(p, cam, Cam, true); } // sem 2 jogadores, o controle também comanda o seu lutador
       else {
         if (G.mode !== 'preview') { p.inp.mx = 0; p.inp.mz = 0; p.inp.block = false; p.steerOn = false; arrowQ.length = 0; }
@@ -334,7 +334,7 @@
       if (dt > 0) {
         if (G.mode === 'fight' || G.mode === 'preview') {
           if (G.Net && G.Net.on && e.remote) { if (G.mode === 'fight') G.Net.tick(p, e, dt); }
-          else if (G.AI && G.mode === 'fight' && G.fightLive && !e.pad && !G.tsFrozen(e)) G.AI.update(e, dt * (G.hvScale ? G.hvScale(e) : 1));
+          else if (G.AI && G.mode === 'fight' && G.fightLive && !e.pad && !G.coopSolo && !G.tsFrozen(e)) G.AI.update(e, dt * (G.hvScale ? G.hvScale(e) : 1));
           if (G.UI.previewTick && G.mode === 'preview') G.UI.previewTick(dt);
         }
         // sub-passos para física estável (parada do tempo: o lutador congelado não anda)
@@ -343,7 +343,7 @@
         for (let s = 0; s < steps; s++) {
           const fz = G.TS && G.TS.frozen;
           const hs = G.hvScale || (() => 1); // céu: tempo acelerado para o dono, lento para os outros
-          p.update(fz && G.tsFrozen(p) ? 0 : dt / steps * hs(p)); e.update(fz && G.tsFrozen(e) ? 0 : dt / steps * hs(e));
+          p.update(fz && G.tsFrozen(p) ? 0 : dt / steps * hs(p)); if (!G.coopSolo) e.update(fz && G.tsFrozen(e) ? 0 : dt / steps * hs(e)); // campanha solo: o lutador 2 fica fora
           if (G.coop && G.Coop) for (const x of G.Coop.foes) x.update(fz && G.tsFrozen(x) ? 0 : dt / steps * hs(x));
           G.W.update(dt / steps);
         }
