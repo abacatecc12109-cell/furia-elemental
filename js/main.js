@@ -65,8 +65,9 @@
     for (const r of roots) if (r.isGroup && !r.children.length) scene.remove(r); // árvores que ficaram vazias
   }
 
+  G.mergeStatic = mergeStatic; // os mapas da campanha (coop-maps.js) também juntam os enfeites
   function buildArena(scene) {
-    const R = G.ARENA_R, from = scene.children.length;
+    const R = G.ARENA_R, from = scene.children.length, before = new Set(scene.children);
     // céu
     const skyG = new T.SphereGeometry(300, 32, 16);
     const skyM = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: {}, vertexShader: 'varying vec3 vp; void main(){ vp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vp; void main(){ float h=normalize(vp).y; vec3 a=vec3(.98,.86,.66), b=vec3(.42,.66,.92), c=vec3(.75,.7,.62); vec3 col=h>0.?mix(a,b,pow(h,.55)):c; gl_FragColor=vec4(col,1.); }' });
@@ -110,6 +111,7 @@
       scene.add(g);
     }
     mergeStatic(scene, from);
+    G.arenaObjs = scene.children.filter((o) => !before.has(o) && o !== G.sky); // a campanha esconde isto quando troca de mapa
   }
 
   // ---------------- Câmera ----------------

@@ -293,7 +293,7 @@
   <div class="diffs"><button class="diff" data-d="0">Aprendiz</button><button class="diff on" data-d="1">Mestre</button><button class="diff" data-d="2">Lenda</button></div>
   <button class="btn" id="btnPlay">LUTAR</button>
   <button class="btn" id="btnLocal2">2 JOGADORES · MESMO PC</button>
-  <button class="btn" id="btnCoop" style="background:linear-gradient(#ffcf6b,#c8741c)">CAMPANHA EM DUPLA · 30 FASES</button>
+  <button class="btn" id="btnCoop" style="background:linear-gradient(#ffcf6b,#c8741c)">CAMPANHA EM DUPLA · 14 CHEFES</button>
   <button class="btn" id="btnOnline">ONLINE · 2 PCs</button>
   <button class="btn" id="btnBook">LIVRO DE DOBRAS</button>
   <button class="btn ghost small" id="btnHelp">Controles</button>
@@ -325,7 +325,7 @@
   </div>
   <div id="netSel" class="hidden" style="font-size:16px">Online contra seu amigo: cada um escolhe o seu elemento.</div>
   <div id="localSel" class="hidden" style="font-size:16px">O Jogador 1 escolhe primeiro e monta as dobras. Depois é a vez do Jogador 2. Tudo com o mouse.</div>
-  <div id="coopInfo" class="hidden panel" style="text-align:center;margin-top:6px"><b style="color:var(--gold);font-size:18px">Campanha em Dupla</b> · 7 capítulos · 30 fases · 7 chefes · Jogador 1 no teclado, Jogador 2 no controle<br><span id="coopProg"></span> <button class="btn ghost small" id="coopReset" style="margin:6px 0 0 10px">Recomeçar do zero</button></div>
+  <div id="coopInfo" class="hidden panel" style="text-align:center;margin-top:6px"><b style="color:var(--gold);font-size:18px">Campanha em Dupla</b> · 14 capítulos · 43 fases · 14 chefes (um para cada estilo) · Jogador 1 no teclado, Jogador 2 no controle<br><span id="coopProg"></span> <button class="btn ghost small" id="coopReset" style="margin:6px 0 0 10px">Recomeçar do zero</button><br><span id="coopCheat" style="display:inline-block;margin-top:6px;font-size:14px">🎮 Cheat · começar em: <select id="coopJump" style="font-size:14px;padding:3px;border-radius:6px;max-width:360px"></select></span></div>
   <div class="opps"><span id="oppLbl">Oponente:</span> <button class="opp on" data-o="rand">Aleatório</button><button class="opp" data-o="earth">Terra</button><button class="opp" data-o="air">Ar</button><button class="opp" data-o="fire">Fogo</button><button class="opp" data-o="water">Água</button><button class="opp" data-o="smoke">Fumaça</button><button class="opp" data-o="star">Estrela</button><button class="opp" data-o="web">Teia</button><button class="opp" data-o="lapse">Lapso</button><button class="opp" data-o="heaven">Céu</button><button class="opp" data-o="umbra">Sombra</button><button class="opp" data-o="weather">Clima</button><button class="opp" data-o="causa">Causalidade</button><button class="opp" data-o="volt">Eletricidade</button><button class="opp" data-o="omni">Omnitrix</button><button class="opp" data-o="rubber">Borracha</button><button class="opp" data-o="arqueiro">Arqueiro</button><button class="opp" data-o="papel">Papel</button><button class="opp" data-o="same">Mesmo elemento</button></div>
   <button class="btn ghost small" id="selBack" style="margin-top:14px">Voltar</button>
 </div>
@@ -442,7 +442,7 @@
 <script type="module">
   import * as THREE from 'three';
   window.THREE = THREE;
-  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'papel-base', 'arch-papel', 'gesture', 'moves-earth', 'earth-flow', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'moves-papel', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
+  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'papel-base', 'arch-papel', 'gesture', 'coop-maps', 'moves-earth', 'earth-flow', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'moves-papel', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
   for (const f of files) {
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
   }
