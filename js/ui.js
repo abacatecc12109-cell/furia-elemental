@@ -360,7 +360,13 @@
           if ('LRUD'.includes(k)) { G.SFX.play('ui'); this.p2Draw(); }
           if (k === 'A') this.p2Toggle(); if (k === 'S') this.p2Go(); if (k === 'B') { this.p2Open = false; this.p2Step = true; this.show('select'); }
         } else if (vis('#end') && this.local2) { if (k === 'A') $('#eAgain').click(); if (k === 'B') $('#eMenu').click(); }
-        else if (vis('#pause') && this.local2) { if (k === 'A' || k === 'S') $('#pResume').click(); if (k === 'B') $('#pQuit').click(); }
+        else if (vis('#pause') && G.coop && !G.Net.on) { // campanha: ◀ ▶ escolhe a fase do cheat, A vai para ela (ou continua, se for a mesma)
+          const pj = $('#pJump'), n = pj.options.length;
+          if (k === 'L' || k === 'U') { pj.value = (+pj.value + n - 1) % n; G.SFX.play('ui'); }
+          if (k === 'R' || k === 'D') { pj.value = (+pj.value + 1) % n; G.SFX.play('ui'); }
+          if (k === 'A') { if (+pj.value === G.Coop.idx) $('#pResume').click(); else $('#pGo').click(); }
+          if (k === 'B') $('#pQuit').click();
+        } else if (vis('#pause') && this.local2) { if (k === 'A' || k === 'S') $('#pResume').click(); if (k === 'B') $('#pQuit').click(); }
       }
     },
     startMatch() {
@@ -510,7 +516,7 @@
       }
     },
     frame(rdt) {
-      if (this.local2 && G.Pad) this.padMenus();
+      if ((this.local2 || G.coop) && G.Pad) this.padMenus(); // campanha solo também: cheat de fase na pausa pelo controle
       // aviso do controle (2 jogadores): mostra se o navegador está vendo o controle e quais botões estão apertados
       if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15;
         const ps = $('#padStatus'), show = G.mode !== 'fight' ? !$('#menu').classList.contains('hidden') || this.local2 : this.local2 && !G.Pad.get();
