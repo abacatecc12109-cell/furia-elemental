@@ -43,7 +43,7 @@
   // --------- pose de locomoção procedural ---------
   function loco(A, L, dt) {
     const earth = A.style === 'earth';
-    const p = P.clone(G.getPose({ earth: 'eStance', air: 'aStance', fire: 'fStance', water: 'wStance', smoke: 'sStance', star: 'tStance', stand: 'tStand', web: 'xStance', lapse: 'kStance', umbra: 'uStance', heaven: 'hStance', weather: 'wxStance', causa: 'cxStance', volt: 'vStance', rubber: 'rbStance', arqueiro: 'arStance' }[A.style] || 'aStance'));
+    const p = P.clone(G.getPose({ earth: 'eStance', air: 'aStance', fire: 'fStance', water: 'wStance', smoke: 'sStance', star: 'tStance', stand: 'tStand', web: 'xStance', lapse: 'kStance', umbra: 'uStance', heaven: 'hStance', weather: 'wxStance', causa: 'cxStance', volt: 'vStance', rubber: 'rbStance', arqueiro: 'arStance', papel: 'paStance' }[A.style] || 'aStance'));
     const t = A.t;
     // respiração
     const br = Math.sin(t * (earth ? 2.0 : 2.6));

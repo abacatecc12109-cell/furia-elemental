@@ -17,7 +17,7 @@
   // parada do tempo: no 1x1 congela o oponente; na campanha, todos os inimigos (G.TS.set)
   G.tsFrozen = (f) => !!(f && G.TS && G.TS.frozen && (G.TS.set ? G.TS.set.has(f) : G.TS.frozen === f));
   G.SPD = { earth: 6.2, air: 7.2, fire: 6.9, water: 6.8, smoke: 7.0, star: 6.6, web: 7.4, lapse: 6.7, heaven: 6.9, umbra: 6.9, weather: 6.9, causa: 6.6, volt: 7.4 };
-  const SFXEL = { earth: 'rock', air: 'whoosh', fire: 'fire', water: 'splash', smoke: 'smoke', star: 'whoosh', web: 'thwip', lapse: 'slash', heaven: 'hknife', umbra: 'umdark', weather: 'zap', causa: 'clatter', volt: 'zap', rubber: 'boing', arqueiro: 'thwip' };
+  const SFXEL = { earth: 'rock', air: 'whoosh', fire: 'fire', water: 'splash', smoke: 'smoke', star: 'whoosh', web: 'thwip', lapse: 'slash', heaven: 'hknife', umbra: 'umdark', weather: 'zap', causa: 'clatter', volt: 'zap', rubber: 'boing', arqueiro: 'thwip', papel: 'paCut' };
 
   // ---------------- Mundo ----------------
   G.World = class {
@@ -150,7 +150,7 @@
       FX.hitstop(0.035 + Math.min(0.12, dmg / 900));
       FX.shake(Math.min(0.9, 0.12 + dmg / 160));
       G.SFX.play(dmg > 70 ? 'heavy' : 'hit');
-      FX.flash(hp, { air: 0xe0fbff, fire: 0xffa040, water: 0xa8e8ff, smoke: 0xc8c0e8, star: 0xc8a8ff, web: 0xf4f4ff, lapse: 0xff4060, heaven: 0xe8fff0, umbra: 0x9a6cff, weather: 0xeaf4ff, causa: 0xff8a6a, volt: 0xfff27a, rubber: 0xfff0d8, arqueiro: 0xd8f0ff }[o.el] || 0xffd9a0, 0.6 + dmg / 120, 0.12);
+      FX.flash(hp, { air: 0xe0fbff, fire: 0xffa040, water: 0xa8e8ff, smoke: 0xc8c0e8, star: 0xc8a8ff, web: 0xf4f4ff, lapse: 0xff4060, heaven: 0xe8fff0, umbra: 0x9a6cff, weather: 0xeaf4ff, causa: 0xff8a6a, volt: 0xfff27a, rubber: 0xfff0d8, arqueiro: 0xd8f0ff, papel: 0xfff8ea }[o.el] || 0xffd9a0, 0.6 + dmg / 120, 0.12);
       if (o.el === 'air') FX.wind(hp, 10, { dir: dir.clone().multiplyScalar(6), size: 0.4 });
       else if (o.el === 'fire') FX.flame(hp, 12, { dir: dir.clone().multiplyScalar(3), spread: 1, smoke: 2 });
       else if (o.el === 'water') FX.splash(hp, 12, { dir: dir.clone().multiplyScalar(3) });
@@ -160,6 +160,7 @@
       else if (o.el === 'lapse') { FX.glow(hp, 10, { color: 0xe0203e, speed: 5, dir: dir.clone().multiplyScalar(2) }); FX.glow(hp, 4, { color: 0xffffff, speed: 3, size: 0.18 }); }
       else if (o.el === 'umbra') { FX.smoke(hp, 7, { color: 0x100820, alpha: 0.75, size: 0.55, dir: dir.clone().multiplyScalar(2) }); FX.glow(hp, 6, { color: 0x9a6cff, speed: 4 }); }
       else if (o.el === 'weather') { FX.glow(hp, 8, { color: 0xfff07a, speed: 5, size: 0.14, dir: dir.clone().multiplyScalar(2) }); FX.splash(hp, 4, { speed: 2.5, noGlow: true }); }
+      else if (o.el === 'papel' && G.PaperP) { G.PaperP.burst(hp, 6, { speed: 4, dir, dirK: 2, life: 0.9 }); }
       else if (o.el === 'arqueiro') { FX.glow(hp, 6, { color: 0x8ad8ff, speed: 3, size: 0.1 }); FX.ring(hp.clone(), 0.1, 0.7, 0.18, { color: 0xf4fbff, alpha: 0.5, vertical: dir }); }
       else if (o.el === 'rubber') { FX.ring(hp.clone(), 0.15, 0.9, 0.22, { color: 0xfff0d8, alpha: 0.6, vertical: dir }); FX.glow(hp, 5, { color: 0xff7aa8, speed: 3, size: 0.12 }); }
           else if (o.el === 'volt') { FX.glow(hp, 8, { color: 0xfff27a, speed: 5, size: 0.14, dir: dir.clone().multiplyScalar(2) }); FX.glow(hp, 4, { color: 0x7ad8ff, speed: 3, size: 0.14 }); }
@@ -652,7 +653,7 @@
       if ((this.isP || this.remote || this.pad) && m.aimable && o) this.aim = o.pos.clone().addScaledVector(o.vel, 0.3).setY(0);
       if (m.sup) {
         if (this.el !== 'lapse') FX.slowmo(0.3, 0.9); // câmera lenta (tempo parando) é só das outras supremas
-        FX.screen({ earth: 'rgba(255,170,60,.5)', air: 'rgba(180,240,255,.6)', fire: 'rgba(255,90,30,.55)', water: 'rgba(60,150,255,.55)', smoke: 'rgba(70,60,90,.65)', star: 'rgba(140,90,240,.6)', web: 'rgba(220,40,50,.55)', lapse: 'rgba(200,20,50,.65)', heaven: 'rgba(230,255,240,.7)', umbra: 'rgba(40,10,70,.75)', weather: 'rgba(200,225,255,.65)', causa: 'rgba(120,20,30,.6)', volt: 'rgba(255,240,120,.55)', omni: 'rgba(60,255,110,.55)', rubber: 'rgba(255,130,170,.5)', arqueiro: 'rgba(150,210,255,.55)' }[this.el], 0.6);
+        FX.screen({ earth: 'rgba(255,170,60,.5)', air: 'rgba(180,240,255,.6)', fire: 'rgba(255,90,30,.55)', water: 'rgba(60,150,255,.55)', smoke: 'rgba(70,60,90,.65)', star: 'rgba(140,90,240,.6)', web: 'rgba(220,40,50,.55)', lapse: 'rgba(200,20,50,.65)', heaven: 'rgba(230,255,240,.7)', umbra: 'rgba(40,10,70,.75)', weather: 'rgba(200,225,255,.65)', causa: 'rgba(120,20,30,.6)', volt: 'rgba(255,240,120,.55)', omni: 'rgba(60,255,110,.55)', rubber: 'rgba(255,130,170,.5)', arqueiro: 'rgba(150,210,255,.55)', papel: 'rgba(250,245,232,.4)' }[this.el], 0.6);
         G.SFX.play('super'); if (G.Cam) G.Cam.focus(this, 1.0);
       }
       if (G.UI && !m.basic) G.UI.callout(this, m);
@@ -934,7 +935,7 @@
       const side = dx * fw.z - dz * fw.x > 0 ? G.CLIPS.dodgeSL : G.CLIPS.dodgeSR;
       let clip = v ? side.flip : side.roll;
       if (dot > 0.6) clip = G.CLIPS.dodgeF; else if (dot < -0.6) clip = G.CLIPS.dodgeB;
-      const sp = { air: 16, earth: 13.5, fire: 15, water: 15, smoke: 16, star: 14.5, web: 17, lapse: 15, heaven: 17, umbra: 16, weather: 16, causa: 15, volt: 18, rubber: 17, arqueiro: 19 }[this.el] || 14;
+      const sp = { air: 16, earth: 13.5, fire: 15, water: 15, smoke: 16, star: 14.5, web: 17, lapse: 15, heaven: 17, umbra: 16, weather: 16, causa: 15, volt: 18, rubber: 17, arqueiro: 19, papel: 16 }[this.el] || 14;
       this.vel.x = dx * sp; this.vel.z = dz * sp;
       this.state = 'dodge'; this.stun = 0.36; this.inv = 0.28;
       if (G.Net) G.Net.act(this, 'dodge', { x: Math.round(dx * 100) / 100, z: Math.round(dz * 100) / 100, v });

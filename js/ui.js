@@ -16,7 +16,8 @@
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
     omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
-    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'] };
+    rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'],
+    papel: ['pa01', 'pa02', 'pa03', 'pa04', 'pa05', 'pa30', 'pa06', 'pa47'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
 
   const UI = (G.UI = {
@@ -289,6 +290,7 @@
         p.reset(G.v3(0, 0, -far / 2), 0); e.reset(G.v3(0, 0, far / 2), Math.PI);
         e.dummy = true;
         p.chi = 100; p.cds = {};
+        if (p.el === 'papel' && G.papelOnNow) G.papelOnNow(p); // Papel: o stand precisa estar ligado para o golpe aparecer
         p.startMove(m);
         this.previewT = m.dur + 2.2;
       }
