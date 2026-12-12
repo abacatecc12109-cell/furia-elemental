@@ -1083,8 +1083,15 @@
 
   // câmera da dupla: de cima, enquadra os dois jogadores
   const camUp = G.Cam.update;
+  const soloT = { pos: new T.Vector3(0, 0, 9) };
   G.Cam.update = function (dt, rdt, cam, p, e) {
     if (this.mode !== 'coop' || G.split) return camUp.apply(this, arguments); // tela dividida: câmera de luta normal para cada jogador
+    if (G.coopSolo) { // solo: a mesma câmera de luta dos outros modos, atrás do jogador mirando o inimigo dele
+      const t = p.opp && p.opp !== G.P2 && alive(p.opp) ? p.opp : null;
+      if (t) soloT.pos.copy(t.pos);
+      else if (flatD(soloT.pos, p.pos) < 2) soloT.pos.copy(p.pos).addScaledVector(G.fwd(p.yaw), 6).setY(0); // sem inimigo: olha para a frente
+      return camUp.call(this, dt, rdt, cam, p, soloT);
+    }
     if (G.Net && G.Net.on) return camUp.call(this, dt, rdt, cam, p, p.opp && p.opp !== p && p.opp.pos && alive(p.opp) ? p.opp : e); // online: cada PC tem a sua câmera
     const P = players(), on = P.filter((x) => x.state !== 'dead');
     const L = on.length ? on : P;
