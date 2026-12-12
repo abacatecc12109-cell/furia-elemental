@@ -65,8 +65,9 @@
     for (const r of roots) if (r.isGroup && !r.children.length) scene.remove(r); // árvores que ficaram vazias
   }
 
+  G.mergeStatic = mergeStatic; // os mapas da campanha (coop-maps.js) também juntam os enfeites
   function buildArena(scene) {
-    const R = G.ARENA_R, from = scene.children.length;
+    const R = G.ARENA_R, from = scene.children.length, before = new Set(scene.children);
     // céu
     const skyG = new T.SphereGeometry(300, 32, 16);
     const skyM = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: {}, vertexShader: 'varying vec3 vp; void main(){ vp=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 vp; void main(){ float h=normalize(vp).y; vec3 a=vec3(.98,.86,.66), b=vec3(.42,.66,.92), c=vec3(.75,.7,.62); vec3 col=h>0.?mix(a,b,pow(h,.55)):c; gl_FragColor=vec4(col,1.); }' });
@@ -110,6 +111,7 @@
       scene.add(g);
     }
     mergeStatic(scene, from);
+    G.arenaObjs = scene.children.filter((o) => !before.has(o) && o !== G.sky); // a campanha esconde isto quando troca de mapa
   }
 
   // ---------------- Câmera ----------------
@@ -168,6 +170,8 @@
   G.keys = keys;
   addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
+    if (e.code === 'ShiftRight' && !keys[k]) pressed['rshift'] = true; // Papel: Shift direito liga/desliga o stand
+    if ((e.code === 'ControlLeft' || e.code === 'ControlRight') && !keys[k]) pressed['ctrl'] = true; // Papel: Ctrl explode os golpes controláveis
     if (!keys[k]) { pressed[k] = true; if (G.Gesture && G.Gesture.ARROWS[k] && G.mode === 'fight') arrowQ.push({ d: G.Gesture.ARROWS[k], t: e.timeStamp / 1000 }); }
     keys[k] = true;
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k) && G.mode === 'fight') e.preventDefault();
@@ -201,7 +205,10 @@
     p.steerOn = p.steer.lengthSq() > 0.01;
     if (p.steerOn) p.steer.normalize();
     if (pressed[' ']) inp.jump = true;
-    if (pressed['shift'] || pressed['l']) inp.dodge = true;
+    const stK = p.el === 'papel' && pressed['rshift']; // Papel: Shift direito é o stand (esquiva continua no Shift esquerdo)
+    if (stK) inp.stand = true;
+    if (p.el === 'papel' && pressed['ctrl']) inp.boom = true;
+    if ((pressed['shift'] && !stK) || pressed['l']) inp.dodge = true;
     inp.block = !!(keys['k'] || keys['mouse2']);
     if (pressed['j'] || pressed['mouse0']) inp.atk = true;
     for (let i = 1; i <= 8; i++) if (pressed[String(i)]) { inp.cast = i - 1; inp.perfect = false; }
@@ -262,7 +269,7 @@
       let l = lowCache.get(m);
       if (!l) {
         if (m.map) { m.map.anisotropy = 1; m.map.needsUpdate = true; }
-        l = new T.MeshLambertMaterial({ color: m.color, map: m.map, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, depthWrite: m.depthWrite, flatShading: m.flatShading });
+        l = new T.MeshLambertMaterial({ color: m.color, map: m.map, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, depthWrite: m.depthWrite, flatShading: m.flatShading, vertexColors: m.vertexColors });
         lowCache.set(m, l);
       }
       return l;
@@ -317,7 +324,7 @@
       if (FX.hitstopT > 0) { FX.hitstopT -= rdt; dt = 0; }
       if (FX.slowT > 0) { FX.slowT -= rdt; dt *= FX.slowScale; }
       const p = G.P1, e = G.P2;
-      if (G.coop && !e.remote && G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); G.Pad.read(e, G.split ? cam2 : cam, G.split ? Cam2 : null); } // campanha em dupla: tela dividida, cada um com a sua câmera
+      if (G.coop && !G.coopSolo && !e.remote && G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); G.Pad.read(e, G.split ? cam2 : cam, G.split ? Cam2 : null); } // campanha em dupla: tela dividida, cada um com a sua câmera
       else if (G.mode === 'fight' && !G.paused && G.fightLive) { readPlayer(p, cam); if (e.pad) G.Pad.read(e, cam2, Cam2); else if (G.Pad) G.Pad.read(p, cam, Cam, true); } // sem 2 jogadores, o controle também comanda o seu lutador
       else {
         if (G.mode !== 'preview') { p.inp.mx = 0; p.inp.mz = 0; p.inp.block = false; p.steerOn = false; arrowQ.length = 0; }
@@ -327,7 +334,7 @@
       if (dt > 0) {
         if (G.mode === 'fight' || G.mode === 'preview') {
           if (G.Net && G.Net.on && e.remote) { if (G.mode === 'fight') G.Net.tick(p, e, dt); }
-          else if (G.AI && G.mode === 'fight' && G.fightLive && !e.pad && !G.tsFrozen(e)) G.AI.update(e, dt * (G.hvScale ? G.hvScale(e) : 1));
+          else if (G.AI && G.mode === 'fight' && G.fightLive && !e.pad && !G.coopSolo && !G.tsFrozen(e)) G.AI.update(e, dt * (G.hvScale ? G.hvScale(e) : 1));
           if (G.UI.previewTick && G.mode === 'preview') G.UI.previewTick(dt);
         }
         // sub-passos para física estável (parada do tempo: o lutador congelado não anda)
@@ -336,7 +343,7 @@
         for (let s = 0; s < steps; s++) {
           const fz = G.TS && G.TS.frozen;
           const hs = G.hvScale || (() => 1); // céu: tempo acelerado para o dono, lento para os outros
-          p.update(fz && G.tsFrozen(p) ? 0 : dt / steps * hs(p)); e.update(fz && G.tsFrozen(e) ? 0 : dt / steps * hs(e));
+          p.update(fz && G.tsFrozen(p) ? 0 : dt / steps * hs(p)); if (!G.coopSolo) e.update(fz && G.tsFrozen(e) ? 0 : dt / steps * hs(e)); // campanha solo: o lutador 2 fica fora
           if (G.coop && G.Coop) for (const x of G.Coop.foes) x.update(fz && G.tsFrozen(x) ? 0 : dt / steps * hs(x));
           G.W.update(dt / steps);
         }
