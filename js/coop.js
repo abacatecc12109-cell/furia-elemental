@@ -491,6 +491,12 @@
       return { idx: 0, lives: LIVES, kills: 0, time: 0 };
     },
     save() { localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: this.idx, lives: this.lives, kills: this.kills, time: Math.round(this.time) })); },
+    // cheat: pula na hora para qualquer fase ou chefe (vidas cheias; o progresso salvo vai junto)
+    jumpTo(i) {
+      i = G.clamp(i | 0, 0, ENC.length - 1);
+      this.idx = i; this.lives = LIVES; this.save();
+      G.UI.pause(false); this.start(false);
+    },
     label(e) { return `Cap. ${e.ci + 1} · ${CH[e.ci].n} · ` + (e.kind === 'boss' ? 'CHEFE' : `Fase ${e.s + 1}/${NST}`); },
     progText() { const d = this.load(); return `Progresso salvo: ${this.label(ENC[d.idx])} · ${'❤'.repeat(d.lives)}${'🖤'.repeat(LIVES - d.lives)}`; },
 
@@ -1136,6 +1142,10 @@
       localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: +jump.value, lives: LIVES, kills: d.kills, time: Math.round(d.time) }));
       $('#coopProg').textContent = Co.progText();
     };
+    // mesmo cheat na pausa, durante a campanha (solo ou dupla no mesmo PC)
+    const pj = $('#pJump');
+    ENC.forEach((e, i) => { const o = document.createElement('option'); o.value = i; o.textContent = jump.options[i].textContent; pj.appendChild(o); });
+    $('#pGo').onclick = () => { G.SFX.play('ui'); Co.jumpTo(+pj.value); };
     $('#coopReset').onclick = () => { G.SFX.play('ui'); localStorage.setItem(saveKey(), JSON.stringify({ v: 2, idx: 0, lives: LIVES, kills: 0, time: 0 })); $('#coopProg').textContent = Co.progText(); $('#coopJump').value = 0; };
   };
   UI.onKO = function (f) { if (G.coop) return Co.onKO(f); return ui.onKO.call(this, f); };
@@ -1143,6 +1153,9 @@
   UI.callout = function (f, m) { if (G.coop && f.foe && !f.boss) return; return ui.callout.call(this, f, m); };
   UI.show = function (id) {
     ui.show.call(this, id);
+    const cheat = id === 'pause' && G.coop && !G.Net.on;
+    $('#pCheat').classList.toggle('hidden', !cheat);
+    if (cheat) $('#pJump').value = Co.idx;
     const on = id === 'select' && !!this.coopMode;
     $('#coopInfo').classList.toggle('hidden', !on);
     if (on) {
