@@ -51,6 +51,7 @@
           else { a.addScaledVector(tmp, diff * 0.5); b.addScaledVector(tmp, -diff * 0.5); }
         }
         this.p[0].copy(anchor);
+        if (this.col) for (let i = 1; i < this.n; i++) this.col(this.p[i]);
       }
       for (let i = 0; i < this.n - 1; i++) {
         const m = this.links[i];
@@ -173,6 +174,64 @@
       for (let i = 0; i < 5; i++) { const g = new T.ConeGeometry(0.04, 0.13, 5); const m = new T.Mesh(g, hm); m.position.set((i - 2) * 0.05, 0.22, -0.02 - Math.abs(i - 2) * 0.01); m.rotation.set(-0.5, 0, (i - 2) * 0.3); j.head.add(m); }
     }
   }
+  // terra: chapéu de palha de aba larga (palha trançada em faixas) e cabelo comprido solto que balança
+  function strawHatHair(rig, j) {
+    const M = rig.clothMats, low = !!(G.Q && G.Q.low);
+    const hm = (M.hair = M.hair || new T.MeshStandardMaterial({ color: rig.hairM ? rig.hairM.color.getHex() : 0x2a1c12, roughness: 0.8, side: T.DoubleSide }));
+    const straw = (M.straw = M.straw || new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95, side: T.DoubleSide }));
+    const bandM = (M.band = M.band || new T.MeshStandardMaterial({ color: 0x4a2e1a, roughness: 0.7 }));
+    const sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
+    // touca de cabelo por baixo do chapéu e franja
+    const cap = sh(new T.Mesh(new T.SphereGeometry(0.143, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hm)); cap.position.set(0, 0.11, -0.014); cap.scale.set(0.99, 1.04, 1.08); j.head.add(cap);
+    for (let i = 0; i < 7; i++) {
+      const g = new T.ConeGeometry(0.03, 0.075, 6); g.translate(0, -0.037, 0);
+      const m = sh(new T.Mesh(g, hm)); m.position.set((i - 3) * 0.034, 0.22, 0.09 - Math.abs(i - 3) * 0.012); m.rotation.set(-0.7, 0, (i - 3) * 0.12); j.head.add(m);
+    }
+    for (const s of [1, -1]) for (let i = 0; i < 3; i++) { // mechas nas laterais do rosto
+      const len = 0.24 + i * 0.05, g = new T.ConeGeometry(0.032, len, 6); g.translate(0, -len / 2, 0);
+      const m = sh(new T.Mesh(g, hm)); m.position.set(0.118 * s, 0.17, 0.03 - i * 0.045); m.rotation.set(0.12, 0, 0.1 * s); j.head.add(m);
+    }
+    // chapéu: copa e aba por torno, com anéis claros/escuros da palha trançada
+    const lathe = (pts, seg) => {
+      const g = new T.LatheGeometry(pts.map((p) => new T.Vector2(p[0], p[1])), seg);
+      const P = g.attributes.position, C = new Float32Array(P.count * 3), c = new T.Color();
+      for (let i = 0; i < P.count; i++) {
+        const r = Math.hypot(P.getX(i), P.getZ(i)), a = Math.atan2(P.getZ(i), P.getX(i));
+        const ring = 0.5 + 0.5 * Math.sin(r * 140 + P.getY(i) * 160), weave = 0.5 + 0.5 * Math.sin(a * 24 + r * 60);
+        c.setRGB(0.8, 0.6, 0.28).multiplyScalar(0.78 + ring * 0.16 + weave * 0.1);
+        C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
+      }
+      g.setAttribute('color', new T.BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+    };
+    const seg = low ? 20 : 40;
+    const hat = new T.Group(); hat.position.set(0, 0.165, -0.01); hat.rotation.x = -0.12; hat.scale.setScalar(0.95); j.head.add(hat);
+    const crown = sh(new T.Mesh(lathe([[0.001, 0.125], [0.07, 0.122], [0.12, 0.108], [0.142, 0.08], [0.152, 0.03], [0.156, -0.005]], seg), straw)); hat.add(crown);
+    const brim = sh(new T.Mesh(lathe([[0.15, 0.0], [0.19, -0.004], [0.23, -0.013], [0.265, -0.027], [0.29, -0.045], [0.296, -0.053]], seg), straw)); hat.add(brim);
+    const band = sh(new T.Mesh(new T.CylinderGeometry(0.153, 0.157, 0.032, seg, 1, true), bandM)); band.position.y = 0.012; hat.add(band);
+    const knot = sh(new T.Mesh(new T.SphereGeometry(0.022, 10, 8), bandM)); knot.position.set(-0.15, 0.012, 0.03); knot.scale.set(0.6, 1, 1.3); hat.add(knot);
+    for (const s of [-1, 1]) { const tl = sh(new T.Mesh(new T.BoxGeometry(0.012, 0.09, 0.026), bandM)); tl.position.set(-0.158, -0.035, 0.03 + s * 0.018); tl.rotation.z = 0.15; tl.rotation.x = s * 0.2; hat.add(tl); }
+    rig.strawHat = hat;
+    // cabelo comprido: mechas com física, presas na nuca, que não atravessam as costas
+    const nL = low ? 3 : 6;
+    rig.longHair = [];
+    for (let i = 0; i < nL; i++) {
+      const u = nL === 1 ? 0 : i / (nL - 1) - 0.5;
+      const an = new T.Object3D(); an.position.set(u * 0.2, 0.1 - Math.abs(u) * 0.05, -0.118 + Math.abs(u) * 0.04); j.head.add(an);
+      const ch = new G.Chain(low ? 7 : 10, 0.07, 0.085, 0.03, hm);
+      ch.col = (p) => rig._hairCol(p);
+      rig.fxGroup.add(ch.group);
+      rig.longHair.push({ an, ch });
+    }
+    rig._hc = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+    rig._hairCol = (p) => { // mantém as mechas fora das costas: cápsula da coluna até o pescoço, empurra só para os lados/trás
+      const A = rig._hc[1], B = rig._hc[2];
+      if (p.y > B.y) return;
+      const abx = B.x - A.x, aby = B.y - A.y, abz = B.z - A.z, L2 = abx * abx + aby * aby + abz * abz || 1;
+      const u = Math.max(0, Math.min(1, ((p.x - A.x) * abx + (p.y - A.y) * aby + (p.z - A.z) * abz) / L2));
+      const cx = A.x + abx * u, cz = A.z + abz * u, dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz), R = 0.17;
+      if (d < R && d > 1e-5) { p.x = cx + dx / d * R; p.z = cz + dz / d * R; }
+    };
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -186,7 +245,7 @@
       const m = sh(new T.Mesh(new T.BoxGeometry(0.2, len, 0.014), mat)); m.position.set(0, -len / 2, front ? 0.012 : -0.012); piv.add(m);
       if (front) rig.apronF = piv; else rig.apronB = piv;
     };
-    if (style === 'earth') { pauldron('L', stone, 0.12); const m2 = sh(new T.Mesh(dome(0.085), stone)); m2.position.set(0.03, 0.06, 0); j.armL.add(m2); bracer('L', M.trim); bracer('R', M.trim); apron(true, 0.3, M.robe); apron(false, 0.3, M.robe); }
+    if (style === 'earth') { pauldron('L', stone, 0.12); const m2 = sh(new T.Mesh(dome(0.085), stone)); m2.position.set(0.03, 0.06, 0); j.armL.add(m2); bracer('L', M.trim); bracer('R', M.trim); apron(true, 0.3, M.robe); apron(false, 0.3, M.robe); strawHatHair(rig, j); }
     if (style === 'air') { apron(false, 0.5, M.robe); }
     if (style === 'fire') { pauldron('L', gold, 0.1); pauldron('R', gold, 0.1); bracer('L', gold); bracer('R', gold);
       const b = sh(new T.Mesh(new T.BoxGeometry(0.09, 0.065, 0.02), gold)); b.position.set(0, Y.waist - 1.0, Y.frontZ + 0.03); j.hips.add(b); }
@@ -525,13 +584,19 @@
       this.flapL.rotation.z = f.l; this.flapR.rotation.z = f.r;
       this.root.updateMatrixWorld(true);
       this.hairChain.update(this.headAnchor.getWorldPosition(this._v), dt, wind);
+      if (this.longHair) {
+        this.j.chest.getWorldPosition(this._hc[0]); this._hc[0].y += 0.12;
+        this.j.spine.getWorldPosition(this._hc[1]); this._hc[1].y += 0.05;
+        this.j.neck.getWorldPosition(this._hc[2]); this._hc[2].y += 0.02;
+        for (const h of this.longHair) h.ch.update(h.an.getWorldPosition(this._v), dt, wind);
+      }
       const sa = this.sashAnchor.getWorldPosition(this._v);
       this.sash1.update(sa, dt, wind);
       this._v2.copy(sa).add(G.right(this.root.rotation.y).multiplyScalar(-0.07));
       this.sash2.update(this._v2, dt, wind);
     }
 
-    resetChains() { this.hairChain.reset(); this.sash1.reset(); this.sash2.reset(); }
+    resetChains() { this.hairChain.reset(); this.sash1.reset(); this.sash2.reset(); if (this.longHair) for (const h of this.longHair) h.ch.reset(); }
 
     setVisible(v) { this.root.visible = v; this.fxGroup.visible = v; }
 

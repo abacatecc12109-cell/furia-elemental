@@ -262,7 +262,7 @@
       let l = lowCache.get(m);
       if (!l) {
         if (m.map) { m.map.anisotropy = 1; m.map.needsUpdate = true; }
-        l = new T.MeshLambertMaterial({ color: m.color, map: m.map, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, depthWrite: m.depthWrite, flatShading: m.flatShading });
+        l = new T.MeshLambertMaterial({ color: m.color, map: m.map, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, depthWrite: m.depthWrite, flatShading: m.flatShading, vertexColors: m.vertexColors });
         lowCache.set(m, l);
       }
       return l;
