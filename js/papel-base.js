@@ -466,6 +466,17 @@
     if (!st) return;
     st.on = false; st.ph = 'off'; st.act = null; st.busy = false; st.rig.setVisible(false);
   };
+  // liga na hora, já pronto (preview do livro de golpes): sem stand os golpes não mostram nada
+  G.papelOnNow = (f) => {
+    if (!f || f.el !== EL) return;
+    const st = getSt(f);
+    st.on = true; st.ph = 'on'; st.t = 0; st.act = null; st.busy = false; st._tore = st._ears = false;
+    st.pos.copy(standHome(f, tv)); st.yaw = f.yaw;
+    st.rig.setVisible(true); st.U.uReveal.value = -99; st.anim.play(idleClip, { fade: 0 });
+    for (const e of st.rig.paEars) e.scale.setScalar(1);
+    for (const e of st.rig.paEyes) e.visible = true;
+    armScale(f, 0); armPaper(f, 0);
+  };
   function standHome(f, out) { // flutua atrás, do lado do braço que virou papel
     return out.copy(f.pos).addScaledVector(f.fwdV, -0.55).addScaledVector(f.rightV, 0.62).setY(f.pos.y + 0.32);
   }

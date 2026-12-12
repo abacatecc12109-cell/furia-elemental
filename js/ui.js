@@ -290,6 +290,7 @@
         p.reset(G.v3(0, 0, -far / 2), 0); e.reset(G.v3(0, 0, far / 2), Math.PI);
         e.dummy = true;
         p.chi = 100; p.cds = {};
+        if (p.el === 'papel' && G.papelOnNow) G.papelOnNow(p); // Papel: o stand precisa estar ligado para o golpe aparecer
         p.startMove(m);
         this.previewT = m.dur + 2.2;
       }
