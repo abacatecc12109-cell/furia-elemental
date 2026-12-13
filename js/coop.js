@@ -1153,7 +1153,7 @@
   UI.callout = function (f, m) { if (G.coop && f.foe && !f.boss) return; return ui.callout.call(this, f, m); };
   UI.show = function (id) {
     ui.show.call(this, id);
-    const cheat = id === 'pause' && G.coop && !G.Net.on;
+    const cheat = id === 'pause' && G.coop && !G.Net.on && !!this.escPause; // só pelo Esc do teclado, não pelo controle
     $('#pCheat').classList.toggle('hidden', !cheat);
     if (cheat) $('#pJump').value = Co.idx;
     const on = id === 'select' && !!this.coopMode;

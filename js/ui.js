@@ -158,9 +158,9 @@
       for (const s of ['menu', 'select', 'deck', 'help', 'hud', 'pause', 'end', 'online', 'p2deck']) $('#' + s).classList.toggle('hidden', s !== id && !(id === 'pause' && s === 'hud'));
     },
     key(k) {
-      if (k === 'escape') { if (G.mode === 'fight') this.pause(!G.paused); else if (G.mode === 'preview') this.toMenu(); }
+      if (k === 'escape') { if (G.mode === 'fight') { this.escPause = true; this.pause(!G.paused); } else if (G.mode === 'preview') this.toMenu(); }
     },
-    pause(on) { G.paused = on && !G.Net.on; this.show(on ? 'pause' : 'hud'); }, // online não dá pra parar o tempo
+    pause(on) { G.paused = on && !G.Net.on; this.show(on ? 'pause' : 'hud'); this.escPause = false; }, // escPause: pausou pelo Esc (o cheat de fase só aparece assim) // online não dá pra parar o tempo
     toMenu() {
       if (G.Net.on) G.Net.close();
       this.local2 = false; this.p2Picked = false; this.p2Step = false; this.p2Open = false; this.p2Building = false;
@@ -360,13 +360,7 @@
           if ('LRUD'.includes(k)) { G.SFX.play('ui'); this.p2Draw(); }
           if (k === 'A') this.p2Toggle(); if (k === 'S') this.p2Go(); if (k === 'B') { this.p2Open = false; this.p2Step = true; this.show('select'); }
         } else if (vis('#end') && this.local2) { if (k === 'A') $('#eAgain').click(); if (k === 'B') $('#eMenu').click(); }
-        else if (vis('#pause') && G.coop && !G.Net.on) { // campanha: ◀ ▶ escolhe a fase do cheat, A vai para ela (ou continua, se for a mesma)
-          const pj = $('#pJump'), n = pj.options.length;
-          if (k === 'L' || k === 'U') { pj.value = (+pj.value + n - 1) % n; G.SFX.play('ui'); }
-          if (k === 'R' || k === 'D') { pj.value = (+pj.value + 1) % n; G.SFX.play('ui'); }
-          if (k === 'A') { if (+pj.value === G.Coop.idx) $('#pResume').click(); else $('#pGo').click(); }
-          if (k === 'B') $('#pQuit').click();
-        } else if (vis('#pause') && this.local2) { if (k === 'A' || k === 'S') $('#pResume').click(); if (k === 'B') $('#pQuit').click(); }
+        else if (vis('#pause') && this.local2) { if (k === 'A' || k === 'S') $('#pResume').click(); if (k === 'B') $('#pQuit').click(); }
       }
     },
     startMatch() {
@@ -516,7 +510,7 @@
       }
     },
     frame(rdt) {
-      if ((this.local2 || G.coop) && G.Pad) this.padMenus(); // campanha solo também: cheat de fase na pausa pelo controle
+      if (this.local2 && G.Pad) this.padMenus();
       // aviso do controle (2 jogadores): mostra se o navegador está vendo o controle e quais botões estão apertados
       if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15;
         const ps = $('#padStatus'), show = G.mode !== 'fight' ? !$('#menu').classList.contains('hidden') || this.local2 : this.local2 && !G.Pad.get();
