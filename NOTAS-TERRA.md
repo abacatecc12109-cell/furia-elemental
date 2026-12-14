@@ -30,3 +30,14 @@
 
 ## Próxima ideia
 - Animação do Punho de Rocha (e01): antecipação (agachar/puxar o braço) e a rocha sair do chão com rachadura + poeira antes do arremesso.
+
+## Ciclo — Guardiã, ressecamento, Logia, Tempestade e Poeira
+- Guardiã das Dunas (e75) redesenhada: toucado listrado (nemes), delineado nos olhos, diadema em faixa, colar com esmalte não metálico, braços mais grossos, brilho em pontos redondos. Ela fica deslocada para o lado para não tampar o lutador.
+- Bug corrigido: o fresnel da deusa e do aço usava `-vViewPosition` (sinal invertido) e iluminava o corpo inteiro; por isso ela ficava pálida.
+- `main.js` `lowOf`: materiais com `userData.noLow` (lava, aço, deusa) não viram Lambert no modo leve, porque perderiam o shader.
+- Ressecamento: níveis I–III (+12/+20/+28%). Golpes com `dry` (segundos) ressecam quem acertam durante a janela do golpe (`dryWin`, padrão 3s). Na Tempestade dura 1,5x. Marcados: e54, e56, e59, e70, e72, e73, e77, e79, e80.
+- `terra-areia.js` (novo): Logia `Corpo de Areia Viva` (e76), homem-areia (e77–e81), `Tempestade Desértica` (e82, clima `G.Clima`) e Poeira (e83–e88). e57/e58 foram para a aba Poeira.
+- `combat.js`: ganchos `G.sandLogiaHit` (golpe atravessa a areia) e `G.dmgMod` (clima e água ×1,6 na logia).
+
+## Próxima ideia
+- Medir FPS com a tempestade ligada em tela dividida; se cair, desligar a cortina interna e reduzir os grãos.

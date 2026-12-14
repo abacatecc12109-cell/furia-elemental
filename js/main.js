@@ -265,7 +265,7 @@
     // qualidade adaptativa: se o FPS ficar baixo, reduz resolução, sombras e materiais
     const lowCache = new WeakMap();
     function lowOf(m) {
-      if (!m || !m.isMeshStandardMaterial) return m;
+      if (!m || !m.isMeshStandardMaterial || m.userData.noLow) return m; // noLow: shader próprio (lava, deusa de areia) que a cópia Lambert perderia
       let l = lowCache.get(m);
       if (!l) {
         if (m.map) { m.map.anisotropy = 1; m.map.needsUpdate = true; }

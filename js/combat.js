@@ -93,6 +93,8 @@
     // céu: esquiva acelerada (o golpe nunca chega; ele já está atrás de quem atacou)
     if (G.heavenHit) { const hr = G.heavenHit(tgt, o); if (hr !== undefined) return hr; }
     if (G.umbraHit) { const ur = G.umbraHit(tgt, o); if (ur !== undefined) return ur; }
+    // terra: corpo de areia viva (logia) — golpes que não são de água atravessam
+    if (G.sandLogiaHit && tgt.buffs && tgt.buffs.sandLogia) { const lr = G.sandLogiaHit(tgt, o); if (lr !== undefined) return lr; }
     if (tgt.hidden) return false;
     // stand: defesa total rebate tudo; contra-ataque anula o golpe e revida
     if (o.src && o.src !== tgt && tgt.buffs) {
@@ -119,6 +121,7 @@
     if (src && src.buffs && src.buffs.power) dmg *= 1 + (src.buffs.power.val || 0.25);
     if (src && src !== tgt && G.DMG[src.el]) dmg *= G.DMG[src.el];
     if (G.DEF[tgt.el] && !(src && src === tgt)) dmg *= G.DEF[tgt.el];
+    if (G.dmgMod) dmg = G.dmgMod(tgt, o, dmg, src); // clima (tempestade de areia) e fraqueza da areia à água
     const facing = G.fwd(tgt.yaw).dot(dir) < -0.1;
     // bloqueio / parry
     if (tgt.state === 'block' && !o.ub && facing) {
@@ -902,6 +905,7 @@
       if (this.lastHit && performance.now() - this.lastHit < 90) this.rig.tint(0xffffff, 0.3);
       else if (this.buffs.ironSkin) this.rig.tint(0xb8c2d0, 0.5);
       else if (this.buffs.armor) this.rig.tint(0x6b4a20, 0.25);
+      else if (this.buffs.sandLogia) this.rig.tint(0xd8a860, 0.4);
       else if (this.buffs.dry) this.rig.tint(0xc9a06a, 0.3);
       else if (this.buffs.float || this.buffs.speed) this.rig.tint(0x88e6ff, 0.18);
       else this.rig.tint(0, 0);

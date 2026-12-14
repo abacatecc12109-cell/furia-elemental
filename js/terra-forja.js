@@ -75,6 +75,61 @@
     sandSoft: new T.MeshStandardMaterial({ color: 0xffffff, map: TX.sand, roughness: 1, transparent: true, opacity: 0.9, side: T.DoubleSide }),
     eye: new T.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.95, blending: T.AdditiveBlending, depthWrite: false }),
   };
+  // ---------- materiais animados por shader (um relógio só: FX.time) ----------
+  // LAVA: os veios incandescentes correm por baixo da crosta em duas camadas e pulsam; uCool (0..1) esfria
+  // de fora para dentro (a borda apaga primeiro, o miolo brilha mais tempo)
+  function lavaShader(mat, cool) {
+    mat.userData.cool = cool || { value: 0 };
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = FX.time; sh.uniforms.uCool = mat.userData.cool;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLp = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uCool; varying vec3 vLp;')
+        .replace('#include <emissivemap_fragment>', `#ifdef USE_EMISSIVEMAP
+  vec2 fa = vEmissiveMapUv + vec2(uTime * 0.035, uTime * 0.06);
+  vec2 fb = vEmissiveMapUv * 1.7 - vec2(uTime * 0.05, uTime * 0.025);
+  vec3 e1 = texture2D(emissiveMap, fa).rgb, e2 = texture2D(emissiveMap, fb).rgb;
+  float pulse = 0.72 + 0.28 * sin(uTime * 2.6 + e2.r * 7.0 + vLp.x * 1.3);
+  vec3 em = max(e1, e2 * 0.85) * pulse + e1 * e2 * 1.6;
+  float rr = length(vLp.xz);
+  float coolK = clamp(uCool * 1.6 - (1.0 - clamp(rr, 0.0, 1.0)) * 0.6, 0.0, 1.0);
+  em *= 1.0 - coolK * 0.96;
+  diffuseColor.rgb *= 1.0 - coolK * 0.45;
+  totalEmissiveRadiance *= em;
+#endif`);
+    };
+    mat.customProgramCacheKey = () => 'tf-lava'; mat.userData.noLow = true;
+    return mat;
+  }
+  lavaShader(M.lavaRock); lavaShader(M.lavaFlow); lavaShader(M.cooled, { value: 0.55 });
+  // cópia da lava com resfriamento próprio (poças, ondas)
+  const lavaMat = (base = M.lavaFlow) => { const m = lavaShader(base.clone(), { value: 0 }); return m; };
+  // degradê redondo (centro forte, borda zero): brilho de calor, halos
+  TX.radial = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(cv); })();
+  M.heat = new T.MeshBasicMaterial({ color: 0xff7a2a, map: TX.radial, transparent: true, opacity: 0.22, depthWrite: false, blending: T.AdditiveBlending });
+  // bolha de lava: incha, treme e estoura soltando brasas e um respingo
+  function lavaBubble(p, r) {
+    const b = new T.Mesh(SPH, M.lavaFlow); b.position.copy(p); b.scale.setScalar(0.01);
+    const at = p.clone();
+    ent(b, G.rand(0.35, 0.6), (k) => {
+      const s = r * G.E.out(Math.min(1, k / 0.85)) * (1 + Math.sin(k * 40) * 0.06); b.scale.set(s, s * 0.7, s);
+      if (k >= 1 || k > 0.97) { FX.embers(at, 3, { size: 0.09, up: 1.3 }); FX.glow(at, 2, { color: 0xffb050, size: 0.12, speed: 1.5 }); return false; }
+    });
+  }
+  // AÇO: uma faixa de brilho passa pela peça (parece luz correndo no metal) e a borda acende de leve
+  function steelShader(mat) {
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = FX.time;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float band = dot(vViewPosition, vec3(0.55, 0.9, 0.25)) * 1.4 - uTime * 3.2;
+  float sh1 = pow(max(0.0, sin(band)), 24.0);
+  float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+  totalEmissiveRadiance += vec3(1.0, 0.96, 0.88) * (sh1 * 0.85 + fr * 0.22);`);
+    };
+    mat.customProgramCacheKey = () => 'tf-steel'; mat.userData.noLow = true;
+  }
+  steelShader(M.steel); steelShader(M.darkSteel);
+
   TX.sandScroll = TX.sand.clone(); TX.sandScroll.needsUpdate = true;
   M.dustCone = new T.MeshBasicMaterial({ color: 0xf2dcae, map: TX.sandScroll, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending });
   M.tornado = new T.MeshStandardMaterial({ color: 0xe8cf98, map: TX.sandScroll, roughness: 1, transparent: true, opacity: 0.62, depthWrite: false, side: T.DoubleSide });
@@ -90,39 +145,80 @@
   function between(mesh, a, b, r) { tv.copy(b).sub(a); const L = tv.length(); mesh.position.copy(a).addScaledVector(tv, 0.5); mesh.quaternion.setFromUnitVectors(Y, tv.normalize()); mesh.scale.set(r, Math.max(0.001, L), r); }
   // poça incandescente que esfria e vira pedra
   function lavaPool(pos, r, life, opt = {}) {
-    const m = new T.Mesh(DISC, M.lavaFlow.clone()); m.position.copy(pos).setY(0.03); m.scale.set(0.01, 1, 0.01); m.rotation.y = Math.random() * 6.28; m.receiveShadow = true;
-    const mat = m.material, c0 = new T.Color(0xffffff), c1 = new T.Color(0x3a2c26);
-    return ent(m, life, (k, dt, e) => {
-      const s = r * Math.min(1, k * 8) * (1 + Math.sin(e.age * 3) * 0.02); m.scale.set(s, 1, s);
-      const cool = sstep(0.45, 1, k); mat.emissiveIntensity = 2.2 * (1 - cool) + 0.15; mat.color.copy(c0).lerp(c1, cool);
-      if (!low() && Math.random() < 0.15 * (1 - cool)) FX.flame(tv.set(pos.x + G.rand(-r, r) * 0.6, 0.1, pos.z + G.rand(-r, r) * 0.6), 1, { size: 0.3, up: 1.2 });
+    const m = new T.Mesh(DISC, lavaMat()); m.position.copy(pos).setY(0.03); m.scale.set(0.01, 1, 0.01); m.rotation.y = Math.random() * 6.28; m.receiveShadow = true;
+    const mat = m.material, coolU = mat.userData.cool;
+    // brilho de calor: disco aditivo um pouco acima, que ondula (mais barato que distorcer a tela)
+    const heat = low() ? null : new T.Mesh(DISC, M.heat); if (heat) { heat.position.y = 0.25; m.add(heat); }
+    let bub = 0;
+    const pe = ent(m, life, (k, dt, e) => {
+      // espalha como líquido grosso: passa um pouco do tamanho e volta (sem crescer seco)
+      const sp = G.E.back(Math.min(1, k * 7)); const s = r * Math.max(0.01, sp) * (1 + Math.sin(e.age * 3) * 0.02); m.scale.set(s, 1, s);
+      const cool = sstep(0.45, 1, k); coolU.value = cool;
+      if (heat) { heat.scale.set(1 + Math.sin(e.age * 5) * 0.04, 1, 1 + Math.cos(e.age * 4.3) * 0.04); heat.position.y = 0.25 + Math.sin(e.age * 3) * 0.05; heat.visible = cool < 0.6; }
+      // bolhas que incham e estouram soltando brasas
+      bub -= dt;
+      if (bub <= 0 && cool < 0.5) { bub = G.rand(0.12, 0.35) * (low() ? 2.2 : 1); const a = Math.random() * 6.28, rr = Math.sqrt(Math.random()) * s * 0.75; lavaBubble(tv.set(pos.x + Math.cos(a) * rr, 0.05, pos.z + Math.sin(a) * rr), 0.08 + Math.random() * 0.12 * r); }
+      if (Math.random() < 0.25 * (1 - cool)) FX.embers(tv.set(pos.x + G.rand(-s, s) * 0.6, 0.1, pos.z + G.rand(-s, s) * 0.6), 1, { size: 0.1 });
+      if (cool > 0.3 && cool < 0.95 && Math.random() < 0.12) FX.dustBillow(tv.set(pos.x + G.rand(-s, s) * 0.5, 0.2, pos.z + G.rand(-s, s) * 0.5), 1, { color: 0x6a605a, size: 0.6, alpha: 0.22, up: 1.2 });
       if (opt.tick) opt.tick(k, dt, e);
       if (k > 0.92) m.position.y = 0.03 - (k - 0.92) * 0.5;
     });
+    pe.cleanup = () => mat.dispose();
+    return pe;
   }
 
   // ======================================================================
   // RESSECAMENTO: o corpo seca e racha; recebe mais dano, anda mais devagar e perde vida aos poucos
   // ======================================================================
-  G.dryApply = (f, t, val = 0.2) => {
+  // acumula até 3 níveis (cada reaplicação depois de 0,6s sobe um): +12% / +20% / +28% de dano recebido
+  const DRY_VAL = [0, 0.12, 0.2, 0.28];
+  G.dryApply = (f, t, val) => {
     if (!alive(f)) return;
-    const old = f.buffs.dry;
+    const old = f.buffs.dry, now = G.W.time;
+    if (G.Clima && G.Clima.is && G.Clima.is('sandstorm')) t *= 1.5; // tempestade de areia: seca por mais tempo
+    let st = old ? old.st : 0;
+    if (!old || now - old.last > 0.6) st = Math.min(3, st + 1);
+    if (old && old.st === st) { old.t = Math.max(old.t, t); return; } // mesmo nível: só renova o tempo (sem refazer o buff)
+    const v = Math.max(DRY_VAL[st], val && st === 1 ? Math.min(val, 0.2) : 0);
     f.addBuff('dry', Math.max(t, old ? old.t : 0), {
-      val, acc: 0, fx: 0,
+      val: v, st, last: now, acc: 0, fx: 0,
       tick: (q, dt, b) => {
         if (q.state === 'dead') return;
         b.acc += dt; b.fx += dt;
-        if (q.slowT < 0.15) q.slowT = 0.15;
-        if (b.fx > (low() ? 0.3 : 0.14)) { b.fx = 0; FX.dust(tv.set(q.pos.x, q.pos.y + G.rand(0.4, 1.7), q.pos.z), 1, { spread: 0.25, color: 0xcaa874, up: -0.6, size: 0.3, alpha: 0.5 }); }
+        if (q.slowT < 0.1 + b.st * 0.05) q.slowT = 0.1 + b.st * 0.05;
+        // lascas de pele seca e areia escorrendo (mais forte em níveis altos)
+        if (b.fx > (low() ? 0.32 : 0.16) / b.st) {
+          b.fx = 0;
+          const y = q.pos.y + G.rand(0.4, 1.7);
+          FX.grains(tv.set(q.pos.x + G.rand(-0.25, 0.25), y, q.pos.z + G.rand(-0.25, 0.25)), 1 + b.st, { spread: 0.12, up: -0.3, color: 0xc9a46a, size: 0.07, grav: 7 });
+          if (Math.random() < 0.3) FX.dustBillow(tv.set(q.pos.x, y - 0.3, q.pos.z), 1, { color: 0xcdb084, size: 0.4, life: 0.9 });
+        }
         if (b.acc >= 0.5) {
-          b.acc = 0; q.hp -= 2; q.chi = Math.max(0, q.chi - 1.5);
+          b.acc = 0; q.hp -= 1 + b.st; q.chi = Math.max(0, q.chi - 1.5);
           if (q.hp <= 0 && q.remote) q.hp = 1;
           if (q.hp <= 0) { q.hp = 0; q.die(G.fwd(q.yaw).multiplyScalar(-1), {}); }
         }
       },
     });
-    FX.text(f.pos.clone().setY(f.pos.y + 2.3), 'ressecado', 'earth');
+    FX.text(f.pos.clone().setY(f.pos.y + 2.3), st > 1 ? 'ressecado ' + 'I'.repeat(st) : 'ressecado', 'earth');
+    FX.grains(f.pos.clone().setY(f.pos.y + 1.2), low() ? 6 : 14, { spread: 0.4, up: 1.2, color: 0xd8b47a, size: 0.08 });
   };
+  // golpes com "dry" (segundos) ressecam quem acertam durante a janela do golpe (inclui projéteis disparados nele)
+  {
+    const fire0 = G.Fighter.prototype.fire;
+    G.Fighter.prototype.fire = function (ev) {
+      const m = this.move;
+      if (m && m.dry) { this._dryUntil = G.W.time + (m.dryWin || 3); this._dryT = m.dry; }
+      return fire0.call(this, ev);
+    };
+    const hit0 = G.hit;
+    G.hit = (tgt, o) => {
+      const r = hit0(tgt, o);
+      const s = o && o.src;
+      if (s && s !== tgt && s._dryUntil > G.W.time && (r === 'hit' || r === 'armor' || r === 'sa') && tgt && tgt.state !== 'dead') G.dryApply(tgt, s._dryT || 4);
+      return r;
+    };
+  }
 
   // ======================================================================
   // LAVA
@@ -149,10 +245,13 @@
         const grp = new T.Group(); const rock = lavaRock(size); grp.add(rock);
         const halo = new T.Mesh(SPH, M.glow); halo.scale.setScalar(size * 1.5); grp.add(halo);
         grp.position.copy(start);
+        let flying = true;
+        if (!low() && i % 2 === 0) FX.ribbon(() => (flying ? grp.position : null), { color: 0xff6a1a, w: size * 0.9, n: 12, alpha: 0.75 });
         ent(grp, fall, (k, dt) => {
           grp.position.addScaledVector(vel, dt); rock.rotation.x += dt * 9; rock.rotation.z += dt * 6;
           halo.scale.setScalar(size * (1.4 + Math.sin(k * 40) * 0.12));
-          FX.flame(grp.position, low() ? 1 : 2, { size: size * 0.9, up: 0.5, spread: 0.4 });
+          FX.flame(grp.position, 1, { size: size * 0.9, up: 0.5, spread: 0.4 });
+          if (Math.random() < 0.7) FX.embers(grp.position, 1, { size: 0.11, up: 0.3, spread: 0.3 });
           if (!low() && Math.random() < 0.4) FX.dust(grp.position, 1, { color: 0x3a3030, up: 0.4, size: size * 1.4, alpha: 0.35 });
           if (k >= 1 || grp.position.y <= size * 0.3) {
             impact(); return false;
@@ -160,9 +259,11 @@
         }, c);
         let done = false;
         function impact() {
-          if (done) return; done = true;
+          if (done) return; done = true; flying = false;
           const q = tgt;
-          FX.flame(q.clone().setY(0.3), low() ? 6 : 14, { spread: 1.4, size: 0.6, up: 3.5, smoke: 3 });
+          FX.flame(q.clone().setY(0.3), low() ? 6 : 12, { spread: 1.4, size: 0.6, up: 3.5, smoke: 3 });
+          FX.sparks(q.clone().setY(0.3), 10, { color: 0xffc060, speed: 7, size: 0.13, noFlash: true }); FX.embers(q.clone().setY(0.2), 8, { up: 1.6, spread: 1 });
+          FX.dustBillow(q.clone().setY(0.3), 3, { color: 0x4a403a, size: 1, alpha: 0.3, up: 1.5 });
           FX.debris(q.clone().setY(0.2), 4, { speed: 7, size: 0.9 }); FX.crack(q, size * 4.2, 3); FX.ring(q.clone().setY(0.08), 0.3, size * 3.2, 0.35, { color: 0xff8a2a, alpha: 0.7 });
           FX.shake(0.22); G.SFX.play(Math.random() < 0.5 ? 'boom' : 'rock', 0.45);
           for (const f of foes(c)) if (flatD(f.pos, q) < size + 1.25 && f.pos.y < 2) strike(c, f, { dmg: p.dmg || 26, kb: 5, up: 5, stun: 0.4, burn: p.burn || 2, burnDps: 10 }, q);
@@ -235,8 +336,9 @@
       const hp = c.handPos(i % 2 ? 'L' : 'R').add(c.fwdV.multiplyScalar(0.4));
       const pr = new G.Proj({ mesh: grp, owner: c, el: 'earth', phase: 'fly', pos: hp, spd: p.spd || 26, dmg: p.dmg || 24, kb: 4, up: 1, r: 0.45, life: 1.6, ang: (i - (n - 1) / 2) * 0.22, home: 1.2, lead: 0.25, burn: 1.5, burnDps: 12 });
       pr.spinV.set(0, 28, 0);
-      pr.trail = (q) => { FX.flame(q.pos, 1, { size: 0.35, up: 0.4, spread: 0.3 }); };
-      pr.onDie = (q) => { FX.flame(q.pos, 8, { spread: 1, size: 0.5 }); FX.debris(q.pos, 3, { speed: 4, size: 0.5 }); G.SFX.play('crack', 0.5); };
+      FX.ribbon(() => (pr.dead ? null : pr.pos), { color: 0xff7a2a, w: 0.32, n: 14, alpha: 0.6 });
+      pr.trail = (q) => { if (Math.random() < 0.6) FX.embers(q.pos, 1, { size: 0.1, up: 0.4, spread: 0.2 }); };
+      pr.onDie = (q) => { FX.flame(q.pos, 6, { spread: 1, size: 0.5 }); FX.sparks(q.pos, 8, { color: 0xffa040, speed: 6, noFlash: true }); FX.debris(q.pos, 3, { speed: 4, size: 0.5 }); G.SFX.play('crack', 0.5); };
       pr.launch(); G.W.add(pr); G.SFX.play('fire', 0.4);
     }, c);
   };
@@ -266,7 +368,7 @@
       if (!tried && can && k >= 0.25) {
         tried = true; hooked = true;
         const res = strike(c, o, { dmg: p.dmg || 28, kb: 0, up: 0, stun: 0.7, ub: true }, c.pos);
-        G.SFX.play('block', 0.8); FX.glow(o.pos.clone().setY(o.pos.y + 1.1), 6, { color: 0xdfe8ff, size: 0.12, speed: 4 });
+        G.SFX.play('block', 0.8); FX.sparks(o.pos.clone().setY(o.pos.y + 1.1), 12, { speed: 7 });
         if (ok(res) || res === 'armor') { const d = dirTo(o.pos, c.pos); const pull = Math.max(0, flatD(o.pos, c.pos) - 1.6) * 3.2; o.vel.x += d.x * pull; o.vel.z += d.z * pull; o.vel.y = Math.max(o.vel.y, 2.5); o.grounded = false; }
       }
       if (hooked && k > 0.6) hooked = false;
@@ -288,7 +390,7 @@
       end: () => { for (const b of parts) { const wp = b.getWorldPosition(new T.Vector3()); b.parent && b.parent.remove(b); b.geometry.dispose(); FX.glow(wp, 2, { color: 0xdfe8ff, size: 0.12, speed: 3 }); } G.SFX.play('clatter', 0.5); },
     });
     c.addBuff('armor', t, { val: p.val || 0.65 });
-    FX.ring(c.pos.clone().setY(1), 0.3, 2.4, 0.35, { color: 0xe8f0ff, alpha: 0.7 }); FX.glow(c.pos.clone().setY(1.1), 14, { color: 0xeaf2ff, size: 0.14, speed: 5 });
+    FX.ring(c.pos.clone().setY(1), 0.3, 2.4, 0.35, { color: 0xe8f0ff, alpha: 0.7 }); FX.sparks(c.pos.clone().setY(1.1), 16, { speed: 6 });
     G.SFX.play('clatter'); G.SFX.play('block', 0.7); FX.shake(0.3);
   };
 
@@ -304,8 +406,8 @@
       const pr = new G.Proj({ mesh: blade, owner: c, el: 'earth', phase: 'rise', pos: start.clone(), start, hold, follow: off, riseT: 0.18, holdT: 0.12 + i * 0.05, spd: p.spd || 34, dmg: p.dmg || 11, kb: 1.5, up: 0, stun: 0.25, r: 0.25, life: 1.4, home: i >= n - 2 ? 2.5 : 0.4, lead: 0.2, ang: (i - (n - 1) / 2) * 0.05 });
       pr.spinV.set(0, 0, 0);
       pr.vis = (q, dt) => { if (q.phase === 'fly') q.mesh.lookAt(tv.copy(q.pos).add(q.vel)); else { q.mesh.lookAt(q.owner.opp.pos.clone().setY(1)); q.mesh.rotateZ(q.t * 20); } };
-      pr.trail = (q) => { if (!low() && Math.random() < 0.5) FX.streak(q.pos.clone(), q.vel.clone().multiplyScalar(-1), 1.2, { color: 0xeaf2ff, alpha: 0.5, life: 0.15, w: 0.6 }); };
-      pr.onDie = (q) => { FX.glow(q.pos, 4, { color: 0xeaf2ff, size: 0.1, speed: 4 }); G.SFX.play('block', 0.25); };
+      FX.ribbon(() => (pr.dead ? null : pr.pos), { color: 0xcfe2ff, w: 0.12, n: 12, alpha: 0.55 });
+      pr.onDie = (q) => { FX.sparks(q.pos, 7, { speed: 8 }); G.SFX.play('block', 0.25); };
       G.W.add(pr);
     }
     G.SFX.play('clatter', 0.7);
@@ -331,7 +433,8 @@
     ent(grp, 2.1, (k) => {
       const t = k * 2.1;
       const rise = G.E.back(Math.min(1, t / 0.4));
-      arm.scale.setScalar(Math.max(0.01, rise));
+      const sq = t >= 0.95 ? Math.exp(-(t - 0.95) * 9) * Math.cos((t - 0.95) * 32) * 0.14 : 0; // achata e balança no impacto
+      arm.scale.set(Math.max(0.01, rise) * (1 + sq), Math.max(0.01, rise) * (1 - sq), Math.max(0.01, rise) * (1 + sq));
       let ang; // 0 = de pé, +PI/2 = deitado na direção do alvo
       if (t < 0.4) ang = -0.15;
       else if (t < 0.75) ang = G.lerp(-0.15, -0.65, G.E.out((t - 0.4) / 0.35)); // puxa para trás
@@ -341,8 +444,8 @@
       if (!slammed && t >= 0.95) {
         slammed = true;
         FX.shake(0.9); G.SFX.play('heavy'); G.SFX.play('rumble');
-        FX.crack(hit, 5, 4); FX.dust(hit, 26, { spread: 3 }); FX.debris(hit.clone().setY(0.4), 12, { speed: 9, size: 1.2 });
-        FX.ring(hit.clone().setY(0.1), 0.5, 4.2, 0.45, { color: 0x8a6a45, alpha: 0.6, normal: true });
+        FX.crack(hit, 5, 4); FX.dust(hit, 14, { spread: 3 }); FX.dustBillow(hit.clone().setY(0.3), 6, { spread: 2.4, size: 1.4, color: 0xa88e6a }); FX.debris(hit.clone().setY(0.4), 12, { speed: 9, size: 1.2 });
+        FX.sparks(hit.clone().setY(0.5), 22, { speed: 11, size: 0.11 });        FX.ring(hit.clone().setY(0.1), 0.5, 4.2, 0.45, { color: 0x8a6a45, alpha: 0.6, normal: true });
         for (const f of foes(c)) if (flatD(f.pos, hit) < (p.r || 2.4) && f.pos.y < 3) strike(c, f, { dmg: p.dmg || 82, kb: 9, up: 9, heavy: true, ub: true }, hit);
         if (A.quake) A.quake(c, { at: hit.clone(), r1: 5, dmg: 18, up: 4, kb: 4, spd: 16, quiet: true });
       }
@@ -605,155 +708,361 @@
     }, c);
   };
 
+  // ---------- material da deusa de areia (shader): areia escorrendo, borda dourada, grãos que cintilam,
+  // nasce de baixo para cima com uma borda incandescente e se desfaz de cima para baixo ----------
+  const GODDESS_VS_HEAD = '#include <common>\nvarying vec3 vGW; varying vec3 vGL;';
+  const GODDESS_VS_BODY = '#include <project_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGL = position;';
+  const GODDESS_FS_HEAD = `#include <common>
+uniform float uTime, uRise, uGone, uBaseY, uH; varying vec3 vGW; varying vec3 vGL;
+float gh3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gn3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gh3(i), gh3(i + vec3(1.0, 0.0, 0.0)), f.x), mix(gh3(i + vec3(0.0, 1.0, 0.0)), gh3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(gh3(i + vec3(0.0, 0.0, 1.0)), gh3(i + vec3(1.0, 0.0, 1.0)), f.x), mix(gh3(i + vec3(0.0, 1.0, 1.0)), gh3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z); }`;
+  const GODDESS_FS_CLIP = `#include <clipping_planes_fragment>
+  float gH = (vGW.y - uBaseY) / uH;
+  float gN = gn3(vGW * 3.2) * 0.7 + gn3(vGW * 9.0) * 0.3;
+  float gE1 = (uRise * 1.2 - 0.1) + (gN - 0.5) * 0.18 - gH;
+  float gE2 = (1.08 - uGone * 1.25) + (gN - 0.5) * 0.18 - gH;
+  if (gE1 < 0.0 || gE2 < 0.0) discard;
+  float gEdge = max(uRise < 0.999 ? 1.0 - smoothstep(0.0, 0.06, gE1) : 0.0, uGone > 0.001 ? 1.0 - smoothstep(0.0, 0.06, gE2) : 0.0);`;
+  const GODDESS_FS_MAP = `#include <map_fragment>
+#ifndef GOLD
+  float gSt = gn3(vec3(vGW.x * 5.0, vGW.y * 1.4 + uTime * 1.25, vGW.z * 5.0));
+  float gSt2 = gn3(vec3(vGW.x * 13.0, vGW.y * 3.0 + uTime * 2.1, vGW.z * 13.0));
+  float gGr = gn3(vGW * 34.0);
+  diffuseColor.rgb *= 0.72 + 0.34 * gSt + 0.12 * gSt2 + 0.3 * (gGr - 0.5);
+  // filetes de areia escorrendo (linhas claras finas que descem)
+  float gRiv = smoothstep(0.8, 0.97, gn3(vec3(vGW.x * 9.0, vGW.y * 0.55 + uTime * 1.8, vGW.z * 9.0)));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22 + vec3(0.07, 0.05, 0.0), gRiv * 0.65);
+  diffuseColor.rgb *= mix(0.7, 1.04, smoothstep(0.0, 0.5, gH)); // mais escura perto do chão
+#endif
+#ifdef COLLAR
+  float gCr = fract(length(vGL.xz) * 15.0);
+  diffuseColor.rgb = gCr < 0.5 ? diffuseColor.rgb : (gCr < 0.76 ? vec3(0.08, 0.46, 0.5) : vec3(0.6, 0.18, 0.08));
+#endif
+#ifdef NEMES
+  float gNs = fract(vGL.y * 13.0);
+  diffuseColor.rgb = gNs < 0.5 ? diffuseColor.rgb : vec3(0.06, 0.16, 0.42);
+#endif
+#ifdef SKIRT
+  float gAng = atan(vGL.z, vGL.x);
+  float gBand = 0.5 + 0.5 * sin(gAng * 4.0 + vGL.y * 3.4 - uTime * 1.6);
+  float gBand2 = 0.5 + 0.5 * sin(gAng * 7.0 - vGL.y * 5.0 + uTime * 2.3);
+  float gA = smoothstep(0.2, 0.8, gBand) * 0.75 + smoothstep(0.55, 0.95, gBand2) * 0.35;
+  diffuseColor.a *= clamp(mix(0.05 + gA * 0.85, 1.0, smoothstep(1.45, 1.95, vGL.y)), 0.0, 1.0) * smoothstep(-0.02, 0.45, vGL.y);
+#endif`;
+  // esmalte (listras azuis/turquesa/vermelhas) não é metal: sem isso o azul virava reflexo lilás do céu
+  const GODDESS_FS_METAL = `#include <metalnessmap_fragment>
+#ifdef COLLAR
+  metalnessFactor *= gCr < 0.5 ? 1.0 : 0.0;
+#endif
+#ifdef NEMES
+  metalnessFactor *= gNs < 0.5 ? 1.0 : 0.0;
+#endif`;
+  const GODDESS_FS_EM = `#include <emissivemap_fragment>
+  // vViewPosition = -mvPosition: já aponta do fragmento para a câmera
+  float gFr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.6);
+  vec3 gRim = vec3(1.0, 0.78, 0.42);
+#ifdef GOLD
+  totalEmissiveRadiance += gRim * gFr * 0.35 + vec3(1.0, 0.85, 0.5) * pow(max(0.0, sin(dot(vViewPosition, vec3(0.5, 0.9, 0.3)) * 2.0 - uTime * 2.6)), 20.0) * 0.9;
+#else
+  totalEmissiveRadiance += gRim * gFr * 0.38;
+  vec3 gC = vGW * 46.0;
+  float gSp = gh3(floor(gC));
+  float gDot = smoothstep(0.32, 0.08, length(fract(gC) - 0.5)); // ponto redondo dentro da célula (sem quadradinhos)
+  totalEmissiveRadiance += vec3(1.0, 0.86, 0.55) * step(0.985, gSp) * gDot * (0.55 + 0.45 * sin(uTime * 7.0 + gSp * 90.0)) * 0.9;
+#endif
+  totalEmissiveRadiance += vec3(1.0, 0.55, 0.15) * gEdge * 3.2;`;
+  // aplica o shader da deusa num MeshStandardMaterial (U = uniformes da invocação, compartilhados por todas as partes)
+  function goddessShader(m, U, defs) {
+    m.defines = Object.assign({}, m.defines, defs || {});
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = FX.time; sh.uniforms.uRise = U.rise; sh.uniforms.uGone = U.gone; sh.uniforms.uBaseY = U.baseY; sh.uniforms.uH = U.h;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', GODDESS_VS_HEAD).replace('#include <project_vertex>', GODDESS_VS_BODY);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', GODDESS_FS_HEAD).replace('#include <clipping_planes_fragment>', GODDESS_FS_CLIP)
+        .replace('#include <map_fragment>', GODDESS_FS_MAP).replace('#include <emissivemap_fragment>', GODDESS_FS_EM)
+        .replace('#include <metalnessmap_fragment>', GODDESS_FS_METAL);
+    };
+    const key = 'tf-goddess-' + Object.keys(m.defines).join('-');
+    m.customProgramCacheKey = () => key; m.userData.noLow = true;
+    return m;
+  }
+
+  // ---------- geometrias da Guardiã (feitas uma vez, reaproveitadas a cada invocação) ----------
+  const GG = {};
+  function guardianGeos() {
+    const lo = low(), key = lo ? 'lo' : 'hi';
+    if (GG[key]) return GG[key];
+    const seg = lo ? 18 : 34;
+    // torso: quadril -> cintura fina -> costelas -> busto -> ombros -> pescoço (achatado na frente/costas, largo nos ombros)
+    const prof = [[0.001, 1.66], [0.5, 1.7], [0.64, 1.88], [0.62, 2.1], [0.5, 2.32], [0.4, 2.5], [0.41, 2.62], [0.48, 2.8], [0.53, 2.96], [0.53, 3.08], [0.5, 3.18], [0.43, 3.29], [0.26, 3.39], [0.155, 3.47], [0.145, 3.66], [0.12, 3.74], [0.001, 3.76]];
+    const torso = new T.LatheGeometry(prof.map(([r, y]) => new T.Vector2(r, y)), seg);
+    { const pa = torso.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+        const sh = sstep(2.85, 3.25, y) * (1 - sstep(3.36, 3.46, y)); // faixa dos ombros
+        const sx = 1 + sh * 0.32 + sstep(1.7, 2.0, y) * (1 - sstep(2.1, 2.4, y)) * 0.08;
+        const sz = y > 2.6 ? 0.74 : y > 2.3 ? 0.8 : 0.86;
+        const spine = z < 0 ? -0.02 * Math.sin(Math.min(1, Math.max(0, (y - 2.3) / 1)) * Math.PI) : 0; // curva das costas
+        pa.setXYZ(i, x * sx, y, z * sz + spine);
+      }
+      torso.computeVertexNormals(); }
+    // saia-vórtice: casca de areia torcida, com caneluras, que abre na base
+    const skirtProf = [[1.95, 0], [1.55, 0.18], [1.2, 0.5], [0.95, 0.95], [0.78, 1.4], [0.66, 1.78], [0.6, 2.0], [0.001, 2.02]];
+    const skirt = (tw, fl) => {
+      const g = new T.LatheGeometry(skirtProf.map(([r, y]) => new T.Vector2(r, y)), seg + 6);
+      const pa = g.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), r = Math.hypot(x, z); if (r < 0.01) continue;
+        const a = Math.atan2(z, x) + y * tw;
+        const nr = r * (1 + fl * Math.sin(a * 9 + y * 3) * (1 - y / 2.2));
+        pa.setXYZ(i, Math.cos(a) * nr, y, Math.sin(a) * nr * 0.92);
+      }
+      g.computeVertexNormals(); return g;
+    };
+    // cabeça oval com queixo afinado e o rosto um pouco para a frente
+    const HR = 0.3;
+    const head = new T.SphereGeometry(HR, lo ? 16 : 32, lo ? 14 : 26);
+    { const pa = head.attributes.position;
+      for (let i = 0; i < pa.count; i++) {
+        let x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const ny = y / HR, nx = x / HR;
+        if (ny < 0) { const k = 1 - 0.4 * -ny; x *= k; z = z * k + 0.06 * HR / 0.27 * -ny * (z > 0 ? 1 : 0.3); } // queixo fino
+        x *= 0.82; y *= 1.1; z *= 0.96;
+        if (z > 0) {
+          z -= Math.exp(-((nx * 0.82 - 0.3) ** 2 + (ny - 0.05) ** 2) * 60) * 0.03; z -= Math.exp(-((nx * 0.82 + 0.3) ** 2 + (ny - 0.05) ** 2) * 60) * 0.03; // órbitas dos olhos
+          z += Math.exp(-((nx * 0.82) ** 2 * 180 + (ny + 0.06) ** 2 * 14)) * 0.045 * (ny < 0.12 ? 1 : 0); // nariz
+          z += Math.exp(-((ny - 0.22) ** 2) * 90) * Math.exp(-(nx * nx) * 3) * 0.012; // testa/sobrancelhas
+          z += Math.exp(-((nx * 0.82) ** 2 * 60 + (ny + 0.42) ** 2 * 160)) * 0.012; // lábios
+        }
+        pa.setXYZ(i, x, y, z);
+      }
+      head.computeVertexNormals(); }
+    // colar largo (estilo egípcio) sobre o peito e os ombros
+    const collar = new T.LatheGeometry([[0.165, 3.52], [0.25, 3.46], [0.36, 3.38], [0.47, 3.29], [0.55, 3.21]].map(([r, y]) => new T.Vector2(r, y)), seg);
+    { const pa = collar.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const sh = sstep(2.85, 3.25, y) * (1 - sstep(3.36, 3.46, y)); pa.setXYZ(i, x * (1 + sh * 0.32) * 1.05, y + 0.012, z * 0.8 * 1.05 + (z > 0 ? 0.01 : 0)); } collar.computeVertexNormals(); }
+    // braço com músculo: ombro/bíceps e antebraço que afina no pulso (altura 1, centrado, ponta em +y)
+    const limb = (pr) => new T.LatheGeometry(pr.map(([r, y]) => new T.Vector2(r, y)), lo ? 9 : 16);
+    // mecha de cabelo: fita que afina na ponta
+    const strand = (L) => { const g = new T.PlaneGeometry(0.15, L, 1, lo ? 6 : 14); g.translate(0, -L / 2, 0); const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) { const d = -pa.getY(i) / L; pa.setX(i, pa.getX(i) * (1.15 - d * 0.95)); } g.computeVertexNormals(); return g; };
+    // braço afunilado (ombro -> cotovelo, cotovelo -> pulso): altura 1, centrado
+    const upper = limb([[0.001, -0.52], [0.8, -0.5], [1.0, -0.32], [0.9, -0.08], [0.96, 0.12], [0.8, 0.36], [0.68, 0.5], [0.001, 0.52]]);
+    const fore = limb([[0.001, -0.52], [0.72, -0.5], [0.95, -0.3], [0.84, -0.02], [0.64, 0.3], [0.5, 0.5], [0.001, 0.52]]);
+    const sph = new T.SphereGeometry(1, lo ? 10 : 16, lo ? 8 : 12);
+    const finger = new T.CapsuleGeometry(1, 1, 2, lo ? 5 : 8); finger.rotateX(Math.PI / 2);
+    const ring = new T.TorusGeometry(1, 0.16, 6, lo ? 14 : 24);
+    // diadema: faixa aberta que abraça a testa (em vez de um arco fino que de frente parecia um palito)
+    const diadem = new T.CylinderGeometry(0.262, 0.272, 0.05, lo ? 16 : 32, 1, true, -Math.PI * 0.56, Math.PI * 1.12);
+    // toucado (nemes): tecido listrado que cobre o alto e as laterais da cabeça e cai sobre os ombros
+    const nemes = new T.LatheGeometry([[0.001, 0.37], [0.12, 0.355], [0.215, 0.3], [0.268, 0.19], [0.285, 0.06], [0.3, -0.1], [0.35, -0.28], [0.42, -0.52]].map(([r, y]) => new T.Vector2(r, y)), lo ? 14 : 30, Math.PI * 0.3, Math.PI * 1.4);
+    { const pa = nemes.attributes.position; for (let i = 0; i < pa.count; i++) pa.setXYZ(i, pa.getX(i) * 0.86, pa.getY(i) * 1.08, pa.getZ(i) * 0.98 - (pa.getY(i) < 0 ? 0.04 : 0)); nemes.computeVertexNormals(); }
+    const halo = new T.TorusGeometry(0.46, 0.014, 6, 48); const halo2 = new T.TorusGeometry(0.4, 0.006, 4, 48);
+    const gem = new T.OctahedronGeometry(0.045, 0);
+    const out = { torso, collar, skirts: [skirt(1.5, 0.06), skirt(-1.1, 0.09), skirt(2.2, 0.04)], head, strands: [strand(1.5), strand(1.9), strand(2.25), strand(1.9), strand(1.5)], upper, fore, sph, finger, ring, diadem, nemes, halo, halo2, gem, disc: DISC };
+    for (const k in out) { const v = out[k]; (Array.isArray(v) ? v : [v]).forEach((g) => (g.userData.keep = true)); }
+    return (GG[key] = out);
+  }
+
+  // mão articulada: palma + 4 dedos de 2 falanges + polegar. curl(0 aberta .. 1 punho)
+  function goddessHand(geo, mat) {
+    const hand = new T.Group();
+    const palm = new T.Mesh(geo.sph, mat); palm.scale.set(0.15, 0.055, 0.19); palm.position.z = 0.06; hand.add(palm);
+    const fingers = [];
+    const mk = (x, z, len, yaw, thumb) => {
+      const root = new T.Group(); root.position.set(x, 0, z); root.rotation.y = yaw; hand.add(root);
+      const a = new T.Mesh(geo.finger, mat); a.scale.set(0.03, 0.03, len * 0.32); a.position.z = len * 0.25; root.add(a);
+      const mid = new T.Group(); mid.position.z = len * 0.52; root.add(mid);
+      const b = new T.Mesh(geo.finger, mat); b.scale.set(0.026, 0.026, len * 0.26); b.position.z = len * 0.2; mid.add(b);
+      fingers.push({ root, mid, thumb });
+    };
+    [-0.09, -0.03, 0.03, 0.09].forEach((x, i) => mk(x, 0.22, [0.27, 0.32, 0.3, 0.24][i], (i - 1.5) * 0.06));
+    mk(-0.14, 0.04, 0.22, -0.9, true);
+    hand.userData.curl = (k, t) => { for (const f of fingers) { const w = f.thumb ? 0.7 : 1; f.root.rotation.x = (0.25 + k * 1.25) * w + Math.sin(t * 2 + f.root.position.x * 20) * 0.04; f.mid.rotation.x = (0.3 + k * 1.4) * w; } };
+    return hand;
+  }
+
   // ======================================================================
-  // SUPREMA: GUARDIÃ DAS DUNAS — uma mulher de areia nasce do chão atrás do dobrador,
+  // SUPREMA: GUARDIÃ DAS DUNAS — uma deusa de areia nasce de um redemoinho atrás do dobrador,
   // abraça e protege (escudo + mãos que pegam projéteis) e ataca com braços que se esticam
   // ======================================================================
-  function guardianBody() {
-    const lo = low(), seg = lo ? 16 : 30;
-    // silhueta: saia/redemoinho no chão, quadril, cintura fina, busto, ombros, pescoço
-    const prof = [[1.7, 0], [1.38, 0.3], [1.08, 0.8], [0.9, 1.35], [0.84, 1.8], [0.74, 2.05], [0.5, 2.4], [0.4, 2.58], [0.46, 2.76], [0.6, 2.95], [0.64, 3.08], [0.55, 3.24], [0.62, 3.4], [0.6, 3.52], [0.28, 3.66], [0.15, 3.76], [0.14, 3.98]];
-    const pts = prof.map(([r, y]) => new T.Vector2(r, y));
-    let g = new T.LatheGeometry(pts, seg);
-    // ondulações de areia escorrendo (faixas verticais que torcem) + leve achatamento de frente/costas
-    const pa = g.attributes.position;
-    for (let i = 0; i < pa.count; i++) {
-      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z);
-      const fl = (y < 2.4 ? 1 : Math.max(0, 1 - (y - 2.4) * 1.5)) * (0.06 + 0.05 * Math.sin(a * 7 + y * 2.5)) + FX.noise(Math.cos(a) * 2, y * 1.6, Math.sin(a) * 2, 5) * 0.05;
-      const nr = r + fl * (r > 0.2 ? 1 : 0);
-      pa.setXYZ(i, Math.cos(a) * nr, y, Math.sin(a) * nr * (y > 1.8 ? 0.78 : 1));
-    }
-    g.computeVertexNormals();
-    return g;
-  }
-  // cabelo longo caindo pelas costas: estreito na nuca, abre nos ombros e afina em mechas na ponta
-  function hairGeo() {
-    const g = new T.PlaneGeometry(1, 2.8, 8, low() ? 8 : 16); g.translate(0, -1.4, 0);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), d = -y / 2.8; const w = 0.45 + Math.sin(Math.min(1, d * 2.2) * Math.PI / 2) * 0.45 - Math.max(0, d - 0.6) * 1.2; const tip = d > 0.75 ? Math.sin(x * 22) * 0.12 * (d - 0.75) * 4 : 0; p.setXYZ(i, x * Math.max(0.12, w), y + Math.abs(tip), 0); }
-    g.computeVertexNormals(); return g;
-  }
   A.tlGuardian = (c, p) => {
-    const life = p.t || 9, scale = p.scale || 1.15;
-    const root = new T.Group(); // segue o dobrador (corpo, cabeça, cabelo)
-    const gm = M.sand.clone(), gmSoft = M.sandSoft.clone(); gm.transparent = true; const mats = [gm, gmSoft]; let fadeA = 1;
-    const body = new T.Mesh(guardianBody(), gm); body.castShadow = true; root.add(body);
-    const head = new T.Group(); head.position.y = 4.2; root.add(head);
-    const skull = new T.Mesh(new T.SphereGeometry(0.34, low() ? 12 : 20, low() ? 10 : 16), gm); skull.scale.set(0.86, 1.08, 0.92); head.add(skull);
-    const eyes = [-1, 1].map((s) => { const e = new T.Mesh(SPH, M.eye.clone()); e.scale.set(0.055, 0.025, 0.03); e.position.set(s * 0.12, 0.04, 0.29); e.material.opacity = 0; head.add(e); return e; });
-    const crown = new T.Mesh(new T.TorusGeometry(0.36, 0.045, 6, 22, Math.PI * 1.15), gm); crown.rotation.set(-0.35, 0, Math.PI * -0.075 + Math.PI); crown.position.set(0, 0.24, -0.04); head.add(crown);
-    for (let i = 0; i < 5; i++) { const sp = new T.Mesh(new T.ConeGeometry(0.035, 0.22 + (i === 2 ? 0.12 : 0), 5), gm); const a = Math.PI * (0.3 + i * 0.1); sp.position.set(Math.cos(a) * 0.36, 0.3 + Math.sin(a) * 0.32 - 0.2, -0.05); sp.rotation.z = a - Math.PI / 2; head.add(sp); }
-    const hairG = hairGeo(); const hair = new T.Mesh(hairG, gmSoft); hair.position.set(0, 0.25, -0.25); hair.rotation.x = 0.2; head.add(hair);
-    const hair0 = Float32Array.from(hairG.attributes.position.array);
+    const life = p.t || 9, scale = p.scale || 1.15, H = 4.35 * scale;
+    const geo = guardianGeos();
+    const U = { rise: { value: 0 }, gone: { value: 0 }, baseY: { value: 0 }, h: { value: H } };
+    const mkSand = (o = {}) => goddessShader(new T.MeshStandardMaterial(Object.assign({ color: 0xcf9f62, roughness: 0.9, metalness: 0, transparent: true }, o)), U, o.skirt ? { SKIRT: '' } : null);
+    const gm = mkSand(), hairM = mkSand({ side: T.DoubleSide, color: 0xb8864c });
+    const skirtM = [0, 1, 2].map((i) => { const m = mkSand({ side: T.DoubleSide, depthWrite: false, color: [0xc89a5e, 0xb88a50, 0xdcb47a][i] }); m.defines.SKIRT = ''; m.userData.skirt = [0.95, 0.85, 0.6][i]; return m; });
+    skirtM.forEach((m) => goddessShader(m, U, { SKIRT: '' }));
+    const gold = goddessShader(new T.MeshStandardMaterial({ color: 0xd99a2b, metalness: 1, roughness: 0.32, envMap: TX.env, envMapIntensity: 0.95, transparent: true }), U, { GOLD: '' });
+    const mats = [gm, hairM, gold, ...skirtM];
+    const glowMats = [];
+    const glow = (col, op) => { const m = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }); m.userData.op = op; glowMats.push(m); return m; };
+    const halo = (col, size, op) => { const m = new T.SpriteMaterial({ map: TX.radial, color: col, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }); m.userData.op = op; glowMats.push(m); const s = new T.Sprite(m); s.scale.setScalar(size); return s; };
+
+    const root = new T.Group(); // segue o dobrador
+    const body = new T.Mesh(geo.torso, gm); root.add(body);
+    // ombros, busto e clavícula
+    for (const s of [-1, 1]) { const d = new T.Mesh(geo.sph, gm); d.scale.set(0.15, 0.14, 0.14); d.position.set(s * 0.56, 3.2, 0); root.add(d); }
+    // saia-vórtice (3 camadas que giram em sentidos diferentes)
+    const skirts = geo.skirts.map((g, i) => { const m = new T.Mesh(g, skirtM[i]); m.scale.setScalar([1, 0.86, 1.08][i]); m.renderOrder = 2 + i; root.add(m); return m; });
+    // joias: cinto, colar, diadema com joia, disco solar atrás da cabeça
+    const belt = new T.Mesh(geo.ring, gold); belt.scale.set(0.43, 0.43 * 0.82, 0.1); belt.rotation.x = Math.PI / 2; belt.position.y = 2.5; root.add(belt);
+    const beltGem = new T.Mesh(geo.gem, glow(0xffb040, 0.95)); beltGem.scale.set(1, 1.6, 1); beltGem.position.set(0, 2.42, 0.36); root.add(beltGem);
+    const collarM = goddessShader(gold.clone(), U, { GOLD: '', COLLAR: '' }); collarM.side = T.DoubleSide; mats.push(collarM);
+    const collar = new T.Mesh(geo.collar, collarM); root.add(collar);
+    const head = new T.Group(); head.position.y = 3.99; root.add(head);
+    const skull = new T.Mesh(geo.head, gm); head.add(skull);
+    const eyes = [-1, 1].map((s) => { const e = new T.Mesh(geo.sph, glow(0xffc860, 1)); e.scale.set(0.05, 0.014, 0.018); e.position.set(s * 0.082, 0.015, 0.268); e.rotation.z = s * 0.16; head.add(e); const hs = halo(0xffa030, 0.13, 0.55); hs.position.copy(e.position); hs.position.z += 0.03; head.add(hs); return e; });
+    // contorno escuro dos olhos (delineado egípcio), alongado para fora
+    const kohl = goddessShader(new T.MeshStandardMaterial({ color: 0x24160c, roughness: 0.6, transparent: true }), U, null); mats.push(kohl);
+    for (const s of [-1, 1]) { const k = new T.Mesh(geo.sph, kohl); k.scale.set(0.066, 0.022, 0.018); k.position.set(s * 0.086, 0.013, 0.26); k.rotation.z = s * 0.2; head.add(k); }
+    const nemesM = goddessShader(gold.clone(), U, { GOLD: '', NEMES: '' }); nemesM.side = T.DoubleSide; mats.push(nemesM);
+    head.add(new T.Mesh(geo.nemes, nemesM));
+    const dia = new T.Mesh(geo.diadem, gold); dia.position.y = 0.1; dia.rotation.x = -0.16; dia.scale.set(1.02, 1, 1.16); head.add(dia);
+    const gem = new T.Mesh(geo.gem, glow(0xffa83a, 1)); gem.scale.set(0.9, 1.6, 0.6); gem.position.set(0, 0.15, 0.29); head.add(gem);
+    const gemHalo = halo(0xffb050, 0.14, 0.6); gemHalo.position.copy(gem.position); head.add(gemHalo);
+    const sun = new T.Group(); sun.position.set(0, 0.07, -0.3); head.add(sun);
+    sun.add(new T.Mesh(geo.halo, gold)); sun.add(new T.Mesh(geo.halo2, gold));
+    const sunGlow = halo(0xffc870, 1.25, 0.16); sun.add(sunGlow);
+    // cabelo: 5 mechas abertas em leque nas costas
+    const hairs = geo.strands.map((g, i) => { const m = new T.Mesh(g, hairM); const a = (i - 2) * 0.36; m.position.set(Math.sin(a) * 0.2, 0.12, -Math.cos(a) * 0.17); m.rotation.set(0.25, a * 0.55, -a * 0.25); m.userData.base = Float32Array.from(g.attributes.position.array); head.add(m); return m; });
+    // redemoinho no chão
+    const vortex = new T.Mesh(geo.disc, new T.MeshBasicMaterial({ color: 0xe8cf98, map: TX.sandScroll, alphaMap: TX.radial, transparent: true, opacity: 0, depthWrite: false })); vortex.position.y = 0.04; glowMats.push(vortex.material); vortex.material.userData.op = 0.7;
     root.scale.setScalar(scale);
-    // braços: ficam no espaço do mundo (ombro → cotovelo → mão), cada um persegue um ponto
+
+    // braços: ficam no espaço do mundo (ombro -> cotovelo -> mão), cada um persegue um ponto
     const armsG = new T.Group();
     const mkArm = (s) => {
-      const up = new T.Mesh(CYL, gm), lo2 = new T.Mesh(CYL, gm), hand = new T.Group();
-      const palm = new T.Mesh(new T.SphereGeometry(1, 10, 8), gm); palm.scale.set(0.2, 0.08, 0.26); hand.add(palm);
-      for (let f = 0; f < 4; f++) { const fg = new T.Mesh(CYL, gm); fg.scale.set(0.035, 0.24, 0.035); fg.rotation.x = Math.PI / 2; fg.position.set((f - 1.5) * 0.085, 0, 0.32); hand.add(fg); }
-      const th = new T.Mesh(CYL, gm); th.scale.set(0.04, 0.2, 0.04); th.rotation.set(Math.PI / 2, 0, s * 0.9); th.position.set(s * 0.2, 0, 0.12); hand.add(th);
-      [up, lo2].forEach((m) => (m.castShadow = true)); armsG.add(up, lo2, hand);
-      return { s, up, lo2, hand, cur: null, want: new T.Vector3(), atk: 0, atkT: 0, target: null };
+      const up = new T.Mesh(geo.upper, gm), lo2 = new T.Mesh(geo.fore, gm), elbow = new T.Mesh(geo.sph, gm);
+      const band1 = new T.Mesh(geo.ring, gold), band2 = new T.Mesh(geo.ring, gold);
+      const hand = goddessHand(geo, gm);
+      armsG.add(up, lo2, elbow, band1, band2, hand);
+      return { s, up, lo2, elbow, band1, band2, hand, cur: null, want: new T.Vector3(), atk: 0, atkT: 0, target: null, curl: 0.2, rib: null };
     };
     const arms = [mkArm(1), mkArm(-1)];
-    const grp = new T.Group(); grp.add(root, armsG);
+    const grp = new T.Group(); grp.add(root, armsG, vortex);
     const back = 1.15, yawS = { v: c.yaw };
-    let nextAtk = 1.7, side = 0, shieldSet = false, caught = 0;
-    const sh = new T.Vector3(), el = new T.Vector3(), hp = new T.Vector3(), fw = new T.Vector3(), rt = new T.Vector3();
+    let nextAtk = 1.9, side = 0, shieldSet = false, caught = 0, fadeA = 1, shadows = false;
+    const sh = new T.Vector3(), el = new T.Vector3(), hp = new T.Vector3(), fw = new T.Vector3(), rt = new T.Vector3(), q4 = new T.Quaternion(), ZV = new T.Vector3(0, 0, 1);
+    const ringOn = (m, a, b, f, r) => { tv.copy(b).sub(a); m.position.copy(a).addScaledVector(tv, f); m.quaternion.setFromUnitVectors(ZV, tv.normalize()); m.scale.set(r, r, r * 0.9); };
     G.SFX.play('rumble'); G.SFX.play('wind', 0.8); FX.shake(0.5);
-    FX.crack(c.pos, 4, 4); FX.screen('rgba(230,190,120,.35)', 0.5);
-    ent(grp, life, (k, dt, e) => {
+    FX.crack(c.pos, 4, 4); FX.screen('rgba(240,200,130,.35)', 0.5);
+    const grains = (pp, n, o) => FX.grains(pp, n, Object.assign({ color: 0xdcc390 }, o));
+    const ge = ent(grp, life, (k, dt, e) => {
       const t = e.age;
-      if (!alive(c)) { e.age = Math.max(e.age, life - 0.9); }
+      if (!alive(c)) { e.age = Math.max(e.age, life - 1.0); }
       yawS.v += Math.atan2(Math.sin(c.yaw - yawS.v), Math.cos(c.yaw - yawS.v)) * Math.min(1, dt * 4);
       fw.copy(G.fwd(yawS.v)); rt.set(fw.z, 0, -fw.x);
-      root.position.copy(c.pos).setY(0).addScaledVector(fw, -back); root.rotation.y = yawS.v;
-      // nascer: sobe do redemoinho de areia; sair: desmancha de cima para baixo
-      const rise = G.E.back(sstep(0, 1.3, t)), gone = sstep(life - 0.9, life, t);
-      root.position.y = -4.6 * (1 - rise) * scale - gone * 2.5;
-      const breath = Math.sin(t * 1.6) * 0.02;
-      body.scale.set(1 + breath, 1 - breath * 0.5, 1 + breath); head.rotation.set(Math.sin(t * 0.9) * 0.05 + 0.12, Math.sin(t * 0.6) * 0.08, Math.sin(t * 0.7) * 0.03);
-      root.scale.set(scale * (1 + gone * 0.4), scale * (1 - gone * 0.6), scale * (1 + gone * 0.4));
-      // olhos acendem quando ela termina de subir
-      const eo = sstep(1.0, 1.4, t) * (1 - gone) * (0.85 + Math.sin(t * 5) * 0.15); for (const ey of eyes) ey.material.opacity = eo;
-      if (t > 1.0 && !e.lit) { e.lit = true; FX.flash(head.getWorldPosition(new T.Vector3()), 0xffd36a, 1.2, 0.25); G.SFX.play('chi', 0.8); }
-      // cabelo/véu ondulando
-      const pa = hairG.attributes.position;
-      for (let i = 0; i < pa.count; i++) { const y0 = hair0[i * 3 + 1], x0 = hair0[i * 3], d = -y0; pa.setXYZ(i, x0 * (1 + d * 0.15), y0, -d * 0.25 + Math.sin(t * 2.4 + d * 2.2 + x0 * 1.5) * 0.12 * d); }
-      pa.needsUpdate = true; if ((e.nf = (e.nf || 0) + 1) % 3 === 0) hairG.computeVertexNormals();
-      // escudo de areia no dobrador enquanto ela existe
-      if (!shieldSet && t > 0.9) { shieldSet = true; c.addBuff('shieldHp', life - t - 0.6, { hp: p.shield || 220, tick: (f, d2, b) => { if (b.hp <= 0) b.t = 0; } }); }
+      root.position.copy(c.pos).setY(0).addScaledVector(fw, -back).addScaledVector(rt, -0.85 * scale); root.rotation.y = yawS.v;
+      vortex.position.set(root.position.x, 0.04, root.position.z); vortex.rotation.y -= dt * 2.2; vortex.scale.setScalar(2.3 * scale * (1 + Math.sin(t * 3) * 0.03));
+      TX.sandScroll.offset.x += dt * 0.08;
+      // nasce de baixo para cima (borda incandescente); sai de cima para baixo
+      const rise = sstep(0, 1.5, t), gone = sstep(life - 1.0, life, t);
+      U.rise.value = rise; U.gone.value = gone;
+      root.position.y = -0.7 * (1 - G.E.out(Math.min(1, t / 1.2)));
+      U.baseY.value = root.position.y;
+      if (!shadows && rise >= 1) { shadows = true; grp.traverse((o) => { if (o.isMesh && o !== vortex && o.material !== skirtM[0] && o.material !== skirtM[1] && o.material !== skirtM[2] && !glowMats.includes(o.material)) o.castShadow = true; }); }
+      if (shadows && gone > 0.05) { shadows = false; grp.traverse((o) => (o.castShadow = false)); }
+      // respiração, cabeça, saias girando, disco solar
+      const breath = Math.sin(t * 1.6) * 0.018;
+      body.scale.set(1 + breath, 1, 1 + breath * 1.4);
+      head.rotation.set(Math.sin(t * 0.9) * 0.05 + 0.1, Math.sin(t * 0.55) * 0.1, Math.sin(t * 0.7) * 0.035);
+      skirts[0].rotation.y += dt * 0.9; skirts[1].rotation.y -= dt * 1.4; skirts[2].rotation.y += dt * 1.9;
+      sun.rotation.z += dt * 0.4; sunGlow.material.rotation += dt * 0.3; sunGlow.scale.setScalar(1.25 + Math.sin(t * 2) * 0.05);
+      // brilhos (olhos, joias, halos) acendem quando ela termina de nascer
+      const lit = sstep(1.2, 1.6, t) * (1 - gone);
+      for (const m of glowMats) m.opacity = m.userData.op * (m === vortex.material ? Math.min(1, t * 2) * (1 - gone) : lit * (0.88 + Math.sin(t * 4.5) * 0.12)) * (m === vortex.material ? 1 : Math.max(0.4, fadeA));
+      if (t > 1.2 && !e.lit) { e.lit = true; FX.flash(head.getWorldPosition(new T.Vector3()), 0xffd36a, 1.4, 0.3); G.SFX.play('chi', 0.8); }
+      // cabelo ondulando ao vento, soltando areia nas pontas
+      for (let h = 0; h < hairs.length; h++) {
+        const m = hairs[h], pa = m.geometry === hairs[(h + 1) % hairs.length].geometry ? null : m.geometry.attributes.position, b0 = m.userData.base;
+        m.rotation.x = 0.25 + Math.sin(t * 1.8 + h) * 0.08; m.rotation.z = -(h - 2) * 0.09 + Math.sin(t * 2.3 + h * 1.7) * 0.07;
+        if (pa && (e.nf = (e.nf || 0) + 1) % 2 === 0) { for (let i = 0; i < pa.count; i++) { const y0 = b0[i * 3 + 1], d = -y0 / 2.2; pa.setZ(i, -d * 0.3 + Math.sin(t * 2.6 + d * 3 + h) * 0.14 * d); } pa.needsUpdate = true; }
+      }
       // fica translúcida quando está entre a câmera e o lutador (não tapa a luta de quem a invocou)
       let block = false;
       for (const cam of [G.split && c === G.P2 ? G.camera2 : G.camera]) {
         if (!cam) continue;
         const cp = cam.position, ax = c.pos.x - cp.x, az = c.pos.z - cp.z, L2 = ax * ax + az * az || 1;
         const u = G.clamp(((root.position.x - cp.x) * ax + (root.position.z - cp.z) * az) / L2, 0, 1);
-        if (u > 0.05 && u < 1.02 && Math.hypot(cp.x + ax * u - root.position.x, cp.z + az * u - root.position.z) < 1.9 * scale) block = true;
+        if (u > 0.05 && u < 1.02 && Math.hypot(cp.x + ax * u - root.position.x, cp.z + az * u - root.position.z) < 1.05 * scale) block = true;
       }
-      fadeA = G.damp ? G.damp(fadeA, block ? 0.35 : 1, 8, dt) : fadeA + ((block ? 0.35 : 1) - fadeA) * Math.min(1, dt * 8);
-      gm.opacity = fadeA; gm.depthWrite = fadeA > 0.95; gmSoft.opacity = 0.9 * fadeA;
-      // partículas: areia escorrendo do corpo e girando na base
-      const mul = low() ? 0.4 : 1;
-      if (Math.random() < 0.8 * mul) FX.swirl(root.position.clone().setY(0), 1.7 * scale, 1.2, 2, { w: 4, up: 0.6, color: 0xdcc390, size: 0.5, alpha: 0.35 });
-      if (Math.random() < 0.6 * mul) FX.dust(tv.copy(root.position).add(tv2.set(G.rand(-0.6, 0.6), G.rand(1.5, 4) * scale, G.rand(-0.4, 0.4)).applyAxisAngle(Y, yawS.v)), 1, { spread: 0.2, color: 0xe3cc98, up: -1.2, size: 0.35, alpha: 0.45 });
-      if (t < 1.3 && Math.random() < 0.9) FX.dust(root.position.clone().setY(0), 3, { spread: 2.4, color: 0xd8bd84, up: 4 });
+      fadeA = G.damp(fadeA, block ? 0.5 : 1, 8, dt);
+      for (const m of mats) { m.opacity = m.userData.skirt ? m.userData.skirt * fadeA : fadeA; if (!m.userData.skirt) m.depthWrite = fadeA > 0.95; }
+      // escudo de areia no dobrador enquanto ela existe
+      if (!shieldSet && t > 1.0) { shieldSet = true; c.addBuff('shieldHp', life - t - 0.6, { hp: p.shield || 220, tick: (f, d2, b) => { if (b.hp <= 0) b.t = 0; } }); }
+      // partículas: grãos girando no redemoinho, areia escorrendo do corpo, poeira na base
+      const mul = low() ? 0.35 : 1, rp = root.position;
+      if (Math.random() < 1.6 * mul) { const a = Math.random() * 6.28, r = G.rand(0.8, 2.2) * scale; grains(tv.set(rp.x + Math.cos(a) * r, G.rand(0.05, 1.4), rp.z + Math.sin(a) * r), 1, { spread: 0, up: G.rand(0.5, 2.5), grav: 1.5, life: 1.3, orb: { x: rp.x, z: rp.z, w: 3.2, rv: -0.2 } }); }
+      if (Math.random() < 0.7 * mul) grains(tv.copy(rp).add(tv2.set(G.rand(-0.5, 0.5), G.rand(1.9, 3.3) * scale, G.rand(-0.3, 0.3)).applyAxisAngle(Y, yawS.v)), 1, { spread: 0.05, up: -0.2, grav: 4, size: 0.12 });
+      if (Math.random() < 0.25 * mul) FX.dustBillow(tv.set(rp.x + G.rand(-1.5, 1.5), 0.2, rp.z + G.rand(-1.5, 1.5)), 1, { size: 0.9, alpha: 0.25, color: 0xd8bd84 });
+      if (Math.random() < 0.5 * mul) { const hm = hairs[(Math.random() * hairs.length) | 0]; grains(hm.localToWorld(tv.set(0, -2.0, 0)), 1, { spread: 0.1, up: -0.3, grav: 3, size: 0.1 }); }
+      // nascer: coluna de areia subindo junto com a borda incandescente
+      if (rise < 1) { const yy = U.baseY.value + rise * H * 1.1; grains(tv.set(rp.x + G.rand(-0.8, 0.8), yy, rp.z + G.rand(-0.8, 0.8)), low() ? 1 : 4, { spread: 0.6, up: 2.5, grav: 2, color: 0xe8c988 }); if (Math.random() < 0.5) FX.embers(tv.set(rp.x + G.rand(-0.7, 0.7), yy, rp.z + G.rand(-0.5, 0.5)), 1, { size: 0.08 }); if (t < 0.6 && Math.random() < 0.9) FX.dustBillow(rp.clone().setY(0.2), 2, { spread: 2.5, size: 1.4, up: 2.5 }); }
+      // sair: a areia desmorona da borda que desce
+      if (gone > 0) { const yy = U.baseY.value + (1.08 - gone * 1.25) * H; grains(tv.set(rp.x + G.rand(-0.7, 0.7), Math.max(0.2, yy), rp.z + G.rand(-0.6, 0.6)), low() ? 2 : 7, { spread: 0.5, up: -0.5, grav: 9, color: 0xe2c690 }); }
       // ombros no mundo
-      const lift = root.position.y;
-      const sy = (3.45 * scale) + lift;
-      // pontos de descanso: as mãos envolvem o dobrador na frente do peito (abraço protetor)
+      const sy = 3.2 * scale + root.position.y;
       for (const A2 of arms) {
-        sh.copy(root.position).addScaledVector(rt, A2.s * 0.66 * scale).setY(sy);
-        const rest = c.pos.clone().addScaledVector(fw, 0.55).addScaledVector(rt, A2.s * 0.32).setY(c.pos.y + 1.15 + Math.sin(t * 1.6 + A2.s) * 0.05);
+        sh.copy(root.position).addScaledVector(rt, A2.s * 0.6 * scale).setY(sy);
+        const rest = c.pos.clone().addScaledVector(fw, 0.55).addScaledVector(rt, A2.s * 0.34).setY(c.pos.y + 1.15 + Math.sin(t * 1.6 + A2.s) * 0.06);
         const open = c.pos.clone().addScaledVector(rt, A2.s * 2.4).addScaledVector(fw, 0.4).setY(sy + 0.6);
-        let want = t < 1.1 ? open : rest.clone().lerp(open, Math.max(0, 1 - (t - 1.1) / 0.5));
+        let want = t < 1.3 ? open : rest.clone().lerp(open, Math.max(0, 1 - (t - 1.3) / 0.6));
         if (gone > 0) want = rest.clone().lerp(open, gone);
-        // ataque: puxa o braço para trás, estica e soca o inimigo
+        let curlWant = 0.15 + Math.sin(t * 1.3 + A2.s) * 0.08;
+        // ataque: puxa o braço para trás (antecipação), estica e soca o inimigo, volta suave
         if (A2.atk > 0) {
           A2.atkT += dt; const u = A2.atkT;
           const tgt = A2.target && alive(A2.target) ? A2.target.pos.clone().setY(A2.target.pos.y + 1) : A2.tp;
           A2.tp = tgt;
-          const wind = sh.clone().addScaledVector(fw, -0.8).addScaledVector(rt, A2.s * 0.9).setY(sy + 1.4);
-          if (u < 0.32) want = want.clone().lerp(wind, G.E.out(u / 0.32));
-          else if (u < 0.5) want = wind.clone().lerp(tgt, G.E.in ? G.E.in((u - 0.32) / 0.18) : ((u - 0.32) / 0.18) ** 2);
-          else if (u < 0.75) want = tgt.clone();
-          else want = tgt.clone().lerp(want, (u - 0.75) / 0.35);
+          const wind = sh.clone().addScaledVector(fw, -0.9).addScaledVector(rt, A2.s * 1.0).setY(sy + 1.5);
+          if (u < 0.34) want = want.clone().lerp(wind, G.E.io(u / 0.34));
+          else if (u < 0.5) want = wind.clone().lerp(tgt, G.E.in((u - 0.34) / 0.16));
+          else if (u < 0.72) want = tgt.clone();
+          else want = tgt.clone().lerp(want, G.E.sine(Math.min(1, (u - 0.72) / 0.45)));
+          curlWant = u < 0.25 ? 0.1 : u < 0.85 ? 1 : 0.3;
+          if (u > 0.3 && !A2.rib) { A2.ribEnd = false; A2.rib = FX.ribbon(() => (!A2.ribEnd ? A2.hand.position : null), { color: 0xe8c98a, w: 0.38 * scale, n: 14, alpha: 0.55, normal: true }); }
+          if (u > 0.82 && A2.rib && !A2.ribEnd) { A2.ribEnd = true; A2.rib.stop(); }
           if (u >= 0.5 && !A2.hitDone) {
             A2.hitDone = true;
-            FX.dust(tgt, 14, { spread: 1.4, color: 0xdcc390, up: 2.5 }); FX.ring(tgt.clone().setY(0.1), 0.3, 2.4, 0.3, { color: 0xe8d3a0, alpha: 0.55 }); FX.shake(0.45); G.SFX.play('heavy', 0.8);
-            for (const f of foes(c)) if (f.pos.distanceTo(tv.copy(tgt).setY(f.pos.y)) < 1.7) strike(c, f, { dmg: p.dmg || 32, kb: 9, up: 6, heavy: true, ub: true }, sh);
+            grains(tgt, 22, { spread: 1.6, up: 3.5 }); FX.dustBillow(tgt, 5, { spread: 1.4, size: 1.3 }); FX.ring(tgt.clone().setY(0.1), 0.3, 2.6, 0.32, { color: 0xe8d3a0, alpha: 0.55 }); FX.shake(0.45); G.SFX.play('heavy', 0.8);
+            for (const f of foes(c)) if (f.pos.distanceTo(tv.copy(tgt).setY(f.pos.y)) < 1.7) { const r2 = strike(c, f, { dmg: p.dmg || 32, kb: 9, up: 6, heavy: true, ub: true }, sh); if ((ok(r2) || r2 === 'armor' || r2 === 'sa') && G.dryApply) G.dryApply(f, p.dry || 4, 0.2); }
           }
-          if (u > 1.1) { A2.atk = 0; A2.target = null; }
+          if (u > 1.2) { A2.atk = 0; A2.target = null; A2.rib = null; A2.ribEnd = false; }
         }
+        if (A2.grabT > 0) { A2.grabT -= dt; curlWant = 1; }
+        A2.curl = G.damp(A2.curl, curlWant, 14, dt);
         if (!A2.cur) A2.cur = want.clone();
-        A2.cur.lerp(want, 1 - Math.exp(-(A2.atk ? 22 : 9) * dt));
-        // braço esticável: ombro → cotovelo (para fora e para baixo) → mão
+        A2.cur.lerp(want, 1 - Math.exp(-(A2.atk ? 20 : 8) * dt));
+        // braço esticável: ombro -> cotovelo (para fora e para baixo) -> mão
         hp.copy(A2.cur);
         el.copy(sh).lerp(hp, 0.5).addScaledVector(rt, A2.s * 0.45 * scale).y -= 0.35 * scale;
-        const rr = 0.17 * scale;
+        // mais grosso quando recolhido, afina um pouco ao esticar (a areia se espalha pelo comprimento)
+        const rr = 0.19 * scale * G.clamp(2.6 / Math.max(1, sh.distanceTo(hp)), 0.72, 1);
         between(A2.up, sh, el, rr); between(A2.lo2, el, hp, rr * 0.8);
-        A2.hand.position.copy(hp); A2.hand.lookAt(tv.copy(hp).add(tv2.copy(hp).sub(el))); A2.hand.scale.setScalar(scale * 1.1);
-        if (!low() && Math.random() < 0.25) FX.dust(el, 1, { spread: 0.2, color: 0xe3cc98, up: -1, size: 0.35, alpha: 0.4 });
+        A2.elbow.position.copy(el); A2.elbow.scale.setScalar(rr * 0.7);
+        ringOn(A2.band1, sh, el, 0.3, rr * 0.98); ringOn(A2.band2, el, hp, 0.86, rr * 0.6);
+        A2.hand.position.copy(hp); A2.hand.lookAt(tv.copy(hp).add(tv2.copy(hp).sub(el))); A2.hand.scale.setScalar(scale * 0.92);
+        A2.hand.userData.curl(A2.curl, t);
+        if (!low() && Math.random() < 0.3) grains(el, 1, { spread: 0.1, up: -0.4, grav: 4, size: 0.1 });
       }
       // defesa: uma das mãos pega no ar os projéteis inimigos que chegam perto
-      if (t > 1.1 && gone <= 0) for (const q of G.W.ents) {
+      if (t > 1.3 && gone <= 0) for (const q of G.W.ents) {
         if (!(q instanceof G.Proj) || q.dead || q.owner === c || q.phase !== 'fly') continue;
         if (q.pos.distanceTo(tv.copy(c.pos).setY(c.pos.y + 1)) < 3.2) {
-          const A2 = arms[caught++ % 2]; if (!A2.atk) A2.cur.lerp(q.pos, 0.7);
-          FX.dust(q.pos, 10, { spread: 1, color: 0xdcc390 }); G.SFX.play('poof', 0.5); q.die();
+          const A2 = arms[caught++ % 2]; if (!A2.atk) { A2.cur.lerp(q.pos, 0.75); A2.grabT = 0.35; }
+          grains(q.pos, 16, { spread: 1, up: 2 }); FX.dustBillow(q.pos, 2, { size: 0.8 }); G.SFX.play('poof', 0.5); q.die();
         }
       }
       // ataques alternados
-      if (t > nextAtk && t < life - 1.2) {
+      if (t > nextAtk && t < life - 1.3) {
         const o = foes(c).sort((a, b) => flatD(a.pos, c.pos) - flatD(b.pos, c.pos))[0];
         if (o && flatD(o.pos, c.pos) < (p.reach || 9)) { const A2 = arms[side++ % 2]; A2.atk = 1; A2.atkT = 0; A2.hitDone = false; A2.target = o; A2.tp = o.pos.clone().setY(o.pos.y + 1); }
         nextAtk = t + (p.every || 1.35);
       }
-      if (k >= 1) { FX.dust(c.pos, 24, { spread: 3, color: 0xdcc390, up: 3 }); }
+      if (k >= 1) { grains(c.pos.clone().setY(0.5), 30, { spread: 3, up: 3 }); FX.dustBillow(c.pos.clone().setY(0.3), 6, { spread: 2.5, size: 1.5 }); }
     }, c);
+    ge.cleanup = () => { for (const m of mats.concat(glowMats)) m.dispose(); for (const A2 of arms) if (A2.rib) A2.rib.stop(); };
   };
-
   // ======================================================================
   // GOLPES (e60–e74) + sub-estilo de cada golpe novo e dos golpes de areia antigos
   // ======================================================================
@@ -792,16 +1101,16 @@
       a: [[0, S], [0.12, 'aGatherR', 'out'], [0.3, 'aPalmR', 'io'], [0.62, 'aPalmR'], [0.72, 'ePunchR', 'snap'], [1.0, S, 'sine']],
       ev: [[0.15, 'tlStoneBullet', { charge: 0.5, dmg: 72 }]] },
     // AREIA
-    { id: 'e70', sub: 'areia', n: 'Pirâmide de Poeira', type: 'atk', cost: 22, cd: 7, r: [2, 9], sa: true, d: 'Solta uma rajada cônica de pó que termina num quadrado: a base esmaga o chão em quadrado e arremessa.',
+    { id: 'e70', sub: 'areia', dry: 4, n: 'Pirâmide de Poeira', type: 'atk', cost: 22, cd: 7, r: [2, 9], sa: true, d: 'Solta uma rajada cônica de pó que termina num quadrado: a base esmaga o chão em quadrado e arremessa.',
       a: [[0, S], [0.15, 'aGatherR', 'out'], [0.32, 'aDoublePalm', 'snap'], [1.05, 'aDoublePalm'], [1.3, S, 'sine']],
       ev: [[0.32, 'tlDustCone', { len: 9, half: 2.4, dmg: 46 }]] },
     { id: 'e71', sub: 'areia', n: 'Redemoinho Ressecante', type: 'ctl', cost: 22, cd: 10, r: [2, 14], d: 'Um tornado de areia quente persegue o inimigo, o ergue e o RESSECA: recebe mais dano, fica lento e perde vida.',
       a: [[0, S], [0.15, 'aCircle1', 'out'], [0.32, 'aCircle2', 'io'], [0.5, 'aArmsUp', 'back'], [0.9, S, 'sine']],
       ev: [[0.45, 'tlDryTornado', { dur: 4.6, dry: 6 }]] },
-    { id: 'e72', sub: 'areia', n: 'Asas de Areia', type: 'mob', cost: 14, cd: 6, r: [5, 16], d: 'A areia forma asas: plana para a frente por cima de tudo e mergulha numa explosão que cega.',
+    { id: 'e72', sub: 'areia', dry: 3, dryWin: 4, n: 'Asas de Areia', type: 'mob', cost: 14, cd: 6, r: [5, 16], d: 'A areia forma asas: plana para a frente por cima de tudo e mergulha numa explosão que cega.',
       a: [[0, S], [0.12, 'eSink', 'out'], [0.3, 'aGlide', 'out'], [1.1, 'aGlide'], [1.3, 'eStompDown', 'expo'], [1.55, S, 'sine']], dur: 1.6,
       ev: [[0.2, 'tlSandWings', { t: 1.05, spd: 15, dmg: 38 }]] },
-    { id: 'e73', sub: 'areia', n: 'Chacal de Areia', type: 'atk', cost: 14, cd: 7, r: [2, 16], d: 'Uma fera de areia corre até o inimigo, morde duas vezes e se desmancha.',
+    { id: 'e73', sub: 'areia', dry: 4, dryWin: 4, n: 'Chacal de Areia', type: 'atk', cost: 14, cd: 7, r: [2, 16], d: 'Uma fera de areia corre até o inimigo, morde duas vezes e se desmancha.',
       a: [[0, S], [0.15, 'ePalmGround', 'out'], [0.38, 'eLiftHigh', 'back'], [0.55, 'ePushFwd', 'snap'], [0.9, S, 'sine']],
       ev: [[0.4, 'tlJackal', { dmg1: 18, dmg2: 30 }]] },
     { id: 'e74', sub: 'areia', n: 'Garra Árida', type: 'atk', cost: 10, cd: 4, r: [0, 2.6], d: 'Agarra com a mão aberta e suga a água do corpo: dano, cura um pouco e RESSECA o alvo.',
@@ -814,5 +1123,7 @@
   const L = G.MOVELIST.earth;
   for (const m of NEW) { if (L.find((q) => q.id === m.id)) continue; L.push(m); if (G.earthFlow) G.earthFlow.rebuild(m); }
   for (const id of ['e54', 'e55', 'e56', 'e57', 'e58', 'e59']) { const m = L.find((q) => q.id === id); if (m && !m.sub) m.sub = 'areia'; }
-  G.EARTH_SUBS = { lava: 'Lava', metal: 'Metal', areia: 'Areia' };
+  G.EARTH_SUBS = { lava: 'Lava', metal: 'Metal', areia: 'Areia', poeira: 'Poeira' };
+  // usados por terra-areia.js (logia, homem-areia, tempestade, poeira)
+  G.TF = { TX, M, ent, strike, alive, foes, dirTo, ok, inArena, keep, sstep, flatD };
 })();

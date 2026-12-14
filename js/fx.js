@@ -3,6 +3,7 @@
   const T = THREE;
   const FX = (G.FX = {});
   FX.pxU = { value: 1 };
+  FX.time = { value: 0 }; // relógio único dos shaders animados (lava, aço, areia)
   const tmp = new T.Vector3();
 
   const VS = `uniform float pxScale; attribute float size; attribute float alpha; attribute vec3 col; varying float vA; varying vec3 vC;
@@ -10,8 +11,22 @@
   const FS = `varying float vA; varying vec3 vC; uniform float soft;
     void main(){ vec2 d=gl_PointCoord-0.5; float r=length(d); if(r>0.5) discard; float a=smoothstep(0.5,soft,r)*vA; gl_FragColor=vec4(vC,a); }`;
 
+  // grão / nuvem de areia: borda irregular (ruído), giro próprio por partícula e luz vinda de cima (parece volume)
+  const VSG = `uniform float pxScale; attribute float size; attribute float alpha; attribute vec3 col; attribute float seed; varying float vA; varying vec3 vC; varying float vS;
+    void main(){ vA=alpha; vC=col; vS=seed; if(alpha<0.004){ gl_PointSize=0.0; gl_Position=vec4(2.0,2.0,2.0,1.0); return; } vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=min(size*(520.0/-mv.z)*pxScale,200.0); gl_Position=projectionMatrix*mv; }`;
+  const FSG = `varying float vA; varying vec3 vC; varying float vS;
+    float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x), mix(h(i+vec2(0.0,1.0)),h(i+vec2(1.0,1.0)),f.x), f.y); }
+    void main(){ vec2 d=gl_PointCoord-0.5; float r=length(d); if(r>0.5) discard;
+      float a=vS*6.2831; vec2 q=mat2(cos(a),-sin(a),sin(a),cos(a))*d;
+      float nn=vn(q*4.5+vS*37.0)*0.65+vn(q*10.0+vS*91.0)*0.35;
+      float m=smoothstep(0.5,0.08,r+(nn-0.5)*0.42);
+      if(m<0.01) discard;
+      float shade=0.78+0.42*(0.5-d.y)+(nn-0.5)*0.3;
+      gl_FragColor=vec4(vC*shade,m*vA); }`;
+
   class PSys {
-    constructor(scene, n, additive) {
+    constructor(scene, n, additive, opt = {}) {
       this.n = n; this.i = 0;
       const g = new T.BufferGeometry();
       this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3);
@@ -20,8 +35,9 @@
       g.setAttribute('col', new T.BufferAttribute(this.col, 3));
       g.setAttribute('size', new T.BufferAttribute(this.size, 1));
       g.setAttribute('alpha', new T.BufferAttribute(this.alpha, 1));
+      if (opt.grain) { this.seed = new Float32Array(n); for (let i = 0; i < n; i++) this.seed[i] = Math.random(); g.setAttribute('seed', new T.BufferAttribute(this.seed, 1)); }
       this.g = g;
-      const m = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, uniforms: { soft: { value: additive ? 0.0 : 0.25 }, pxScale: FX.pxU }, blending: additive ? T.AdditiveBlending : T.NormalBlending });
+      const m = new T.ShaderMaterial({ vertexShader: opt.grain ? VSG : VS, fragmentShader: opt.grain ? FSG : FS, transparent: true, depthWrite: false, uniforms: { soft: { value: additive ? 0.0 : 0.25 }, pxScale: FX.pxU }, blending: additive ? T.AdditiveBlending : T.NormalBlending });
       this.pts = new T.Points(g, m); this.pts.frustumCulled = false;
       scene.add(this.pts);
       this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n);
@@ -172,6 +188,7 @@
     FX.scene = scene; FX.camera = camera;
     FX.dustS = new PSys(scene, 3500, false);
     FX.glowS = new PSys(scene, 3500, true);
+    FX.grainS = new PSys(scene, 2600, false, { grain: true });
     // detritos
     FX.deb = [];
     const dg = [FX.rockGeo(0.12), FX.rockGeo(0.18), FX.rockGeo(0.09)];
@@ -201,7 +218,7 @@
   };
 
   FX.clear = () => {
-    FX.dustS.clear(); FX.glowS.clear();
+    FX.dustS.clear(); FX.glowS.clear(); FX.grainS.clear();
     for (const d of FX.deb) { d.life = 0; d.m.visible = false; }
     for (const e of FX.meshes) { FX.scene.remove(e.m); }
     FX.meshes = [];
@@ -272,8 +289,95 @@
     }
     if (!o.noGlow) FX.glow(p, Math.ceil(n / 3), { color: o.ice ? 0xeafaff : 0xbfefff, size: sz * 0.8, speed: sp * 0.4 });
   };
+  // ---------- areia, poeira, brasas, faíscas (terra ampliada) ----------
+  const lowQ = () => !!(G.Q && G.Q.low);
+  const tC = new T.Color(), tC2 = new T.Color();
+  // tom de areia variado (3 tons ao redor da cor base): os grãos não ficam todos iguais
+  const shadeOf = (base, k) => tC.set(base).offsetHSL(rnd(-0.015, 0.015), rnd(-0.06, 0.04), k);
+  // grãos de areia: pequenos, com peso (caem) e tom variado
+  FX.grains = (p, n = 10, o = {}) => {
+    if (lowQ()) n = Math.ceil(n * 0.4);
+    const sp = o.spread != null ? o.spread : 1, up = o.up != null ? o.up : 2, base = o.color || 0xd9bd84, sz = o.size || 0.16;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.2832, r = Math.random() * sp;
+      const v = V(Math.cos(a) * r * 2 + (o.vx || 0), rnd(0.3, 1) * up + (o.vy || 0), Math.sin(a) * r * 2 + (o.vz || 0));
+      if (o.dir) v.addScaledVector(o.dir, rnd(0.5, 1) * (o.dirAmt || 1));
+      FX.grainS.emit(V(p.x + Math.cos(a) * r * 0.35, p.y, p.z + Math.sin(a) * r * 0.35), v, rnd(0.5, 1.1) * (o.life || 1), sz * rnd(0.7, 1.3), sz * (o.grow || 0.8), shadeOf(base, rnd(-0.12, 0.08)), o.alpha || 0.95, o.grav != null ? o.grav : 9, o.drag || 1.2, o.orb);
+    }
+  };
+  // nuvem de poeira: cresce devagar, quase parada (camada de trás dos impactos de areia)
+  FX.dustBillow = (p, n = 4, o = {}) => {
+    if (lowQ()) n = Math.max(1, Math.ceil(n * 0.4));
+    const sp = o.spread || 1.2, base = o.color || 0xcfb07a, sz = o.size || 1.1;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.2832, r = Math.random() * sp;
+      const v = V(Math.cos(a) * r * 1.4 + (o.vx || 0), rnd(0.2, 1) * (o.up != null ? o.up : 0.8), Math.sin(a) * r * 1.4 + (o.vz || 0));
+      FX.grainS.emit(V(p.x + Math.cos(a) * r * 0.5, p.y + rnd(-0.1, 0.2), p.z + Math.sin(a) * r * 0.5), v, rnd(1.0, 1.8) * (o.life || 1), sz * rnd(0.5, 0.8), sz * rnd(1.8, 2.8), shadeOf(base, rnd(-0.08, 0.06)), o.alpha || 0.38, -0.15, 1.6);
+    }
+  };
+  // brasas: sobem ondulando e esfriam (amarelo -> laranja -> vermelho escuro)
+  const EMB = [0xfff2b0, 0xffc04a, 0xff8a2a, 0xff5a1a, 0xc83a12];
+  FX.embers = (p, n = 6, o = {}) => {
+    if (lowQ()) n = Math.ceil(n * 0.45);
+    const sp = o.spread || 0.6;
+    for (let i = 0; i < n; i++) {
+      const v = V(rnd(-1, 1) * sp * 1.4, rnd(1.2, 3.2) * (o.up || 1), rnd(-1, 1) * sp * 1.4);
+      if (o.dir) v.addScaledVector(o.dir, rnd(0.3, 1));
+      const c = EMB[Math.min(EMB.length - 1, (Math.random() * Math.random() * EMB.length) | 0)];
+      FX.glowS.emit(V(p.x + rnd(-sp, sp) * 0.4, p.y, p.z + rnd(-sp, sp) * 0.4), v, rnd(0.6, 1.5) * (o.life || 1), (o.size || 0.12) * rnd(0.7, 1.4), (o.size || 0.12) * 0.3, c, 0.95, -0.6, 1.1, o.swirl ? { x: p.x, z: p.z, w: rnd(-3, 3), rv: 0.4 } : null);
+    }
+  };
+  // faíscas de metal: rápidas, caem e quicam; cada uma é um rastrinho de 3 pontos (parece um risco)
+  FX.sparks = (p, n = 10, o = {}) => {
+    if (lowQ()) n = Math.ceil(n * 0.45);
+    const sp = o.speed || 9, col = o.color || 0xfff0c0;
+    for (let i = 0; i < n; i++) {
+      const v = V(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 1)).normalize().multiplyScalar(sp * rnd(0.4, 1));
+      if (o.dir) v.addScaledVector(o.dir, sp * rnd(0.3, 0.8));
+      const life = rnd(0.25, 0.55), s = (o.size || 0.09) * rnd(0.8, 1.3);
+      const segs = lowQ() ? 1 : 3;
+      for (let k = 0; k < segs; k++) FX.glowS.emit(V(p.x - v.x * 0.014 * k, p.y - v.y * 0.014 * k, p.z - v.z * 0.014 * k), v, life, s * (1 - k * 0.25), s * 0.2, k ? 0xffb050 : col, 1 - k * 0.25, 16, 0.8);
+    }
+    if (!o.noFlash) FX.glowS.emit(V(p.x, p.y, p.z), V(0, 0, 0), 0.09, (o.size || 0.09) * 9, (o.size || 0.09) * 3, 0xfff6dc, 0.9, 0, 0);
+  };
+  // fita de rastro que segue um ponto (lâminas, cabos, discos, braços de areia). get() devolve a posição atual.
+  // devolve { stop() }: depois do stop a fita encolhe e some.
+  const ribV = new T.Vector3(), ribS = new T.Vector3(), ribC = new T.Vector3();
+  FX.ribbon = (get, o = {}) => {
+    const N = lowQ() ? Math.max(6, (o.n || 16) >> 1) : o.n || 16;
+    const pts = []; const p0 = get() || new T.Vector3(); for (let i = 0; i < N; i++) pts.push(p0.clone());
+    const pos = new Float32Array(N * 2 * 3), al = new Float32Array(N * 2);
+    const idx = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('alpha', new T.BufferAttribute(al, 1)); g.setIndex(idx);
+    const mat = new T.ShaderMaterial({
+      uniforms: { uCol: { value: new T.Color(o.color || 0xffffff) }, uA: { value: o.alpha || 0.7 } },
+      vertexShader: 'attribute float alpha; varying float vA; void main(){ vA=alpha; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 uCol; uniform float uA; varying float vA; void main(){ gl_FragColor=vec4(uCol, vA*uA); }',
+      transparent: true, depthWrite: false, side: T.DoubleSide, blending: o.normal ? T.NormalBlending : T.AdditiveBlending,
+    });
+    const m = new T.Mesh(g, mat); m.frustumCulled = false;
+    let stopped = false, fade = 1, acc = 0;
+    const w = o.w || 0.25, step = o.step || 0.016;
+    const h = { stop() { stopped = true; } };
+    FX.temp(m, 999, (e2, k, dt) => {
+      if (stopped) { fade -= dt / (o.fadeT || 0.25); e2.life = Math.min(e2.life, 0.3); }
+      else { const np = get(); if (!np) stopped = true; else { acc += dt; if (acc >= step) { acc = 0; pts.pop(); pts.unshift(np.clone()); } else pts[0].copy(np); } }
+      const cam = FX.camera.position;
+      for (let i = 0; i < N; i++) {
+        const a = pts[i], b = pts[Math.min(N - 1, i + 1)], c0 = pts[Math.max(0, i - 1)];
+        ribV.copy(c0).sub(b); ribC.copy(cam).sub(a); ribS.crossVectors(ribV, ribC).normalize();
+        const u = i / (N - 1), ww = w * (1 - u) * (o.taper === false ? 1 : 1);
+        pos[i * 6] = a.x + ribS.x * ww; pos[i * 6 + 1] = a.y + ribS.y * ww; pos[i * 6 + 2] = a.z + ribS.z * ww;
+        pos[i * 6 + 3] = a.x - ribS.x * ww; pos[i * 6 + 4] = a.y - ribS.y * ww; pos[i * 6 + 5] = a.z - ribS.z * ww;
+        al[i * 2] = al[i * 2 + 1] = (1 - u) * (1 - u) * Math.max(0, fade);
+      }
+      g.attributes.position.needsUpdate = true; g.attributes.alpha.needsUpdate = true;
+      if (o.life && e2.max - e2.life > o.life) stopped = true;
+    });
+    return h;
+  };
   // cor de cada elemento
-  FX.elCol = (el) => ({ earth: 0xffc46b, air: 0xcff6ff, fire: 0xff8a2a, water: 0x6fd0ff, smoke: 0xb4a8e0, star: 0xb48cff, web: 0xf4f4ff, heaven: 0xbff7d8, umbra: 0x9a6cff, weather: 0x9ad0ff, causa: 0xff5a3a, volt: 0xfff27a }[el] || 0xffffff);
+  FX.elCol =(el) => ({ earth: 0xffc46b, air: 0xcff6ff, fire: 0xff8a2a, water: 0x6fd0ff, smoke: 0xb4a8e0, star: 0xb48cff, web: 0xf4f4ff, heaven: 0xbff7d8, umbra: 0x9a6cff, weather: 0x9ad0ff, causa: 0xff5a3a, volt: 0xfff27a }[el] || 0xffffff);
   // fumaça: nuvens cinzentas que crescem, sobem devagar e somem (no modo leve: menos e menores)
   const SMOKE = [0x5c5a66, 0x75727e, 0x8d8a96, 0x4a4852, 0x9a96a6];
   const SMOKED = [0x2a282e, 0x3a3840, 0x4a4650, 0x221f26];
@@ -384,7 +488,8 @@
   };
 
   FX.update = (dt, rdt) => {
-    FX.dustS.update(dt); FX.glowS.update(dt);
+    FX.dustS.update(dt); FX.glowS.update(dt); FX.grainS.update(dt);
+    FX.time.value += dt;
     for (const d of FX.deb) {
       if (d.life <= 0) continue;
       d.life -= dt;

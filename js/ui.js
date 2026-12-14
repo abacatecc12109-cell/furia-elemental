@@ -240,7 +240,7 @@
         const c = document.createElement('div');
         const inDeck = this.deck.includes(m.id);
         c.className = `card t-${m.type} ${inDeck && !this.bookMode ? 'in' : ''} ${this.previewId === m.id ? 'sel' : ''}`;
-        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}${m.sub ? ' <span class="csub">' + ({ lava: '🌋', metal: '⚙', areia: '🏜' }[m.sub] || '') + '</span>' : ''}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
+        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}${m.sub ? ' <span class="csub">' + ({ lava: '🌋', metal: '⚙', areia: '🏜', poeira: '◇' }[m.sub] || '') + '</span>' : ''}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
         c.onmouseenter = () => this.preview(m.id);
         c.onclick = () => {
           this.preview(m.id, true);
