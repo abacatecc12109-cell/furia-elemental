@@ -137,6 +137,7 @@
       if (tgt.hp <= 0) { tgt.hp = 1; }
       return 'block';
     }
+    if (tgt.buffs.dry) dmg *= 1 + (tgt.buffs.dry.val || 0.2); // ressecado (terra/areia): o corpo seco recebe mais dano
     const armor = Math.max(tgt.buffs.armor ? tgt.buffs.armor.val : 0, tgt.buffs.smokeform ? tgt.buffs.smokeform.val : 0, tgt.buffs.webArmor ? tgt.buffs.webArmor.val : 0);
     dmg *= 1 - armor;
     if (tgt.state === 'down') dmg *= 0.55; // proteção contra combos infinitos no chão
@@ -899,7 +900,9 @@
       this.shadow.scale.set(sh, sh, sh); this.shadow.visible = !this.hidden && !(this.fadeA < 0.3);
       // brilho de chi cheio/armadura
       if (this.lastHit && performance.now() - this.lastHit < 90) this.rig.tint(0xffffff, 0.3);
+      else if (this.buffs.ironSkin) this.rig.tint(0xb8c2d0, 0.5);
       else if (this.buffs.armor) this.rig.tint(0x6b4a20, 0.25);
+      else if (this.buffs.dry) this.rig.tint(0xc9a06a, 0.3);
       else if (this.buffs.float || this.buffs.speed) this.rig.tint(0x88e6ff, 0.18);
       else this.rig.tint(0, 0);
       // controle do elemento: gasta chi e liga a mão ao elemento

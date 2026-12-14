@@ -92,6 +92,7 @@
   .dkTop h1 { margin:0 16px 0 0; font-size:24px; color:var(--paper); }
   .ftab, .btab { background:rgba(0,0,0,.5); color:#ddd; border:1px solid rgba(255,255,255,.25); padding:5px 12px; border-radius:16px; font-size:13px; }
   .ftab.on, .btab.on { background:var(--gold); color:var(--ink); font-weight:bold; }
+  .card .csub { font-size:12px; margin-left:3px; } .ftab.fsub { border-color:rgba(255,180,90,.5); }
   .btabs { display:none; gap:6px; } #deck.book .btabs { display:flex; } #deck.book .deckonly { display:none !important; }
   #cards { position:absolute; left:14px; top:64px; bottom:120px; width:440px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; padding-right:6px; }
   #deck.book #cards { bottom:20px; }
@@ -308,7 +309,7 @@
   <div id="p2hint">Clique no elemento do Jogador 2
     <div style="font-size:16px;margin-top:10px;line-height:2.2">Na luta: <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>= setas (2× dobrar, segurar guiar) <span class="pb sh">RB</span>soco <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear <span class="pb dp">L</span>andar <span class="pb dp">R</span>câmera</div></div>
   <div class="elcards">
-    <button class="elcard earth" data-el="earth"><span class="glyph">⛰</span><h2>TERRA</h2><p>Lento e pesado, mas cada golpe esmaga. Muros, colunas, terremotos e armaduras de pedra.</p></button>
+    <button class="elcard earth" data-el="earth"><span class="glyph">⛰</span><h2>TERRA</h2><p>Lento e pesado, mas cada golpe esmaga. Muros, colunas e terremotos, mais lava, metal e areia viva.</p></button>
     <button class="elcard air" data-el="air"><span class="glyph">🌀</span><h2>AR</h2><p>Rápido e evasivo. Pulo duplo, lâminas, tornados, reflexos e golpes que arremessam longe.</p></button>
     <button class="elcard fire" data-el="fire"><span class="glyph">🔥</span><h2>FOGO</h2><p>Agressivo. Socos e chutes de fogo, queimaduras, explosões, relâmpagos e meteoros.</p></button>
     <button class="elcard water" data-el="water"><span class="glyph">🌊</span><h2>ÁGUA</h2><p>Fluida e versátil. Chicotes, ondas, gelo que prende, cura e escudos de água.</p></button>
@@ -369,7 +370,7 @@
   <div class="dkTop">
     <h1 id="dkTitle">Monte seu deck</h1>
     <div class="btabs"><button class="btab on" data-el="earth">Terra</button><button class="btab" data-el="air">Ar</button><button class="btab" data-el="fire">Fogo</button><button class="btab" data-el="water">Água</button><button class="btab" data-el="smoke">Fumaça</button><button class="btab" data-el="star">Estrela</button><button class="btab" data-el="web">Teia</button><button class="btab" data-el="lapse">Lapso</button><button class="btab" data-el="heaven">Céu</button><button class="btab" data-el="umbra">Sombra</button><button class="btab" data-el="weather">Clima</button><button class="btab" data-el="causa">Causalidade</button><button class="btab" data-el="volt">Eletricidade</button><button class="btab" data-el="omni">Omnitrix</button><button class="btab" data-el="rubber">Borracha</button><button class="btab" data-el="arqueiro">Arqueiro</button><button class="btab" data-el="papel">Papel</button></div>
-    <button class="ftab on" data-f="all">Todas</button><button class="ftab" data-f="atk">Ataque</button><button class="ftab" data-f="ctl">Controle</button><button class="ftab" data-f="def">Defesa</button><button class="ftab" data-f="mob">Mobilidade</button><button class="ftab" data-f="sup">Supremas</button>
+    <button class="ftab on" data-f="all">Todas</button><button class="ftab" data-f="atk">Ataque</button><button class="ftab" data-f="ctl">Controle</button><button class="ftab" data-f="def">Defesa</button><button class="ftab" data-f="mob">Mobilidade</button><button class="ftab" data-f="sup">Supremas</button><button class="ftab fsub" data-f="lava">🌋 Lava</button><button class="ftab fsub" data-f="metal">⚙ Metal</button><button class="ftab fsub" data-f="areia">🏜 Areia</button>
   </div>
   <div id="cards"></div>
   <div id="pv"><div id="pvName">Passe o mouse numa dobra</div><div id="pvType" class="ty"></div><div id="pvDesc">A prévia animada aparece na arena. Clique para colocar ou tirar do deck.</div><div id="pvStats"></div></div>
@@ -445,7 +446,7 @@
 <script type="module">
   import * as THREE from 'three';
   window.THREE = THREE;
-  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'papel-base', 'arch-papel', 'gesture', 'coop-maps', 'moves-earth', 'earth-flow', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'moves-papel', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
+  const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'arch-lapse', 'arch-heaven', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'papel-base', 'arch-papel', 'gesture', 'coop-maps', 'moves-earth', 'earth-flow', 'terra-forja', 'moves-air', 'moves-fire', 'moves-water', 'moves-smoke', 'moves-star', 'moves-web', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'moves-rubber', 'moves-arqueiro', 'moves-papel', 'ai', 'net', 'pad', 'ui', 'main', 'coop'];
   for (const f of files) {
     await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
   }

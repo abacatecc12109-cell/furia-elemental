@@ -232,14 +232,15 @@
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      document.querySelectorAll('.ftab').forEach((b) => b.classList.toggle('on', b.dataset.f === this.filter));
+      if (el !== 'earth' && G.EARTH_SUBS && G.EARTH_SUBS[this.filter]) this.filter = 'all';
+      document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = el === 'earth' ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {
-        if (this.filter !== 'all' && m.type !== this.filter) return;
+        if (this.filter !== 'all' && m.type !== this.filter && m.sub !== this.filter) return;
         const c = document.createElement('div');
         const inDeck = this.deck.includes(m.id);
         c.className = `card t-${m.type} ${inDeck && !this.bookMode ? 'in' : ''} ${this.previewId === m.id ? 'sel' : ''}`;
-        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
+        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}${m.sub ? ' <span class="csub">' + ({ lava: '🌋', metal: '⚙', areia: '🏜' }[m.sub] || '') + '</span>' : ''}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
         c.onmouseenter = () => this.preview(m.id);
         c.onclick = () => {
           this.preview(m.id, true);
