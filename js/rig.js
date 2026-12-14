@@ -122,8 +122,8 @@
         trim: [belt(0.05, 0.036), ...wraps(0.14)] }),
       water: () => ({ robe: [shell(torso, (p) => body(p) && !vcut(Y.chest - 0.06, 0.01)(p), 0.015), ...sleeves(true, 0.02),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s) && p.y > Y.knee + 0.06 && p.y < Y.waist, 0.05))],
-        pants: pants(0.02),
-        trim: [belt(0.035, 0.032), ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'fore' + s, 'hand' + s) && p.y > Y.wrist + 0.0 && p.y < Y.wrist + 0.07, 0.03))] }),
+        pants: [...pants(0.02), belt(0.04, 0.034)], // faixa larga escura na cintura
+        trim: [belt(0.009, 0.04), ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'fore' + s, 'hand' + s) && p.y > Y.wrist + 0.0 && p.y < Y.wrist + 0.07, 0.03))] }),
       smoke: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.3), 0.017),
         shell(geo.armL[lv], (p) => is(p.b, 'chest', 'armL') || (is(p.b, 'foreL') && p.y > Y.wrist + 0.02), (p) => 0.016 + 0.012 * clamp01((Y.elbow - p.y) / (Y.elbow - Y.wrist)))],
         pants: pants(0.04),
@@ -238,6 +238,57 @@
       if (d < R && d > 1e-5) { p.x = cx + dx / d * R; p.z = cz + dz / d * R; }
     };
   }
+  // água: parka acolchoado de tribo polar — gola, punhos e barra de pelo, faixa escura com detalhe claro,
+  // manoplas, botas de pele de cano peludo e rabinho de cabelo. Tudo preso aos ossos que já animam.
+  function waterParka(rig, j, Y, apron, sh) {
+    const M = rig.clothMats, o = rig.o, low = !!(G.Q && G.Q.low);
+    const GC = G.BODY._wgeo || (G.BODY._wgeo = {});
+    // anel de pelo: toro de poucos lados com ruído de vértice (hash da posição -> sem rachar na emenda)
+    const fur = (R, r) => {
+      const k = R + '_' + r + (low ? 'l' : 'h');
+      if (GC[k]) return GC[k];
+      const g = new T.TorusGeometry(R, r, low ? 5 : 6, low ? 10 : 12), P = g.attributes.position, N = g.attributes.normal;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+        const h = Math.sin(Math.round(x * 1e3) * 12.9898 + Math.round(y * 1e3) * 78.233 + Math.round(z * 1e3) * 37.719) * 43758.5453;
+        const n = (h - Math.floor(h)) * r * 0.45;
+        P.setXYZ(i, x + N.getX(i) * n, y + N.getY(i) * n, z + N.getZ(i) * n);
+      }
+      g.computeVertexNormals(); return (GC[k] = g);
+    };
+    const furM = (M.fur = M.fur || new T.MeshStandardMaterial({ color: o.fur || 0xf1e8d4, roughness: 1, flatShading: true }));
+    const gloveM = (M.glove = M.glove || new T.MeshStandardMaterial({ color: new T.Color(o.robe).multiplyScalar(0.78), roughness: 0.85 }));
+    const bootM = (M.boot = M.boot || new T.MeshStandardMaterial({ color: o.boot || 0x6b4e36, roughness: 0.95 }));
+    const ring = (parent, R, r, y, sx, sz, z) => { const m = sh(new T.Mesh(fur(R, r), furM)); m.rotation.x = Math.PI / 2; m.position.set(0, y, z || 0); m.scale.set(sx || 1, sz || 1, 1); parent.add(m); return m; };
+    // gola de pelo grossa apoiada nos ombros (no peito, não segue a cabeça)
+    ring(j.chest, 0.1, 0.038, 0.29, 1.3, 1.05, -0.005);
+    // abas do parka na frente/atrás (balançam com as pernas) com barra de pelo
+    for (const f of [true, false]) { const piv = apron(f, 0.4, M.robe); const b = sh(new T.Mesh(new T.BoxGeometry(0.22, 0.04, 0.04), furM)); b.position.set(0, -0.4, f ? 0.014 : -0.014); piv.add(b); }
+    for (const s of ['L', 'R']) {
+      // barra de pelo do casaco nas coxas (meio da coxa)
+      ring(j['leg' + s], 0.105, 0.022, Y.knee + 0.07 - (Y.knee + 0.45), 1, 1.05);
+      // punho de pelo no fim da manga + manopla curta
+      ring(j['fore' + s], 0.056, 0.019, -0.225);
+      const mit = sh(new T.Mesh(GC.mit || (GC.mit = new T.SphereGeometry(1, 8, 6)), gloveM)); mit.position.set(0, -0.055, 0.004); mit.scale.set(0.036, 0.068, 0.05); j['hand' + s].add(mit);
+      const cuff = sh(new T.Mesh(GC.gcuff || (GC.gcuff = new T.CylinderGeometry(0.04, 0.036, 0.05, 10, 1, true)), gloveM)); cuff.position.y = -0.255; j['fore' + s].add(cuff);
+      // bota de pele: cano grosso na canela, pé arredondado, borda de pelo em cima
+      const shaft = sh(new T.Mesh(GC.boot || (GC.boot = new T.CylinderGeometry(0.088, 0.066, 0.21, 10)), bootM)); shaft.position.set(0, -0.325, -0.004); shaft.scale.z = 1.08; j['shin' + s].add(shaft);
+      ring(j['shin' + s], 0.088, 0.026, -0.22, 1, 1.08, -0.004);
+      const toe = sh(new T.Mesh(GC.toe || (GC.toe = new T.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), bootM)); toe.position.set(0, -0.08, 0.045); toe.scale.set(0.066, 0.09, 0.135); j['foot' + s].add(toe);
+    }
+    // faixa da cintura: nó claro na frente
+    const knot = sh(new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.02), M.trim)); knot.position.set(0.05, Y.waist - 1.0, Y.frontZ + 0.012); knot.rotation.z = 0.785; j.hips.add(knot);
+    // cabelo: touca curta + "rabo de lobo" pequeno atrás + duas trancinhas na frente das orelhas
+    hairOn(rig, j, 'short');
+    const hm = M.hair;
+    const tie = sh(new T.Mesh(new T.CylinderGeometry(0.022, 0.026, 0.03, 8), furM)); tie.position.set(0, 0.2, -0.12); tie.rotation.x = -0.9; j.head.add(tie);
+    const tail = new T.ConeGeometry(0.036, 0.13, 6); tail.translate(0, 0.065, 0);
+    const tm = sh(new T.Mesh(tail, hm)); tm.position.set(0, 0.21, -0.13); tm.rotation.x = -1.9; j.head.add(tm);
+    for (const s of [1, -1]) {
+      const br = sh(new T.Mesh(new T.CylinderGeometry(0.012, 0.01, 0.15, 6), hm)); br.position.set(0.122 * s, 0.07, 0.045); br.rotation.z = 0.06 * s; j.head.add(br);
+      const bead = sh(new T.Mesh(new T.SphereGeometry(0.016, 6, 4), M.trim)); bead.position.set(0.126 * s, -0.01, 0.045); j.head.add(bead);
+    }
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -250,12 +301,13 @@
       const piv = new T.Object3D(); piv.position.set(0, Y.waist - 1.0 - 0.02, front ? Y.frontZ : -Y.frontZ); j.hips.add(piv);
       const m = sh(new T.Mesh(new T.BoxGeometry(0.2, len, 0.014), mat)); m.position.set(0, -len / 2, front ? 0.012 : -0.012); piv.add(m);
       if (front) rig.apronF = piv; else rig.apronB = piv;
+      return piv;
     };
     if (style === 'earth') { pauldron('L', stone, 0.12); const m2 = sh(new T.Mesh(dome(0.085), stone)); m2.position.set(0.03, 0.06, 0); j.armL.add(m2); bracer('L', M.trim); bracer('R', M.trim); apron(true, 0.3, M.robe); apron(false, 0.3, M.robe); strawHatHair(rig, j); }
     if (style === 'air') { apron(false, 0.5, M.robe); }
     if (style === 'fire') { pauldron('L', gold, 0.1); pauldron('R', gold, 0.1); bracer('L', gold); bracer('R', gold);
       const b = sh(new T.Mesh(new T.BoxGeometry(0.09, 0.065, 0.02), gold)); b.position.set(0, Y.waist - 1.0, Y.frontZ + 0.03); j.hips.add(b); }
-    if (style === 'water') { apron(true, 0.45, M.robe); apron(false, 0.45, M.robe); }
+    if (style === 'water') waterParka(rig, j, Y, apron, sh);
     if (style === 'star') {
       // corrente dourada na gola e botões
       const ch = sh(new T.Mesh(new T.TorusGeometry(0.05, 0.008, 6, 16), gold)); ch.position.set(0.07, 0.18, 0.11); ch.rotation.set(0.3, 0.5, 0); j.chest.add(ch);
