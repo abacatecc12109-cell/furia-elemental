@@ -48,7 +48,7 @@
     vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.,4.,2.), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
     vec3 fireCol(float h, float hue){
       vec3 c = h > 0.75 ? mix(uC1, uC0, (h - 0.75) / 0.25) : h > 0.45 ? mix(uC2, uC1, (h - 0.45) / 0.3) : mix(uC3, uC2, clamp((h - 0.08) / 0.37, 0.0, 1.0));
-      if (uRainbow > 0.0) { vec3 r = hsv(fract(hue), 0.85, 1.0) * (0.55 + h * 0.75); r = mix(r, vec3(1.0), smoothstep(0.82, 1.0, h) * 0.8); c = mix(c, r, uRainbow); }
+      if (uRainbow > 0.0) { vec3 r = hsv(fract(hue), 0.9, 1.0) * (0.5 + h * 0.55); r = mix(r, vec3(1.0), smoothstep(0.9, 1.0, h) * 0.45); c = mix(c, r, uRainbow); }
       return c;
     }
   `;
@@ -176,11 +176,12 @@
       float n = n2(p) * 0.62 + n2(p * 2.31 + 5.7) * 0.38;
       float sway = n2(vec2(vUv.x * uRep * 0.5 + uSeed, uT * 1.3)) - 0.5;
       float ex = abs(fract(vUv.x) * 2.0 - 1.0);
-      float shape = n * 1.25 - pow(y, uFall) * 1.05 + (1.0 - y) * uBase + sway * 0.12 - uEdge * ex * ex * (0.55 + y);
+      // línguas de fogo separadas: a base é cheia, o meio vira labaredas e só algumas pontas chegam no alto
+      float shape = n * 1.4 - 0.42 - pow(y, uFall) * 0.95 + (1.0 - y) * uBase + sway * 0.14 - uEdge * ex * ex * (0.55 + y);
       if (shape <= 0.0) discard;
-      float h = clamp(shape * 1.7 + (1.0 - y) * 0.15, 0.0, 1.0);
-      float a = uOp * smoothstep(0.0, 0.22, shape) * (0.55 + 0.45 * vEdge) * smoothstep(0.0, 0.06, y + 0.02);
-      gl_FragColor = vec4(fireCol(h, vUv.x * 1.0 + y * 0.25 + uT * 0.45 + uHue), a);
+      float h = clamp(shape * 1.5 + (1.0 - y) * 0.12, 0.0, 1.0);
+      float a = uOp * smoothstep(0.0, 0.18, shape) * (0.5 + 0.5 * vEdge) * smoothstep(0.0, 0.06, y + 0.02);
+      gl_FragColor = vec4(fireCol(h, vUv.x * 1.0 + y * 0.25 + uT * 0.45 + uHue) * (0.55 + 0.45 * h), a);
     }`;
   const baseSheet = new T.ShaderMaterial({
     vertexShader: SHEET_VS, fragmentShader: SHEET_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
@@ -220,14 +221,15 @@
   // coluna de fogo que sobe do chão (erupção, pilar)
   LF.column = (pos, r, h, dur, pal = 'fire', o = {}) => {
     const g = new T.Group(); g.position.copy(pos).setY(pos.y || 0);
-    const outer = new T.Mesh(cylG(0.55, 1, low() ? 20 : 36), LF.sheetMat(pal, { rep: 6, sy: 1.4, spd: 4.5, fall: 1.6, base: 0.45, op: 0.95, rainbow: o.rainbow || 0, wave: 0.4 }));
+    const op = o.op || 0.95;
+    const outer = new T.Mesh(cylG(0.55, 1, low() ? 20 : 36), LF.sheetMat(pal, { rep: 6, sy: 1.4, spd: 4.5, fall: 1.6, base: 0.45, op, rainbow: o.rainbow || 0, wave: 0.4 }));
     g.add(outer);
     let inner = null;
-    if (!low()) { inner = new T.Mesh(cylG(0.4, 0.7, 20), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 4, sy: 1.8, spd: 6, fall: 2, base: 0.6, op: 0.9, rainbow: o.rainbow ? o.rainbow * 0.6 : 0 })); g.add(inner); }
+    if (!low() && !o.noInner) { inner = new T.Mesh(cylG(0.4, 0.7, 20), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 4, sy: 1.8, spd: 6, fall: 2, base: 0.6, op: 0.9, rainbow: o.rainbow ? o.rainbow * 0.6 : 0 })); g.add(inner); }
     return LF.temp(g, dur, (e, k) => {
       const rise = G.E.out(Math.min(1, k * 4)), fall = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
       outer.scale.set(r * (1 - k * 0.35), h * rise, r * (1 - k * 0.35)); outer.rotation.y += 0.08;
-      outer.material.uniforms.uOp.value = 0.95 * fall;
+      outer.material.uniforms.uOp.value = op * fall;
       if (inner) { inner.scale.set(r * 0.6, h * 1.05 * rise, r * 0.6); inner.rotation.y -= 0.12; inner.material.uniforms.uOp.value = 0.9 * fall; }
     });
   };

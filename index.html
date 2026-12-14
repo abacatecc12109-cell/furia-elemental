@@ -94,8 +94,18 @@
   .ftab.on, .btab.on { background:var(--gold); color:var(--ink); font-weight:bold; }
   .btabs { display:none; gap:6px; } #deck.book .btabs { display:flex; } #deck.book .deckonly { display:none !important; }
   #cards { position:absolute; left:14px; top:64px; bottom:120px; width:440px; overflow-y:auto; display:grid; grid-template-columns:1fr 1fr; gap:6px; align-content:start; padding-right:6px; }
-  #deck.book #cards { bottom:20px; }
-  #cards::-webkit-scrollbar { width:6px; } #cards::-webkit-scrollbar-thumb { background:rgba(255,255,255,.3); border-radius:3px; }
+  #deck.book #cards { bottom:72px; }
+  #deck.book .dkBottom { pointer-events:none; } #deck.book .dkBottom > * { pointer-events:auto; }
+  #cards::-webkit-scrollbar { width:12px; } #cards::-webkit-scrollbar-thumb { background:rgba(255,255,255,.35); border-radius:6px; }
+  /* botões de subir/descer a lista de golpes (para quem não tem a roda do mouse) */
+  #cardNav { position:absolute; left:462px; top:64px; bottom:120px; width:52px; display:flex; flex-direction:column; justify-content:space-between; align-items:stretch; gap:8px; }
+  #deck.book #cardNav { bottom:72px; }
+  #cardNav button { height:72px; background:rgba(20,16,10,.88); color:var(--gold); border:2px solid rgba(232,194,106,.65); border-radius:8px; font-size:24px; line-height:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; }
+  #cardNav button small { font-size:10px; color:#ddd; }
+  #cardNav button:hover { background:rgba(70,55,30,.95); }
+  #cardNav button:disabled { opacity:.3; cursor:default; }
+  #cardPos { flex:1; position:relative; width:10px; margin:0 auto; background:rgba(255,255,255,.12); border-radius:5px; cursor:pointer; }
+  #cardPos i { position:absolute; left:0; right:0; background:var(--gold); border-radius:5px; min-height:16px; }
   .card { background:rgba(20,16,10,.82); border-left:4px solid #999; border-radius:5px; padding:6px 8px; cursor:pointer; transition:background .1s; }
   .card:hover { background:rgba(60,48,30,.92); }
   .card.in { background:rgba(120,90,30,.9); outline:2px solid var(--gold); }
@@ -120,9 +130,9 @@
     .dkBottom { flex-wrap:wrap; row-gap:6px; }
     #dslots { flex:1 1 100%; }
     #dkFight { margin-left:auto; }
-    #deck:not(.book) #cards { bottom:178px; }
+    #deck:not(.book) #cards, #deck:not(.book) #cardNav { bottom:178px; }
   }
-  @media (max-width: 1100px) { #deck:not(.book) #cards { bottom:200px; } }
+  @media (max-width: 1100px) { #deck:not(.book) #cards, #deck:not(.book) #cardNav { bottom:200px; } }
   #dkCount { font-weight:bold; font-size:18px; width:44px; text-align:center; }
   #dkSaves { display:flex; gap:3px; align-items:center; }
   #dkSaves .sv { padding:4px 7px; min-width:0; white-space:nowrap; }
@@ -372,6 +382,7 @@
     <button class="ftab on" data-f="all">Todas</button><button class="ftab" data-f="atk">Ataque</button><button class="ftab" data-f="ctl">Controle</button><button class="ftab" data-f="def">Defesa</button><button class="ftab" data-f="mob">Mobilidade</button><button class="ftab" data-f="sup">Supremas</button>
   </div>
   <div id="cards"></div>
+  <div id="cardNav"><button id="cardUp" title="Subir a lista">▲<small>subir</small></button><div id="cardPos" title="Clique para pular"><i></i></div><button id="cardDn" title="Descer a lista">▼<small>descer</small></button></div>
   <div id="pv"><div id="pvName">Passe o mouse numa dobra</div><div id="pvType" class="ty"></div><div id="pvDesc">A prévia animada aparece na arena. Clique para colocar ou tirar do deck.</div><div id="pvStats"></div></div>
   <div class="dkBottom">
     <div id="dslots" class="deckonly"></div>

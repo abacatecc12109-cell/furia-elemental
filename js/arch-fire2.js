@@ -318,13 +318,12 @@
     const ctr = inArena(o.pos.clone().setY(0), 1.5);
     const R0 = p.r || 10, R1 = 1.3, dur = p.dur || 2.8;
     const root = new T.Group(); root.position.copy(ctr);
-    const wall = LF.ringWall('fire', { rainbow: 1, rep: 46, op: 0.95 }); root.add(wall);
-    let wall2 = null;
-    if (!lo) { wall2 = LF.ringWall('fire', { rainbow: 0.85, rep: 30, op: 0.6, hue: 0.5 }); root.add(wall2); }
+    const wall = LF.ringWall('fire', { rainbow: 1, rep: 40, op: 0.8, sy: 1.2, base: 0.35 }); root.add(wall);
+    const wall2 = null;
     const ribbons = [];
-    for (let i = 0; i < (lo ? 2 : 3); i++) {
-      const rb = new T.Mesh(LF.helixGeo(2.25, 0.2), LF.sheetMat('fire', { rainbow: 1, rep: 3, sy: 1.6, spd: 4, fall: 1.2, base: 0.45, op: 0.95, hue: i / 3, wave: 0.3 }));
-      const piv = new T.Group(); piv.rotation.y = (i / 3) * Math.PI * 2; piv.add(rb); root.add(piv); ribbons.push(piv);
+    for (let i = 0; i < (lo ? 1 : 2); i++) {
+      const rb = new T.Mesh(LF.helixGeo(2.25, 0.22), LF.sheetMat('fire', { rainbow: 1, rep: 7, sy: 1.2, spd: 4, fall: 1.0, base: 0.18, op: 0.75, hue: i / 2, wave: 0.3 }));
+      const piv = new T.Group(); piv.rotation.y = (i / 2) * Math.PI * 2; piv.add(rb); root.add(piv); ribbons.push(piv);
     }
     FX.marker(ctr, R0, 0.4, 0x502000);
     G.SFX.play('fire', 1); G.SFX.play('rumble', 0.6);
@@ -332,6 +331,7 @@
     const ent = {
       mesh: root, owner: c,
       update(dt) {
+        this.t += dt;
         const t = this.t, k = Math.min(1, t / dur);
         const R = R0 + (R1 - R0) * Math.pow(k, 1.6), H = 1.2 + 5.5 * k, w = 2.5 + 17 * Math.pow(k, 1.5);
         const rise = Math.min(1, t * 4);
@@ -361,13 +361,13 @@
         if (t >= dur && !done) {
           done = true;
           // a espiral se fecha: coluna arco-íris e explosão
-          LF.column(ctr, 2.3, 11, 1.1, 'fire', { rainbow: 1 });
-          LF.burst(ctr.clone().setY(1.2), 3, 'fire', { dur: 0.6, rainbow: 1 });
+          LF.column(ctr, 2.3, 11, 1.1, 'fire', { rainbow: 1, noInner: true, op: 0.75 });
+          LF.burst(ctr.clone().setY(1.2), 2.2, 'fire', { dur: 0.5, rainbow: 1 });
           rainbowSpark(ctr.clone().setY(1.5), lo ? 12 : 30, { speed: 9, size: 0.35 });
           FX.shake(0.8); G.SFX.play('boom', 1);
           if (alive(o) && flatD(o.pos, ctr) < 2.8) G.hit(o, { src: c, dmg: p.dmg || 62, kb: 4, up: 13, heavy: true, el: 'fire', burn: 3, burnDps: 10, ub: true, dir: tv.copy(o.pos).sub(ctr).setY(0).clone() });
         }
-        if (t > dur) { const f = 1 - (t - dur) / 0.35; wall.material.uniforms.uOp.value = 0.95 * f; if (wall2) wall2.material.uniforms.uOp.value = 0.6 * f; for (const pv of ribbons) pv.children[0].material.uniforms.uOp.value = 0.95 * f; root.scale.y = Math.max(0.01, f); }
+        if (t > dur) { const f = 1 - (t - dur) / 0.35; wall.material.uniforms.uOp.value = 0.8 * f; for (const pv of ribbons) pv.children[0].material.uniforms.uOp.value = 0.75 * f; root.scale.y = Math.max(0.01, f); }
         return t < dur + 0.35;
       },
       cleanup() { disposeDeep(root); },
@@ -396,6 +396,7 @@
     const ent = {
       mesh: root, owner: c,
       update(dt) {
+        this.t += dt;
         const t = this.t, k = Math.min(1, t / dur);
         const Sz = S0 + (S1 - S0) * Math.pow(k, 1.4), half = Sz / 2, H = (1.4 + 2.6 * k) * Math.min(1, t * 4), w = 2 + 20 * Math.pow(k, 1.3);
         rot += w * dt; root.rotation.y = rot;
@@ -541,6 +542,7 @@
       G.W.add({
         mesh: root, owner: c,
         update(dt) {
+          this.t += dt;
           const t = this.t, k = Math.min(1, t / dur), grow = Math.min(1, t * 5);
           for (let i = 0; i < rbs.length; i++) { const pv = rbs[i]; pv.rotation.y += (9 + i * 2) * dt; pv.scale.set(r * (1.15 - k * 0.4 + i * 0.08), 7 * grow, r * (1.15 - k * 0.4 + i * 0.08)); }
           if (Math.random() < (lo ? 0.3 : 0.8)) FX.flame(tv.set(ctr.x + G.rand(-r, r), 0.2, ctr.z + G.rand(-r, r)), 1, { spread: 0.3, size: 0.6, up: 5, blue: true });
