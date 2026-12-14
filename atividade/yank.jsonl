@@ -126,3 +126,4 @@
 {"ts":"2026-12-14T05:54:05.527Z","de":"yank","tipo":"arquivo","sessao":"953f3e","acao":"editou","caminho":"js/terra-forja.js"}
 {"ts":"2026-12-14T05:55:16.436Z","de":"yank","tipo":"pedido","sessao":"61ac87","texto":"terminou?"}
 {"ts":"2026-12-14T05:55:20.179Z","de":"yank","tipo":"resposta","sessao":"61ac87","texto":"Sim, terminei. Está tudo no commit `b150ae3` da branch `terra/areia-logia-tempestade-poeira`: - a Guardiã das Dunas redesenhada; - o ressecamento espalhado pelos golpes de areia; - a Logia de Areia, que você ativa e que é fraca contra água; - os golpes de homem-areia; - a Tempes…"}
+{"ts":"2026-12-14T05:55:33.308Z","de":"yank","tipo":"pedido","sessao":"61ac87","texto":"atualize no github"}
