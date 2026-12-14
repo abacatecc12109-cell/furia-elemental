@@ -107,11 +107,14 @@
     for (let i = 0; i < n; i++) G.W.later(delay + i * (p.gap || 0.25), () => {
       if (c.state === 'dead') return;
       const at = p.at === 'self' ? c.pos.clone().setY(0) : ctr;
-      FX.ring(at.clone().setY(0.15), 0.3, r * 1.1, 0.35, { color: COLS[kind] || 0xffffff, alpha: kind === 'black' ? 0.9 : 0.6, normal: kind === 'black' });
+      const LF = FX.LF, livef = LF && (kind === 'fire' || kind === 'sun');
+      if (livef) { LF.expand(at, r * 1.1, 0.35, kind, { h: 1.2 }); LF.burst(at.clone().setY(0.9), Math.min(2.6, r * 0.6), kind, { dur: 0.35 }); }
+      else FX.ring(at.clone().setY(0.15), 0.3, r * 1.1, 0.35, { color: COLS[kind] || 0xffffff, alpha: kind === 'black' ? 0.9 : 0.6, normal: kind === 'black' });
       const m = low() ? 5 : 9;
       for (let j = 0; j < m; j++) { const a = (j / m) * 6.283 + i; puff(kind, tv.set(at.x + Math.cos(a) * r * 0.7, 0.4, at.z + Math.sin(a) * r * 0.7).clone(), 2, { up: 2.4 }); }
       puff(kind, at.clone().setY(0.8), 6);
-      if (p.pillar) { // coluna de luz/fogo/água que sobe do chão
+      if (p.pillar && livef) LF.column(at, r * 0.6, 9, 0.6, kind);
+      else if (p.pillar) { // coluna de luz/fogo/água que sobe do chão
         const col = new T.Mesh(CYL, add(COLS[kind] || 0xffffff, 0.5)); col.position.copy(at); col.scale.set(r * 0.6, 0.1, r * 0.6);
         FX.temp(col, 0.5, (e, k) => { col.scale.set(r * 0.6 * (1 - k * 0.5), 9 * G.E.out(Math.min(1, k * 3)), r * 0.6 * (1 - k * 0.5)); col.material.opacity = 0.5 * (1 - k); });
       }
@@ -138,7 +141,8 @@
       if (p.step) { const o = foes(c).sort((a, b) => flatD(a.pos, c.pos) - flatD(b.pos, c.pos))[0]; if (o) c.yaw = Math.atan2(o.pos.x - c.pos.x, o.pos.z - c.pos.z); const d = o ? Math.max(0, Math.min(p.step, flatD(o.pos, c.pos) - 1.2)) : p.step; c.pos.addScaledVector(c.fwdV, d); inArena(c.pos); }
       const reach = p.reach || 3.2, ang = p.spin ? Math.PI : p.ang || 0.9;
       const span = Math.min(6.28, ang * 2 + 0.4), a0 = c.yaw - Math.PI / 2 - span / 2, y = c.pos.y + 1.1 + (i % 2 ? 0.3 : -0.1);
-      FX.arc(c.pos, reach * 0.85, a0, a0 + span, y, { th: 0.09, life: 0.28, alpha: kind === 'black' ? 0.95 : 0.85, color: COLS[kind] || 0xffffff, spin: i % 2 ? -4 : 4, grow: 0.15, tilt: (i % 3 - 1) * 0.5 });
+      if (FX.LF && (kind === 'sun' || kind === 'fire')) FX.LF.arc(c.pos, reach * 0.85, a0, a0 + span, y, { th: 0.13, life: 0.3, pal: kind, spin: i % 2 ? -4 : 4, grow: 0.15, tilt: (i % 3 - 1) * 0.5, tongue: 2.6 });
+      else FX.arc(c.pos, reach * 0.85, a0, a0 + span, y, { th: 0.09, life: 0.28, alpha: kind === 'black' ? 0.95 : 0.85, color: COLS[kind] || 0xffffff, spin: i % 2 ? -4 : 4, grow: 0.15, tilt: (i % 3 - 1) * 0.5 });
       if (kind === 'sun' && !low()) FX.arc(c.pos, reach * 0.7, a0, a0 + span, y, { th: 0.05, life: 0.22, alpha: 0.7, color: 0xfff6c0, spin: i % 2 ? -4 : 4, tilt: (i % 3 - 1) * 0.5 });
       const m = low() ? 3 : 6;
       for (let j = 0; j <= m; j++) { const th = a0 + (span * j) / m, rr = reach * 0.85; puff(kind, new T.Vector3(c.pos.x + Math.cos(th) * rr, y, c.pos.z - Math.sin(th) * rr), 1, { up: 1 }); }
@@ -196,6 +200,7 @@
       end: (f) => { if (f.buffs.power) delete f.buffs.power; },
     });
     if (p.heal) G.leechHeal(c, p.heal);
+    if (FX.LF) FX.LF.aura(c, t, 'sun', { op: 0.42, tongue: 1.6 });
     FX.flash(c.pos.clone().setY(1.2), 0xffc040, 3, 0.3); FX.ring(c.pos.clone().setY(0.15), 0.3, 4, 0.5, { color: 0xffc040 });
     puff('sun', c.pos.clone().setY(1), 14, { up: 3 });
     G.SFX.play('chi'); G.SFX.play('fire', 0.8);

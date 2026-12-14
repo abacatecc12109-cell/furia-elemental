@@ -166,7 +166,8 @@
     return m;
   };
   // material de ar (translúcido)
-  FX.airMat = (op = 0.35, color = 0xdff6ff) => new T.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+  // (aditivo não depende da ordem: frente e verso num desenho só, em vez de dois)
+  FX.airMat = (op = 0.35, color = 0xdff6ff) => new T.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, forceSinglePass: true });
 
   FX.init = (scene, camera) => {
     FX.scene = scene; FX.camera = camera;
@@ -319,7 +320,7 @@
   const ringGeo = new T.RingGeometry(0.85, 1, 48); ringGeo.userData.keep = true;
   const sphGeo = new T.SphereGeometry(1, 12, 10); sphGeo.userData.keep = true;
   FX.ring = (p, r0, r1, dur = 0.5, o = {}) => {
-    const mat = new T.MeshBasicMaterial({ color: o.color || 0xffffff, transparent: true, opacity: o.alpha || 0.6, side: T.DoubleSide, depthWrite: false, blending: o.normal ? T.NormalBlending : T.AdditiveBlending });
+    const mat = new T.MeshBasicMaterial({ color: o.color || 0xffffff, transparent: true, opacity: o.alpha || 0.6, side: T.DoubleSide, forceSinglePass: !o.normal, depthWrite: false, blending: o.normal ? T.NormalBlending : T.AdditiveBlending });
     const m = new T.Mesh(o.geo || ringGeo, mat);
     m.position.copy(p);
     if (o.vertical) { m.lookAt(p.clone().add(o.vertical)); } else m.rotation.x = -Math.PI / 2;

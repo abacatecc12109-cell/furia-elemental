@@ -9,7 +9,11 @@
     const pt = c.front(p.reach != null ? p.reach : 1.1, p.y != null ? p.y : 1.1, p.side || 0);
     const air = c.el === 'air';
     if (air) { FX.wind(pt, 8, { dir: c.fwdV.multiplyScalar(7), size: 0.35 }); if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 2.2, pt.y, { th: 0.03, life: 0.25, alpha: 0.5, tilt: p.tilt || 0 }); }
-    else if (c.el === 'fire') { FX.flame(pt, 8, { dir: c.fwdV.multiplyScalar(4), spread: 0.5, size: 0.45 }); if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 1.6, pt.y, { th: 0.05, life: 0.22, alpha: 0.6, color: 0xff8a2a, tilt: p.tilt || 0 }); }
+    else if (c.el === 'fire') { // punho em chamas vivas: labareda no golpe + meia-lua de fogo
+      FX.flame(pt, G.Q && G.Q.low ? 5 : 8, { dir: c.fwdV.multiplyScalar(4), spread: 0.5, size: 0.45 });
+      if (FX.LF) { FX.LF.flick(pt.clone(), 0.75 + (p.dmg || 20) * 0.01, 0.22, 'fire', { dir: c.fwdV.add(up) }); if (p.arc !== false) FX.LF.arc(c.pos, p.reach || 1.1, 0, 1.6, pt.y, { th: 0.08, life: 0.24, tilt: p.tilt || 0, tongue: 1.6 }); }
+      else if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 1.6, pt.y, { th: 0.05, life: 0.22, alpha: 0.6, color: 0xff8a2a, tilt: p.tilt || 0 });
+    }
     else if (c.el === 'water') { FX.splash(pt, 8, { dir: c.fwdV.multiplyScalar(3), speed: 2.5 }); if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 1.8, pt.y, { th: 0.06, life: 0.25, alpha: 0.55, color: 0x6fd0ff, tilt: p.tilt || 0 }); }
     else if (c.el === 'smoke') { FX.smoke(pt, 6, { dir: c.fwdV.multiplyScalar(3), size: 0.55, spark: 2 }); if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 1.8, pt.y, { th: 0.05, life: 0.3, alpha: 0.45, color: 0xb4a8e0, tilt: p.tilt || 0 }); }
     else if (c.el === 'star') { FX.glow(pt, 6, { color: 0xb48cff, speed: 3, dir: c.fwdV.multiplyScalar(2) }); if (p.arc !== false) FX.arc(c.pos, p.reach || 1.1, 0, 1.6, pt.y, { th: 0.04, life: 0.22, alpha: 0.5, color: 0xb48cff, tilt: p.tilt || 0 }); }
@@ -30,7 +34,13 @@
     c.vel.x = fw.x * (p.fwd || 0) * towards + c.rightV.x * (p.side || 0);
     c.vel.z = fw.z * (p.fwd || 0) * towards + c.rightV.z * (p.side || 0);
     if (c.el === 'air') { FX.wind(c.pos.clone().setY(0.3), 16, { spread: 3, size: 0.5 }); FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.4); G.SFX.play('gust', 0.7); }
-    else if (c.el === 'fire') { FX.flame(c.pos.clone().setY(0.1), 22, { spread: 1.5, up: -2.5, size: 0.6, smoke: 4 }); FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.35, { color: 0xff8a2a }); G.SFX.play('fire', 0.7); }
+    else if (c.el === 'fire') {
+      FX.flame(c.pos.clone().setY(0.1), G.Q && G.Q.low ? 12 : 22, { spread: 1.5, up: -2.5, size: 0.6, smoke: 4 }); G.SFX.play('fire', 0.7);
+      if (FX.LF) { // jatos de fogo vivos saindo dos pés, que acompanham o salto
+        FX.LF.expand(c.pos.clone().setY(0), 2.2, 0.35, 'fire', { h: 0.9 });
+        for (const s of ['footL', 'footR']) FX.LF.flick(c.pos.clone(), 1.5, 0.45, 'fire', { dir: new T.Vector3(0, -1, 0), w: 0.4, follow: (m) => { const q = c.rig.jointPos(s); m.position.set(q.x, q.y + 0.05, q.z); } });
+      } else FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.35, { color: 0xff8a2a });
+    }
     else if (c.el === 'water') { FX.splash(c.pos.clone().setY(0.1), 22, { speed: 5 }); FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.4, { color: 0x6fd0ff }); G.SFX.play('splash', 0.7); }
     else if (c.el === 'smoke') { FX.smoke(c.pos.clone().setY(0.2), 18, { spread: 1.6, size: 0.9 }); FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.4, { color: 0xb4a8e0 }); G.SFX.play('smoke', 0.7); }
     else if (c.el === 'star') { FX.glow(c.pos.clone().setY(0.3), 14, { color: 0xb48cff, speed: 3 }); FX.ring(c.pos.clone().setY(0.1), 0.3, 2.2, 0.4, { color: 0xb48cff }); FX.dust(c.pos, 6, { spread: 1 }); G.SFX.play('whoosh', 0.7); }
@@ -58,6 +68,7 @@
     c.dash = { vel: dir.multiplyScalar(spd).setY(p.vy || 0), t: dist / spd, noGrav: p.noGrav, hit: p.dmg ? { dmg: p.dmg, kb: p.kb || 6, up: p.up || 0, heavy: p.heavy, stun: p.stun, el: c.el } : null, r: p.r || 1.1, multi: p.multi };
     if (p.inv) c.inv = Math.max(c.inv, p.inv);
     const air = c.el === 'air';
+    if (c.el === 'fire' && FX.LF) FX.LF.aura(c, Math.min(0.9, dist / spd + 0.15), 'fire', { op: p.dmg ? 0.75 : 0.5, tongue: p.dmg ? 2.4 : 1.6, sx: 0.7, sy: 1.0 }); // envolto em chamas vivas
     c.dash.trail = (f) => {
       if (air) { FX.wind(f.pos.clone().setY(f.pos.y + 1), 3, { size: 0.5, alpha: 0.35 }); if (Math.random() < 0.3) FX.streak(f.pos.clone().setY(f.pos.y + G.rand(0.4, 1.8)), f.dash.vel.clone().multiplyScalar(-1), 2.5, { speed: 2 }); }
       else if (c.el === 'fire') FX.flame(f.pos.clone().setY(f.pos.y + 0.4), 3, { spread: 0.5, size: 0.55, dir: f.dash.vel.clone().multiplyScalar(-0.15) });
@@ -103,6 +114,7 @@
     FX.text(c.pos.clone().setY(c.pos.y + 2), '+' + (p.hp || 80), 'heal');
     FX.glow(c.pos.clone().setY(1), 20, { color: { air: 0xc8f6ff, fire: 0xffd08a, water: 0x8ae0ff, smoke: 0xc8b8ff, star: 0xd8c8ff, web: 0xffffff, heaven: 0xffe8a8, umbra: 0xb89cff, weather: 0xbfe8ff, causa: 0xffb08a }[c.el] || 0xd8ffb0, speed: 2, grav: -3 });
     if (c.el === 'water') FX.swirl(c.pos, 1.1, 2.2, 30, { w: 6, up: 1.5, size: 0.3, color: 0x8ae0ff, alpha: 0.5 });
+    if (c.el === 'fire' && FX.LF) { FX.LF.aura(c, 1.2, 'sun', { op: 0.35, tongue: 1.2 }); FX.swirl(c.pos, 1.1, 2.2, G.Q && G.Q.low ? 12 : 26, { w: 6, up: 1.5, size: 0.32, color: 0xffc060, alpha: 0.6 }); }
     G.SFX.play('chi');
   };
   A.chi = (c, p) => { c.chi = Math.min(c.maxChi, c.chi + (p.v || 30)); FX.text(c.pos.clone().setY(c.pos.y + 2.2), '+chi', 'heal'); G.SFX.play('chi'); };
@@ -114,7 +126,7 @@
     if (p.kind === 'armor') extra.val = p.val || 0.35;
     c.addBuff(p.kind, p.t || 4, extra);
     FX.glow(c.pos.clone().setY(1), 18, { color: FX.elCol(c.el), speed: 3 });
-    if (c.el === 'fire') FX.flame(c.pos.clone().setY(0.2), 24, { spread: 1.2, size: 0.55, up: 3 });
+    if (c.el === 'fire') { FX.flame(c.pos.clone().setY(0.2), 24, { spread: 1.2, size: 0.55, up: 3 }); if (FX.LF) { FX.LF.aura(c, p.t || 4, p.kind === 'power' ? 'fire' : 'sun', { op: p.kind === 'power' ? 0.38 : 0.26, tongue: p.kind === 'power' ? 1.7 : 1.1 }); FX.LF.expand(c.pos.clone().setY(0), 2.4, 0.4, 'fire', { h: 1.2 }); } }
     if (c.el === 'smoke') FX.smoke(c.pos.clone().setY(0.3), 16, { spread: 1.2, size: 0.8, up: 2 });
     G.SFX.play('chi');
   };
