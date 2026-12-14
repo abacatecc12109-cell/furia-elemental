@@ -12,3 +12,4 @@
 {"ts":"2026-12-14T11:50:25.577Z","de":"yankraft","tipo":"pedido","sessao":"61ac87","texto":"desative TUDO que gastar tokens desnecessarios, deixe so o blender, cloudflare e os que ja foram utilizados no jogo para algo util"}
 {"ts":"2026-12-14T11:50:34.907Z","de":"yankraft","tipo":"arquivo","sessao":"61ac87","acao":"editou","caminho":"C:\\Users\\Meu Computador\\.claude\\settings.json"}
 {"ts":"2026-12-14T11:50:56.512Z","de":"yankraft","tipo":"resposta","sessao":"61ac87","texto":"Desativei no seu `settings.json` os plugins que eu consigo mexer: **superpowers**, os três **headroom** e os dois **task-observer**. O **dupla** continua ligado. Guardei uma cópia do arquivo antigo em `~/.claude/settings.backup-plugins.json`. A mudança vale a partir da próxima s…"}
+{"ts":"2026-12-14T19:38:51.996Z","de":"yankraft","tipo":"sessao","sessao":"61ac87","texto":"abriu o Claude Code (resume)"}
