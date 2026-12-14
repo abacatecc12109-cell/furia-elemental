@@ -8,7 +8,7 @@
 (function () {
   const T = THREE, FX = G.FX, A = G.ARCH, LF = FX.LF;
   const low = () => !!(G.Q && G.Q.low);
-  const tv = new T.Vector3(), tv2 = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
+  const tv = new T.Vector3(), tv2 = new T.Vector3(), tv3 = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
   const alive = (f) => f && f.state !== 'dead';
   const chest = (f) => f.pos.clone().setY(f.pos.y + 1.1);
   const flatD = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -125,11 +125,14 @@
       for (let k = 0; k < LF.NS; k += lo ? 8 : 4) G.W.later(k * 0.012, () => { if (D) LF.burst(D.at(k).clone(), 1.3, k % 8 ? 'fire' : 'red', { dur: 0.4 }); });
       G.SFX.play('boom', 0.9); FX.shake(0.5);
     };
-    const pickTarget = (out, dt) => { // ponto de voo em volta do inimigo
-      S.ang += 0.9 * dt;
-      const R = 6.5 + Math.sin(S.t * 0.7) * 1.5, h = 3.4 + Math.sin(S.t * 1.3) * 1.2;
-      return inArena(out.set(o.pos.x + Math.cos(S.ang) * R, h, o.pos.z + Math.sin(S.ang) * R), 2.5);
+    const pickTarget = (out, dt) => { // ponto de voo em volta do inimigo, do lado de quem chamou (fica na tela)
+      S.ang += dt;
+      const base = Math.atan2(c.pos.z - o.pos.z, c.pos.x - o.pos.x), a = base + Math.sin(S.ang * 0.75) * 1.7;
+      const R = 5.8 + Math.sin(S.t * 0.7) * 1.3, h = 3.4 + Math.sin(S.t * 1.3) * 1.2;
+      return inArena(out.set(o.pos.x + Math.cos(a) * R, h, o.pos.z + Math.sin(a) * R), 2.5);
     };
+    // direção (no chão) do inimigo para o dragão, puxada para o lado de quem chamou: os ataques acontecem na frente da câmera
+    const sideDir = (out) => { out.copy(S.H).sub(o.pos).setY(0); if (out.lengthSq() < 1e-4) out.set(1, 0, 0); out.normalize(); tv3.copy(c.pos).sub(o.pos).setY(0); if (tv3.lengthSq() > 1e-4) out.addScaledVector(tv3.normalize(), 1.3); return out.normalize(); };
     const steer = (target, spd, rate, dt) => {
       tv.copy(target).sub(S.H); const d = tv.length();
       tv.normalize().multiplyScalar(Math.min(spd, d * 2.2));
@@ -172,7 +175,7 @@
       }
     };
     const ent = {
-      mesh: root, owner: c,
+      mesh: root, owner: c, S, guardian: true,
       update(dt) {
         S.t += dt; S.mt += dt; S.dodgeCd -= dt; S.inv -= dt;
         // ---------- dança ----------
@@ -194,7 +197,7 @@
             // as duas chamas sobem e se juntam: nasce o dragão
             const at = spawnAt();
             for (const b of orbs) { root.remove(b); disposeDeep(b); }
-            LF.burst(at, 2.2, 'fire', { dur: 0.5, rainbow: 0.5 }); LF.burst(at, 1.4, 'blue', { dur: 0.4 });
+            LF.burst(at, 1.5, 'fire', { dur: 0.45, rainbow: 0.5 }); LF.burst(at, 0.9, 'blue', { dur: 0.35 });
             G.SFX.play('boom', 1); FX.shake(0.6);
             D = LF.dragon({ rad: 0.42, len: 7, pal: 'fire', wings: true, mane: 1.1 });
             root.add(D.root);
@@ -229,9 +232,9 @@
         } else if (m === 'breath') { // chega perto, para no ar inclinado e cospe fogo
           const oc = chest(o);
           if (S.mt < 1.2 && !S.cone) {
-            tv.copy(S.H).sub(o.pos).setY(0).normalize().multiplyScalar(5.2).add(o.pos).setY(3.6);
+            sideDir(tv).multiplyScalar(5.2).add(o.pos).setY(3.6);
             steer(inArena(tv2.copy(tv), 2.5), 11, 3, dt);
-            if (S.H.distanceTo(tv) < 1.6) S.mt = 1.2;
+            if (S.H.distanceTo(tv2) < 1.6) S.mt = 1.2; // chegou: começa a cuspir fogo
           } else {
             S.V.multiplyScalar(Math.exp(-4 * dt));
             S.face = oc.sub(D.mouth(mouth)).normalize();
@@ -251,7 +254,7 @@
             if (S.mt > 2.5) { S.mode = 'fly'; S.mt = 0; D.jawOpen = 0; }
           }
         } else if (m === 'volley') { // fica de lado e cospe 3 bolas de fogo vivas
-          tv.copy(S.H).sub(o.pos).setY(0).normalize();
+          sideDir(tv);
           tv2.copy(o.pos).addScaledVector(tv, 6.5).setY(4).addScaledVector(tv.cross(UP), Math.sin(S.mt * 2) * 2);
           steer(inArena(tv2, 2.5), 6, 2.5, dt);
           S.face = chest(o).sub(D.mouth(mouth)).normalize();
@@ -268,7 +271,7 @@
           if (S.mt > 1.6) { S.mode = 'fly'; S.mt = 0; }
         } else if (m === 'dive') { // sobe, mergulha através do inimigo e sobe de novo
           if (S.mt < 0.8) {
-            tv.copy(S.H).sub(o.pos).setY(0).normalize().multiplyScalar(5).add(o.pos).setY(7);
+            sideDir(tv).multiplyScalar(5).add(o.pos).setY(6.5);
             steer(inArena(tv2.copy(tv), 2.5), 12, 3, dt);
           } else if (S.mt < 0.85) {
             S.V.copy(chest(o).sub(S.H).normalize().multiplyScalar(24));
@@ -281,15 +284,15 @@
             }
             if (Math.random() < 0.8) FX.flame(S.H, 2, { spread: 0.4, size: 0.6, up: 1 });
           } else {
-            tv.copy(S.V).setY(0).normalize().multiplyScalar(8).setY(9);
-            S.V.lerp(tv, 1 - Math.exp(-2.5 * dt));
-            if (S.mt > 2.4) { S.mode = 'fly'; S.mt = 0; }
+            tv2.copy(c.pos).sub(o.pos).setY(0).normalize().multiplyScalar(4).add(o.pos).setY(6);
+            steer(inArena(tv2, 2.5), 12, 3.2, dt);
+            if (S.mt > 2.3) { S.mode = 'fly'; S.mt = 0; }
           }
         }
         // ---------- movimento, inclinação e parafuso ----------
         S.H.addScaledVector(S.V, dt);
         if (S.H.y < 1.0) { S.H.y = 1.0; if (S.V.y < 0) S.V.y = Math.abs(S.V.y) * 0.5 + 2; }
-        if (S.H.y > 9) { S.H.y = 9; S.V.y = Math.min(S.V.y, 0); }
+        if (S.H.y > 7.5) { S.H.y = 7.5; S.V.y = Math.min(S.V.y, 0); }
         inArena(S.H, 1.5);
         const want = S.face || (S.V.lengthSq() > 0.2 ? tv.copy(S.V).normalize() : S.F);
         S.F.lerp(want, 1 - Math.exp(-(S.face ? 7 : 9) * dt)).normalize();

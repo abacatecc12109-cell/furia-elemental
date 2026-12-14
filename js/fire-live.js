@@ -22,12 +22,17 @@
     sun: [0xffffff, 0xfff2a8, 0xffb020, 0xd05000],
     hot: [0xffffff, 0xfff4c0, 0xffa030, 0xe03a00], // miolo das bolas: mais claro
     red: [0xffe8c0, 0xff8a30, 0xe02a08, 0x700400], // dragão vermelho da dança
+    head: [0xffd878, 0xffa030, 0xe8500c, 0x8a1000], // cabeça dos dragões: laranja firme, ponta vermelha
+    wing: [0xffb050, 0xff7020, 0xd02c08, 0x600400], // asas: membrana laranja/vermelha, sem branco
     green: [0xf0fff0, 0xa8ff80, 0x30d040, 0x086018],
     violet: [0xfff0ff, 0xe0a8ff, 0x9a3aff, 0x400a90],
   };
   LF.PAL = PAL;
   LF.palOf = (k) => (k && k.blue ? 'blue' : k && k.sun ? 'sun' : 'fire');
   const colV = (hex) => new T.Color(hex);
+  // mistura pré-multiplicada: cor * a + fundo * (1 - a * uDark). uDark = 0 é aditivo puro.
+  LF.DARK = 0.7;
+  const BL = { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
 
   // ---------- GLSL comum: ruído de valor 3D/2D, barato (roda bem sem placa de vídeo) ----------
   const NOISE = `
@@ -44,7 +49,9 @@
   `;
   // cor do fogo pela "temperatura" h (0 = ponta fria/escura, 1 = miolo branco) + modo arco-íris (dragões ancestrais)
   const COLOR = `
-    uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform float uRainbow; uniform float uHue;
+    uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform float uRainbow; uniform float uHue; uniform float uDark;
+    // soma a luz do fogo e escurece um pouco o que está atrás (num chão claro o fogo continua laranja/vermelho, não vira branco)
+    vec4 fireOut(vec3 c, float a){ return vec4(c * a, a * uDark); }
     vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.,4.,2.), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
     vec3 fireCol(float h, float hue){
       vec3 c = h > 0.75 ? mix(uC1, uC0, (h - 0.75) / 0.25) : h > 0.45 ? mix(uC2, uC1, (h - 0.45) / 0.3) : mix(uC3, uC2, clamp((h - 0.08) / 0.37, 0.0, 1.0));
@@ -65,7 +72,11 @@
       float s = length(modelMatrix[0].xyz);
       vec3 wn = normalize(mat3(modelMatrix) * normal);
       vec3 rel = (wp.xyz - ctr) / max(s, 0.0001);
+      #ifdef LOW
+      float n = n3(rel * uFreq + uSeed - uDir * uT * uSpd) * 0.8 + 0.1; // modo leve: 1 camada de ruído
+      #else
       float n = fb3(rel * uFreq + uSeed - uDir * uT * uSpd);
+      #endif
       float n2v = n3(rel * uFreq * 2.7 + uSeed * 1.7 - uDir * uT * uSpd * 1.6);
       float along = dot(wn, uDir);
       float tg = smoothstep(-0.25, 1.0, along); tg *= tg;
@@ -80,24 +91,25 @@
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`;
   const SHELL_FS = `
-    uniform float uOp; uniform float uCore;
+    uniform float uOp; uniform float uCore; uniform float uSolid;
     varying float vHeat; varying float vEdge; varying float vN; varying float vHue;
     ${COLOR}
     void main(){
-      float h = vHeat * (0.3 + 0.7 * pow(vEdge, 0.7)) + uCore * vEdge * 0.35 + (vN - 0.5) * 0.25;
+      float e = mix(vEdge, 1.0, uSolid * 0.6); // uSolid: peças finas (chifres, presas) não somem nas bordas
+      float h = vHeat * (0.3 + 0.7 * pow(e, 0.7)) + uCore * e * 0.35 + (vN - 0.5) * 0.25;
       h = clamp(h, 0.0, 1.0);
-      float a = uOp * smoothstep(0.04, 0.32, h) * (0.45 + 0.55 * vEdge);
-      gl_FragColor = vec4(fireCol(h, vHue), a);
+      float a = uOp * smoothstep(0.04, 0.32, h) * (0.45 + 0.55 * e);
+      gl_FragColor = fireOut(fireCol(h, vHue), a);
     }`;
   const baseShell = new T.ShaderMaterial({
-    vertexShader: SHELL_VS, fragmentShader: SHELL_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: { uT, uAmp: { value: 0.3 }, uTongue: { value: 0.9 }, uFreq: { value: 2.2 }, uSpd: { value: 2.6 }, uSeed: { value: 0 }, uDir: { value: new T.Vector3(0, 1, 0) }, uOp: { value: 0.85 }, uCore: { value: 0 },
-      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 } },
+    vertexShader: SHELL_VS, fragmentShader: SHELL_FS, transparent: true, depthWrite: false, ...BL,
+    uniforms: { uT, uAmp: { value: 0.3 }, uTongue: { value: 0.9 }, uFreq: { value: 2.2 }, uSpd: { value: 2.6 }, uSeed: { value: 0 }, uDir: { value: new T.Vector3(0, 1, 0) }, uOp: { value: 0.85 }, uCore: { value: 0 }, uSolid: { value: 0 },
+      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 }, uDark: { value: 0.5 } },
   });
-  const setPal = (m, pal) => { const P = PAL[pal] || pal || PAL.fire; for (let i = 0; i < 4; i++) m.uniforms['uC' + i].value.set(P[i]); };
+  const setPal = (m, pal) => { const P = PAL[pal] || pal || PAL.fire; for (let i = 0; i < 4; i++) m.uniforms['uC' + i].value.set(P[i]); m.uniforms.uDark.value = LF.DARK; };
   LF.shellMat = (pal = 'fire', o = {}) => {
     const m = baseShell.clone();
-    m.uniforms.uT = uT;
+    m.uniforms.uT = uT; if (o.low != null ? o.low : low()) m.defines.LOW = 1;
     setPal(m, pal);
     m.uniforms.uAmp.value = o.amp != null ? o.amp : 0.3;
     m.uniforms.uTongue.value = o.tongue != null ? o.tongue : 0.9;
@@ -106,7 +118,9 @@
     m.uniforms.uSeed.value = Math.random() * 40;
     m.uniforms.uOp.value = o.op != null ? o.op : 0.85;
     m.uniforms.uCore.value = o.core || 0;
+    m.uniforms.uSolid.value = o.solid || 0;
     m.uniforms.uRainbow.value = o.rainbow || 0;
+    if (o.dark != null) m.uniforms.uDark.value = o.dark;
     if (o.dir) m.uniforms.uDir.value.copy(o.dir);
     if (o.side) m.side = o.side;
     return m;
@@ -128,7 +142,7 @@
     const big = r > 0.5 || o.great;
     const out = new T.Mesh(LF.sphere(big), LF.shellMat(pal, { amp: o.great ? 0.55 : 0.38, tongue: o.tongue || (o.great ? 1.7 : 1.05), freq: o.great ? 1.9 : 2.3, spd: o.great ? 3.2 : 2.8, op: 0.8 }));
     out.scale.setScalar(r); g.add(out);
-    const core = new T.Mesh(LF.sphere(false), LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.35, tongue: 0.5, freq: 3.4, spd: 4, op: 0.7, core: 0.4 }));
+    const core = new T.Mesh(LF.sphere(false), LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.35, tongue: 0.5, freq: 3.4, spd: 4, op: 0.7, core: 0.4, dark: 0.3 }));
     core.scale.setScalar(r * 0.5); g.add(core);
     const mats = [out.material, core.material];
     if (o.great && !low()) { // terceira camada: véu de chamas externo, mais rápido e mais solto
@@ -173,24 +187,29 @@
     void main(){
       float y = vUv.y;
       vec2 p = vec2(vUv.x * uRep + uSeed, y * uScaleY - uT * uSpd);
+      #ifdef LOW
+      float n = n2(p); // modo leve: 1 ruído por pixel em vez de 3
+      float sway = sin(vUv.x * uRep * 1.7 + uSeed + uT * 1.3) * 0.35;
+      #else
       float n = n2(p) * 0.62 + n2(p * 2.31 + 5.7) * 0.38;
       float sway = n2(vec2(vUv.x * uRep * 0.5 + uSeed, uT * 1.3)) - 0.5;
+      #endif
       float ex = abs(fract(vUv.x) * 2.0 - 1.0);
       // línguas de fogo separadas: a base é cheia, o meio vira labaredas e só algumas pontas chegam no alto
       float shape = n * 1.4 - 0.42 - pow(y, uFall) * 0.95 + (1.0 - y) * uBase + sway * 0.14 - uEdge * ex * ex * (0.55 + y);
       if (shape <= 0.0) discard;
       float h = clamp(shape * 1.5 + (1.0 - y) * 0.12, 0.0, 1.0);
       float a = uOp * smoothstep(0.0, 0.18, shape) * (0.5 + 0.5 * vEdge) * smoothstep(0.0, 0.06, y + 0.02);
-      gl_FragColor = vec4(fireCol(h, vUv.x * 1.0 + y * 0.25 + uT * 0.45 + uHue) * (0.55 + 0.45 * h), a);
+      gl_FragColor = fireOut(fireCol(h, vUv.x * 1.0 + y * 0.25 + uT * 0.45 + uHue) * (0.55 + 0.45 * h), a);
     }`;
   const baseSheet = new T.ShaderMaterial({
-    vertexShader: SHEET_VS, fragmentShader: SHEET_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    vertexShader: SHEET_VS, fragmentShader: SHEET_FS, transparent: true, depthWrite: false, ...BL, side: T.DoubleSide, forceSinglePass: true, // 1 desenho só (frente e verso juntos)
     uniforms: { uT, uWave: { value: 0.25 }, uSeed: { value: 0 }, uRep: { value: 8 }, uSpd: { value: 2.2 }, uOp: { value: 0.9 }, uFall: { value: 1.3 }, uScaleY: { value: 2.2 }, uBase: { value: 0.3 }, uEdge: { value: 0 },
-      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 } },
+      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 }, uDark: { value: 0.5 } },
   });
   LF.sheetMat = (pal = 'fire', o = {}) => {
     const m = baseSheet.clone();
-    m.uniforms.uT = uT;
+    m.uniforms.uT = uT; if (o.low != null ? o.low : low()) m.defines.LOW = 1;
     setPal(m, pal);
     m.uniforms.uWave.value = o.wave != null ? o.wave : 0.25;
     m.uniforms.uSeed.value = Math.random() * 40;
@@ -203,6 +222,7 @@
     m.uniforms.uRainbow.value = o.rainbow || 0;
     m.uniforms.uHue.value = o.hue || 0;
     m.uniforms.uEdge.value = o.edge || 0;
+    if (o.dark != null) m.uniforms.uDark.value = o.dark;
     return m;
   };
   const cylG = (top, bot, seg) => { const key = 'c' + top + '_' + bot + '_' + seg; return geoCache[key] || (geoCache[key] = keep(new T.CylinderGeometry(top, bot, 1, seg, low() ? 3 : 8, true).translate(0, 0.5, 0))); };
@@ -225,7 +245,7 @@
     const outer = new T.Mesh(cylG(0.55, 1, low() ? 20 : 36), LF.sheetMat(pal, { rep: 6, sy: 1.4, spd: 4.5, fall: 1.6, base: 0.45, op, rainbow: o.rainbow || 0, wave: 0.4 }));
     g.add(outer);
     let inner = null;
-    if (!low() && !o.noInner) { inner = new T.Mesh(cylG(0.4, 0.7, 20), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 4, sy: 1.8, spd: 6, fall: 2, base: 0.6, op: 0.9, rainbow: o.rainbow ? o.rainbow * 0.6 : 0 })); g.add(inner); }
+    if (!low() && !o.noInner) { inner = new T.Mesh(cylG(0.4, 0.7, 20), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 4, sy: 1.8, spd: 6, fall: 2, base: 0.6, op: 0.9, dark: 0.3, rainbow: o.rainbow ? o.rainbow * 0.6 : 0 })); g.add(inner); }
     return LF.temp(g, dur, (e, k) => {
       const rise = G.E.out(Math.min(1, k * 4)), fall = k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1;
       outer.scale.set(r * (1 - k * 0.35), h * rise, r * (1 - k * 0.35)); outer.rotation.y += 0.08;
@@ -238,7 +258,7 @@
     const dur = o.dur || 0.45, g = new T.Group(); g.position.copy(pos);
     const shell = new T.Mesh(LF.sphere(r > 1.2), LF.shellMat(pal, { amp: 0.55, tongue: 0.8, freq: 2.8, spd: 5, op: 0.9, rainbow: o.rainbow || 0 }));
     g.add(shell);
-    const core = new T.Mesh(LF.sphere(false), LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.3, tongue: 0.5, freq: 2.6, spd: 6, op: 1, core: 1, rainbow: o.rainbow ? 0.5 : 0 }));
+    const core = new T.Mesh(LF.sphere(false), LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.3, tongue: 0.5, freq: 2.6, spd: 6, op: 1, core: 1, dark: 0.3, rainbow: o.rainbow ? 0.5 : 0 }));
     g.add(core);
     // labaredas espalham pra fora: a direção das pontas é "para fora" (normal), então uDir sobe aos poucos
     shell.material.uniforms.uDir.value.set(0, 1, 0);
@@ -295,7 +315,7 @@
     const g = new T.Group();
     const out = new T.Mesh(geo, LF.sheetMat(pal, { rep: 5, sy: 1.3, spd: 7, fall: 1.5, base: 0.5, op: 0.9, wave: 0.6 })); g.add(out);
     let inner = null;
-    if (!low()) { inner = new T.Mesh(cylG(0.28, 0.04, 16), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 3, sy: 1.6, spd: 9, fall: 2.2, base: 0.7, op: 0.9, wave: 0.3 })); g.add(inner); }
+    if (!low()) { inner = new T.Mesh(cylG(0.28, 0.04, 16), LF.sheetMat(pal === 'fire' ? 'hot' : pal, { rep: 3, sy: 1.6, spd: 9, fall: 2.2, base: 0.7, op: 0.9, wave: 0.3, dark: 0.3 })); g.add(inner); }
     const up = new T.Vector3(0, 1, 0), dv = new T.Vector3();
     let gone = 0;
     return LF.temp(g, dur + 0.25, (e, k, dt) => {
@@ -346,10 +366,14 @@
       vec3 side = normalize(cross(tng, upv)); vec3 nrm = normalize(cross(side, tng));
       float ang = atan(position.z, position.x);
       vec3 rd = side * cos(ang) + nrm * sin(ang);
-      float prof = mix(0.72, 1.0, smoothstep(0.0, 0.1, u)) * (1.0 - smoothstep(0.3, 1.0, u) * 0.88);
+      float prof = (u < 0.04 ? mix(0.15, 0.62, u / 0.04) : mix(0.62, 1.0, smoothstep(0.04, 0.22, u))) * (1.0 - smoothstep(0.32, 1.0, u) * 0.9);
       float r = uRad * prof;
       vec3 q = ctr * 0.7 + rd * 1.3 + vec3(0.0, -uT * 3.0, uSeed);
+      #ifdef LOW
+      float n = n3(q) * 0.8 + 0.1;
+      #else
       float n = fb3(q);
+      #endif
       float n2v = n3(q * 2.6 + 3.0);
       float top = max(0.0, dot(rd, nrm));
       float spike = pow(1.0 - fract(u * 18.0), 1.5) * smoothstep(0.03, 0.12, u) * (1.0 - smoothstep(0.8, 1.0, u));
@@ -358,7 +382,7 @@
       float tongue = uTongue * (0.35 + u * 0.9) * (0.3 + upf) * n * n2v * 2.2;
       vec3 wp = ctr + rd * r * (1.0 + (n - 0.4) * 0.45 + mane * 1.6) + vec3(0.0, 1.0, 0.0) * r * tongue - tng * r * tongue * 0.6;
       vN = n; vU = u;
-      vHeat = clamp(1.0 - u * 0.45 - mane * 0.5 - tongue * 0.35 + (n - 0.45) * 0.6 + sin(u * 140.0 + uT * 4.0) * 0.06, 0.0, 1.0);
+      vHeat = clamp(0.88 - u * 0.4 - mane * 0.5 - tongue * 0.35 + (n - 0.45) * 0.7 + (n3(vec3(u * 40.0, ang * 2.0, uT)) - 0.5) * 0.12, 0.0, 1.0);
       vEdge = abs(dot(rd, normalize(cameraPosition - wp)));
       vHue = u * 1.6 + ang * 0.08 + uT * 0.4;
       gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
@@ -370,22 +394,22 @@
     void main(){
       float h = clamp(vHeat * (0.35 + 0.65 * pow(vEdge, 0.6)) + (vN - 0.5) * 0.2, 0.0, 1.0);
       float a = uOp * smoothstep(0.04, 0.3, h) * (0.5 + 0.5 * vEdge) * (1.0 - smoothstep(0.88, 1.0, vU) * 0.7);
-      gl_FragColor = vec4(fireCol(h, vHue), a);
+      gl_FragColor = fireOut(fireCol(h, vHue), a);
     }`;
   const spineBase = new T.ShaderMaterial({
-    vertexShader: SPINE_VS, fragmentShader: SPINE_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    vertexShader: SPINE_VS, fragmentShader: SPINE_FS, transparent: true, depthWrite: false, ...BL, side: T.DoubleSide, forceSinglePass: true,
     uniforms: { uT, uSp: { value: [] }, uRad: { value: 0.5 }, uSeed: { value: 0 }, uTongue: { value: 1 }, uMane: { value: 1 }, uOp: { value: 0.9 },
-      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 } },
+      uC0: { value: colV(PAL.fire[0]) }, uC1: { value: colV(PAL.fire[1]) }, uC2: { value: colV(PAL.fire[2]) }, uC3: { value: colV(PAL.fire[3]) }, uRainbow: { value: 0 }, uHue: { value: 0 }, uDark: { value: 0.5 } },
   });
   // asa de chama: leque de triângulos com uv (v = da raiz para a ponta), as chamas correm para a borda
   const wingGeo = () => geoCache.wing || (geoCache.wing = keep((() => {
     const N = low() ? 5 : 9, R = low() ? 3 : 6, pos = [], uv = [], idx = [];
     // ossos do leque: ângulos de -10° a 75°, comprimento decrescente
     for (let b = 0; b <= N; b++) {
-      const a = (-0.15 + (b / N) * 1.4), L = 1 - (b / N) * 0.45;
+      const a = (-0.2 + (b / N) * 1.6), L = 1 - (b / N) * 0.4;
       for (let s = 0; s <= R; s++) {
         const t = s / R; const sag = Math.sin(t * Math.PI) * 0.12 * (b % 2 ? 1 : 0.4);
-        pos.push(Math.cos(a) * L * t, Math.sin(a) * L * t - sag, -t * 0.25 * (b / N));
+        pos.push(Math.cos(a) * L * t, -sag + t * 0.15, -Math.sin(a) * L * t);
         uv.push(b / N, t);
       }
     }
@@ -400,36 +424,48 @@
     const root = new T.Group();
     // corpo
     const bodyG = geoCache['body' + low()] || (geoCache['body' + low()] = keep(new T.CylinderGeometry(1, 1, 1, low() ? 10 : 16, low() ? 48 : 120, true)));
-    const mat = spineBase.clone(); mat.uniforms.uT = uT; setPal(mat, pal);
+    const mat = spineBase.clone(); mat.uniforms.uT = uT; setPal(mat, pal); if (low()) mat.defines.LOW = 1;
     const sp = []; for (let i = 0; i < NS; i++) sp.push(new T.Vector3());
     mat.uniforms.uSp.value = sp; mat.uniforms.uRad.value = rad; mat.uniforms.uSeed.value = Math.random() * 40; mat.uniforms.uRainbow.value = rb;
     mat.uniforms.uMane.value = o.mane != null ? o.mane : 1; mat.uniforms.uOp.value = o.op || 0.9; mat.uniforms.uTongue.value = o.tongue != null ? o.tongue : 0.55;
     const body = new T.Mesh(bodyG, mat); body.frustumCulled = false; root.add(body);
-    // cabeça (olha para +Z)
+    // cabeça (olha para +Z): crânio, focinho, sobrancelhas, mandíbula com presas, chifres longos, bigodes, crina de chama e olhos acesos
     const head = new T.Group(); root.add(head);
-    const hm = LF.shellMat(pal, { amp: 0.25, tongue: 1.1, freq: 2.6, spd: 3.6, op: 0.9, rainbow: rb });
-    const hot = LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.15, tongue: 0.5, freq: 3, spd: 4, op: 0.85, core: 1, rainbow: rb * 0.5 });
+    const HS = (o.head || 1.85) * rad;
+    const hp = pal === 'fire' ? 'head' : pal;
+    const hm = LF.shellMat(hp, { amp: 0.16, tongue: 0.55, freq: 3.2, spd: 4, op: 0.85, solid: 0.3, dark: 0.8, rainbow: rb });           // crânio/focinho: forma firme
+    const mn = LF.shellMat(pal === 'fire' ? 'red' : pal, { amp: 0.3, tongue: 1.7, freq: 2.6, spd: 5, op: 0.7, rainbow: rb }); // crina: labaredas para trás
+    const hrn = LF.shellMat(hp, { amp: 0.06, tongue: 0.2, freq: 4, spd: 3, op: 0.95, solid: 1, dark: 0.85, rainbow: rb });          // chifres, presas, bigodes
+    const hot = LF.shellMat(pal === 'fire' ? 'hot' : pal, { amp: 0.18, tongue: 0.4, freq: 3, spd: 4, op: 0.5, core: 0.3, dark: 0.3, rainbow: rb * 0.5 });
     const S = LF.sphere(false);
-    const part = (m, sx, sy, sz, x, y, z, parent = head) => { const p = new T.Mesh(S, m); p.scale.set(sx * rad, sy * rad, sz * rad); p.position.set(x * rad, y * rad, z * rad); parent.add(p); return p; };
-    part(hm, 1.05, 0.85, 1.25, 0, 0.15, 0);            // crânio
-    part(hm, 0.62, 0.5, 1.1, 0, 0.05, 1.35);           // focinho
-    part(hot, 0.5, 0.42, 0.9, 0, 0.18, 0.7);           // brilho interno
-    const jaw = new T.Group(); jaw.position.set(0, -0.25 * rad, 0.3 * rad); head.add(jaw);
-    part(hm, 0.55, 0.28, 1.15, 0, -0.1, 0.9, jaw);     // mandíbula
-    const hornG = geoCache.horn || (geoCache.horn = keep(new T.ConeGeometry(0.22, 1.6, 6, 3).translate(0, 0.8, 0)));
-    for (const s of [-1, 1]) { // chifres para trás, bigodes de chama
-      const h = new T.Mesh(hornG, hm); h.scale.setScalar(rad); h.position.set(s * 0.45 * rad, 0.7 * rad, -0.3 * rad); h.rotation.set(-1.95, 0, s * 0.35); head.add(h);
-      const w = new T.Mesh(hornG, hm); w.scale.set(rad * 0.5, rad * 1.3, rad * 0.5); w.position.set(s * 0.4 * rad, -0.05 * rad, 1.7 * rad); w.rotation.set(-1.4, 0, s * 1.2); head.add(w);
+    const part = (m, sx, sy, sz, x, y, z, parent = head) => { const p = new T.Mesh(S, m); p.scale.set(sx * HS, sy * HS, sz * HS); p.position.set(x * HS, y * HS, z * HS); parent.add(p); return p; };
+    part(hm, 0.78, 0.6, 0.9, 0, 0.12, 0);              // crânio
+    part(hm, 0.46, 0.32, 0.85, 0, 0.04, 1.0);          // focinho
+    part(hot, 0.34, 0.24, 0.7, 0, 0.1, 0.55);          // brilho interno
+    for (const s of [-1, 1]) { const b = part(hm, 0.2, 0.11, 0.5, s * 0.34, 0.44, 0.5); b.rotation.set(0.25, s * 0.3, 0); } // sobrancelhas
+    const mane = part(mn, 0.7, 0.55, 0.55, 0, 0.3, -0.45); // crina de fogo saindo da nuca
+    const jaw = new T.Group(); jaw.position.set(0, -0.2 * HS, 0.2 * HS); head.add(jaw);
+    part(hm, 0.4, 0.13, 0.88, 0, -0.06, 0.78, jaw);    // mandíbula
+    const mouthGlow = part(hot, 0.28, 0.1, 0.65, 0, 0.02, 0.75, jaw);
+    const hornG = geoCache.horn || (geoCache.horn = keep(new T.ConeGeometry(0.2, 1, 6, 4).translate(0, 0.5, 0)));
+    const cone = (m, sx, sy, x, y, z, rx, ry, rz, parent = head) => { const h = new T.Mesh(hornG, m); h.scale.set(HS * sx, HS * sy, HS * sx); h.position.set(x * HS, y * HS, z * HS); h.rotation.set(rx, ry, rz); parent.add(h); return h; };
+    for (const s of [-1, 1]) {
+      // (o cone aponta para +Y; Rz abre para o lado e Rx deita para trás)
+      cone(hrn, 1.15, 1.7, s * 0.3, 0.5, -0.15, -1.2, 0, -s * 0.26);      // chifre longo para trás e para cima
+      cone(hrn, 0.7, 0.85, s * 0.45, 0.3, 0.05, -1.31, 0, -s * 0.68);     // chifre menor, mais aberto
+      cone(hrn, 0.42, 1.8, s * 0.3, -0.02, 1.55, -1.71, 0, -s * 0.79);    // bigode: para trás, para fora e um pouco para baixo
+      cone(hrn, 0.42, 0.42, s * 0.2, -0.08, 1.62, Math.PI, 0, 0);          // presa de cima
+      cone(hrn, 0.36, 0.34, s * 0.18, 0.02, 1.4, 0, 0, 0, jaw);           // presa de baixo
     }
-    const eyeM = new T.MeshBasicMaterial({ color: pal === 'blue' ? 0xe8f8ff : 0xfff6c0, transparent: true, opacity: 1, depthWrite: false, blending: T.AdditiveBlending });
-    for (const s of [-1, 1]) { const e = new T.Mesh(LF.sphere(false), eyeM); e.scale.set(0.16 * rad, 0.1 * rad, 0.2 * rad); e.position.set(s * 0.5 * rad, 0.45 * rad, 0.75 * rad); e.rotation.y = s * 0.4; head.add(e); }
+    const eyeM = new T.MeshBasicMaterial({ color: pal === 'blue' ? 0xe8f8ff : 0xfff0a0, transparent: true, opacity: 1, depthWrite: false, blending: T.AdditiveBlending });
+    for (const s of [-1, 1]) { const e = new T.Mesh(LF.sphere(false), eyeM); e.scale.set(0.17 * HS, 0.1 * HS, 0.24 * HS); e.position.set(s * 0.4 * HS, 0.33 * HS, 0.62 * HS); e.rotation.set(0.1, s * 0.5, s * -0.25); head.add(e); }
     // asas de chama (opcional)
     const wings = [];
     if (o.wings) {
       const wl = new T.Group(); root.add(wl);
       for (const s of [-1, 1]) {
         const piv = new T.Group(); wl.add(piv);
-        const w = new T.Mesh(wingGeo(), LF.sheetMat(pal === 'fire' ? 'red' : pal, { rep: 5, sy: 1.0, spd: 3.2, fall: 0.9, base: 0.12, op: 0.8, wave: 0.15, rainbow: rb }));
+        const w = new T.Mesh(wingGeo(), LF.sheetMat(pal === 'fire' ? 'wing' : pal, { rep: 7, sy: 2.6, spd: 3.6, fall: 3, base: 1.0, op: 0.7, wave: 0.15, dark: 0.8, rainbow: rb }));
         w.scale.set(s * len * 0.42, len * 0.32, len * 0.32);
         piv.add(w); wings.push({ piv, s });
       }
@@ -476,6 +512,10 @@
         head.quaternion.setFromRotationMatrix(_m);
         _q.setFromAxisAngle(ZAX, this.roll); head.quaternion.multiply(_q);
         jaw.rotation.x = 0.1 + this.jawOpen * 0.75 + Math.sin(t * 9) * 0.04;
+        mouthGlow.visible = this.jawOpen > 0.2;
+        // as chamas da cabeça escorrem para trás, como num voo
+        hm.uniforms.uDir.value.copy(this.fwd).multiplyScalar(-1).add(_v.set(0, 0.55, 0)).normalize();
+        mn.uniforms.uDir.value.copy(this.fwd).multiplyScalar(-1).add(_v.set(0, 0.35, 0)).normalize();
         // asas no "ombro" (ponto 4 da espinha), batendo
         if (wings.length) {
           const wr = root.userData.wingRoot, a = sp[4], b = sp[6];
@@ -487,8 +527,8 @@
           for (const w of wings) { w.piv.rotation.z = w.s * (0.15 + fl * 0.55); w.piv.rotation.y = w.s * 0.25; w.piv.position.x = w.s * rad * 0.5; }
         }
       },
-      setOp(a) { mat.uniforms.uOp.value = (o.op || 0.9) * a; hm.uniforms.uOp.value = 0.9 * a; hot.uniforms.uOp.value = 0.85 * a; eyeM.opacity = a; for (const w of wings) w.piv.children[0].material.uniforms.uOp.value = 0.85 * a; },
-      mouth(out) { return out.set(0, -0.05 * rad, 1.9 * rad).applyQuaternion(head.quaternion).add(head.position); },
+      setOp(a) { mat.uniforms.uOp.value = (o.op || 0.9) * a; hm.uniforms.uOp.value = 0.85 * a; mn.uniforms.uOp.value = 0.7 * a; hrn.uniforms.uOp.value = 0.95 * a; hot.uniforms.uOp.value = 0.5 * a; eyeM.opacity = a; for (const w of wings) w.piv.children[0].material.uniforms.uOp.value = 0.7 * a; },
+      mouth(out) { return out.set(0, -0.12 * HS, 1.7 * HS).applyQuaternion(head.quaternion).add(head.position); },
       // ponto do corpo k (0 = cabeça)
       at(k) { return sp[Math.max(0, Math.min(NS - 1, k))]; },
       dispose() { LF.dispose(root); },
@@ -512,6 +552,34 @@
   // parede reta (quadrado de fogo): largura 1, altura 1, base em y=0
   LF.planeGeo = () => geoCache.pl || (geoCache.pl = keep(new T.PlaneGeometry(1, 1, low() ? 6 : 16, low() ? 3 : 6).translate(0, 0.5, 0)));
   LF.cylGeo = cylG;
+
+  // ---------- programas de shader sempre vivos ----------
+  // O three.js apaga o programa de um shader quando o último material que o usa é descartado, e o próximo golpe
+  // recompila tudo (no Windows sem placa de vídeo isso travava o jogo a cada golpe de fogo).
+  // Três peças sem pixels (um triângulo de área zero) ficam na cena para sempre e seguram os três programas.
+  LF.keepAlive = (scene) => {
+    if (!scene || scene.getObjectByName('lf-keep')) return;
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(9), 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(6), 2));
+    g.userData.keep = true;
+    const sp = []; for (let i = 0; i < NS; i++) sp.push(new T.Vector3(0, 0, i * 0.1));
+    const grp = new T.Group(); grp.name = 'lf-keep';
+    let left = 0;
+    for (const lo of [false, true]) {
+      const spine = spineBase.clone(); spine.uniforms.uT = uT; spine.uniforms.uSp.value = sp; if (lo) spine.defines.LOW = 1;
+      const extra = lo ? [] : [FX.airMat(0.5), new T.MeshBasicMaterial({ map: FX.crackTex, transparent: true, depthWrite: false }), new T.MeshBasicMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false })]; // anéis, rachaduras do chão, véus de dois lados
+      for (const m of [LF.shellMat('fire', { low: lo }), LF.sheetMat('fire', { low: lo }), spine, ...extra]) {
+        const k = new T.Mesh(g, m); k.frustumCulled = false; grp.add(k); left++;
+        // depois de desenhar uma vez (programa compilado e guardado pelo main.js), a peça sai da cena
+        k.onAfterRender = () => { k.onAfterRender = () => {}; if (--left <= 0) setTimeout(() => { if (G.pinnedN != null) scene.remove(grp); }, 0); };
+      }
+    }
+    scene.add(grp);
+  };
+  const init0 = FX.init;
+  FX.init = (scene, camera) => { init0(scene, camera); LF.keepAlive(scene); };
   const _m = new T.Matrix4(), _q = new T.Quaternion(), _v = new T.Vector3(), ZERO = new T.Vector3(), YAX = new T.Vector3(0, 1, 0), ZAX = new T.Vector3(0, 0, 1);
   LF.NS = NS;
 })();
