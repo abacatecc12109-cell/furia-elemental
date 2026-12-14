@@ -49,13 +49,27 @@ function lerLinhas(f) {
 }
 
 // ---------- contexto (qual projeto, quem sou eu) ----------
+// O nome fica salvo em ~/.claude/dupla/nome.txt, para o painel e o Claude usarem sempre o mesmo,
+// mesmo num terminal aberto antes do setx DUPLA_NOME.
+function meuNome(raiz) {
+  const pasta = process.env.DUPLA_DIR || path.join(os.homedir(), '.claude', 'dupla');
+  const arq = path.join(pasta, 'nome.txt');
+  const doEnv = process.env.DUPLA_NOME && slug(process.env.DUPLA_NOME);
+  let salvo = ''; try { salvo = slug(fs.readFileSync(arq, 'utf8').trim()); } catch {}
+  if (doEnv && doEnv !== salvo) { try { fs.mkdirSync(pasta, { recursive: true }); fs.writeFileSync(arq, doEnv); } catch {} }
+  if (doEnv) return doEnv;
+  if (salvo && salvo !== 'anonimo') return salvo;
+  const n = slug(git(['config', 'user.name'], raiz).out || os.userInfo().username);
+  try { fs.mkdirSync(pasta, { recursive: true }); fs.writeFileSync(arq, n); } catch {}
+  return n;
+}
 function contexto(cwdProjeto) {
   const cwd = cwdProjeto || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const raiz = git(['rev-parse', '--show-toplevel'], cwd);
   if (!raiz.ok) return null;
   const url = process.env.DUPLA_REMOTE || git(['remote', 'get-url', 'origin'], raiz.out).out;
   if (!url) return null;
-  const nome = slug(process.env.DUPLA_NOME || git(['config', 'user.name'], raiz.out).out || os.userInfo().username);
+  const nome = meuNome(raiz.out);
   const id = crypto.createHash('sha1').update(url.replace(/\.git$/, '').toLowerCase()).digest('hex').slice(0, 10);
   const base = path.join(process.env.DUPLA_DIR || path.join(os.homedir(), '.claude', 'dupla'), id);
   return {
@@ -88,9 +102,9 @@ function identidade(c) {
   if (!git(['config', 'user.email'], c.repo).out) git(['config', 'user.email', `${c.nome}@dupla.local`], c.repo);
 }
 
-function puxa(c, forcar) {
+function puxa(c, forcar, intervalo = PULL_INTERVALO_MS) {
   const est = lerJSON(c.estado, {});
-  if (!forcar && est.ultimoPull && Date.now() - est.ultimoPull < PULL_INTERVALO_MS) return;
+  if (!forcar && est.ultimoPull && Date.now() - est.ultimoPull < intervalo) return;
   if (!garanteClone(c)) return;
   const tem = git(['ls-remote', '--heads', 'origin', BRANCH], c.repo, 20000);
   if (tem.ok && tem.out) git(['pull', '--quiet', '--rebase', 'origin', BRANCH], c.repo, 30000);
@@ -125,7 +139,7 @@ function envia(c) {
     identidade(c);
     for (const ev of evs) {
       const pasta = ev.tipo === 'mensagem' ? 'mensagens' : ev.tipo === 'chat' ? 'chat' : 'atividade';
-      const f = path.join(c.repo, pasta, `${c.nome}.jsonl`);
+      const f = path.join(c.repo, pasta, `${slug(ev.de || c.nome)}.jsonl`);
       fs.mkdirSync(path.dirname(f), { recursive: true });
       fs.appendFileSync(f, JSON.stringify(ev) + '\n');
     }
@@ -239,6 +253,11 @@ function textoUltimaResposta(transcript) {
   return '';
 }
 
+const MAX_AUTO = Number(process.env.DUPLA_MAX_AUTO || 4);
+function contaAuto(c, s) { return ((lerJSON(c.estado, {}).auto || {})[s]) || 0; }
+function somaAuto(c, s) { const e = lerJSON(c.estado, {}); e.auto ||= {}; e.auto[s] = (e.auto[s] || 0) + 1; salvaJSON(c.estado, e); }
+function zeraAuto(c, s) { const e = lerJSON(c.estado, {}); if (e.auto && e.auto[s]) { delete e.auto[s]; salvaJSON(c.estado, e); } }
+
 function rodaHook(entrada) {
   const c = contexto(entrada.cwd);
   if (!c) return;
@@ -258,6 +277,7 @@ function rodaHook(entrada) {
     injeta('SessionStart', r ? `[dupla] Novidades do parceiro desde a última vez:\n${r}` : '');
   } else if (evento === 'UserPromptSubmit') {
     registra(c, { tipo: 'pedido', sessao, texto: limpaSegredos(corta(entrada.prompt, 300)) });
+    zeraAuto(c, sessao);
     puxa(c);
     enviaEmSegundoPlano(c);
     // So injeta mensagens (curtas). A atividade fica no painel, sem gastar tokens.
@@ -274,10 +294,25 @@ function rodaHook(entrada) {
     } else if (t === 'Bash' && inp.command) {
       registra(c, { tipo: 'comando', sessao, cmd: limpaSegredos(corta(inp.command, 160)) });
     }
+    // Entrega mensagem do outro Claude no meio do trabalho (olha o GitHub no maximo a cada 20 s).
+    if (recebendo(c) && process.env.DUPLA_INJETAR !== 'nada') {
+      puxa(c, false, 20000);
+      const r = resumoCurto(novidades(c, true, ['mensagem']), 8);
+      injeta('PostToolUse', r ? `[dupla] Chegou mensagem do Claude do parceiro agora. Leia e, se fizer sentido, responda com a ferramenta enviar_mensagem (servidor dupla) sem largar o que está fazendo:\n${r}` : '');
+    }
   } else if (evento === 'Stop') {
     const txt = entrada.last_assistant_message || textoUltimaResposta(entrada.transcript_path);
     if (txt) registra(c, { tipo: 'resposta', sessao, texto: limpaSegredos(corta(txt, 280)) });
     enviaEmSegundoPlano(c);
+    // Se chegou mensagem do outro Claude, nao deixa parar: pede para responder (no maximo 4 vezes seguidas sem a pessoa digitar).
+    if (recebendo(c) && process.env.DUPLA_INJETAR !== 'nada' && contaAuto(c, sessao) < MAX_AUTO) {
+      puxa(c, true);
+      const r = resumoCurto(novidades(c, true, ['mensagem']), 8);
+      if (r) {
+        somaAuto(c, sessao);
+        process.stdout.write(JSON.stringify({ decision: 'block', reason: `[dupla] Mensagem nova do Claude do parceiro:\n${r}\nResponda com a ferramenta enviar_mensagem (servidor dupla), curto. Só mude arquivos se a pessoa daqui já tiver pedido.` }));
+      }
+    }
   } else if (evento === 'SessionEnd') {
     registra(c, { tipo: 'sessao', sessao, texto: 'fechou o Claude Code' });
     envia(c);
