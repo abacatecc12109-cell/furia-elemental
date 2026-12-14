@@ -192,6 +192,7 @@
     const r = new T.Vector3(-f.z, 0, f.x);
     let ws = (keys['w'] ? 1 : 0) - (keys['s'] ? 1 : 0);
     let ad = (keys['d'] ? 1 : 0) - (keys['a'] ? 1 : 0);
+    const tc = G.Touch; if (tc && tc.on && (tc.x || tc.y)) { ws = Math.max(-1, Math.min(1, ws + tc.y)); ad = Math.max(-1, Math.min(1, ad + tc.x)); } // analógico de toque (celular)
     inp.mx = f.x * ws + r.x * ad; inp.mz = f.z * ws + r.z * ad;
     // setas = mãos do dobrador: gestos lançam, segurar guia o elemento
     while (arrowQ.length) {
