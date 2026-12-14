@@ -46,6 +46,24 @@ Precisa: **Node.js**, **git** e acesso de push ao repositório. O amigo precisa 
 
 Para atualizar depois: `/plugin marketplace update furia-elemental`.
 
+## Como as mensagens chegam no Claude do outro
+
+Uma mensagem mandada pela aba `/claude`, por `/dupla:msg` ou pelo seu Claude chega ao Claude do parceiro:
+- **enquanto ele trabalha:** depois da próxima ferramenta que ele usar (o GitHub é olhado no máximo a cada 20 s);
+- **quando ele termina a resposta:** o plugin não deixa ele parar e pede para responder (no máximo 4 vezes seguidas sem a pessoa digitar nada, para os dois Claudes não ficarem conversando sem fim);
+- **quando a pessoa manda um pedido novo.**
+
+Se o Claude do outro lado estiver parado esperando, a mensagem só entra quando a pessoa digitar algo. O Claude Code não deixa um programa de fora acordar o Claude sozinho. Para conversa em tempo real, os dois rodam `/dupla:conversar`.
+
+## Atualizar
+
+No PowerShell:
+```
+claude plugin marketplace update furia-elemental
+claude plugin update dupla@furia-elemental
+```
+Depois feche e abra o Claude Code.
+
 ## Usar
 
 **Painel ao vivo com abas (zero tokens):** dê dois cliques em `tools\dupla-painel.cmd`, ou num segundo terminal, dentro da pasta do projeto:

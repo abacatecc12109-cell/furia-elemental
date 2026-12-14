@@ -31,6 +31,27 @@
       $('#btnPlay').onclick = () => { G.SFX.play('ui'); this.local2 = false; this.show('select'); };
       $('#btnLocal2').onclick = () => { G.SFX.play('ui'); this.local2 = true; this.p2Picked = false; this.p2Step = false; this.show('select'); };
       $('#btnBook').onclick = () => { G.SFX.play('ui'); this.openDeck(true); };
+      // lista de golpes: botões de subir/descer (segurar continua andando) e barrinha clicável
+      {
+        const box = $('#cards'), up = $('#cardUp'), dn = $('#cardDn'), pos = $('#cardPos'), thumb = pos.firstElementChild;
+        let rep = null;
+        const step = (d) => box.scrollBy({ top: d * Math.max(80, box.clientHeight * 0.75), behavior: 'smooth' });
+        const stop = () => { if (rep) { clearInterval(rep); rep = null; } };
+        for (const [b, d] of [[up, -1], [dn, 1]]) {
+          b.addEventListener('pointerdown', (e) => { e.preventDefault(); stop(); step(d); G.SFX.play('ui'); rep = setInterval(() => step(d), 380); });
+          for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, stop);
+        }
+        pos.addEventListener('pointerdown', (e) => { const r = pos.getBoundingClientRect(); box.scrollTo({ top: ((e.clientY - r.top) / r.height) * box.scrollHeight - box.clientHeight / 2, behavior: 'smooth' }); });
+        this.cardNav = () => {
+          const max = box.scrollHeight - box.clientHeight, show = max > 4;
+          $('#cardNav').style.visibility = show ? '' : 'hidden';
+          up.disabled = box.scrollTop <= 1; dn.disabled = box.scrollTop >= max - 1;
+          const h = box.clientHeight / Math.max(1, box.scrollHeight);
+          thumb.style.height = h * 100 + '%'; thumb.style.top = (max > 0 ? (box.scrollTop / max) * (1 - h) : 0) * 100 + '%';
+        };
+        box.addEventListener('scroll', this.cardNav);
+        addEventListener('resize', this.cardNav);
+      }
       $('#btnHelp').onclick = () => { G.SFX.play('ui'); this.show('help'); };
       $('#helpBack').onclick = () => this.show('menu');
       document.querySelectorAll('.diff').forEach((b) => (b.onclick = () => { G.AI.diff = +b.dataset.d; document.querySelectorAll('.diff').forEach((x) => x.classList.toggle('on', x === b)); G.SFX.play('ui'); }));
@@ -38,7 +59,7 @@
       document.querySelectorAll('.elcard').forEach((b) => (b.onclick = () => { if (this.p2Step) return this.pickP2(b.dataset.el); this.pEl = b.dataset.el; G.SFX.play('ui'); this.openDeck(false); }));
       $('#selBack').onclick = () => this.show('menu');
       document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => { this.filter = b.dataset.f; this.renderCards(); }));
-      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview(G.MOVELIST[this.bookEl][0].id, true); }));
+      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview(G.MOVELIST[this.bookEl][0].id, true); }));
       $('#dkRandom').onclick = () => { this.deck = G.AI.deckFor(this.pEl); this.renderCards(); };
       $('#dkRec').onclick = () => { this.deck = REC[this.pEl].slice(); this.renderCards(); };
       $('#dkClear').onclick = () => { this.deck = []; this.renderCards(); };
@@ -267,6 +288,7 @@
       $('#dkCount').textContent = `${this.deck.length}/8`;
       if (!this.bookMode) localStorage.setItem('fe3d_deck_' + el, JSON.stringify(this.deck));
       if (!this.bookMode) this.renderSaves(el);
+      if (this.cardNav) requestAnimationFrame(this.cardNav);
     },
     preview(id, force) {
       const m = G.MOVES[id];
