@@ -253,15 +253,15 @@
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      if (el !== 'earth' && G.EARTH_SUBS && G.EARTH_SUBS[this.filter]) this.filter = 'all';
-      document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = el === 'earth' ? '' : 'none'; });
+      { const own = el === 'earth' ? G.EARTH_SUBS : el === 'water' ? G.WATER_SUBS : null; if (!(own && own[this.filter]) && ((G.EARTH_SUBS && G.EARTH_SUBS[this.filter]) || (G.WATER_SUBS && G.WATER_SUBS[this.filter]))) this.filter = 'all'; }
+      document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = (b.dataset.el || 'earth') === el ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {
         if (this.filter !== 'all' && m.type !== this.filter && m.sub !== this.filter) return;
         const c = document.createElement('div');
         const inDeck = this.deck.includes(m.id);
         c.className = `card t-${m.type} ${inDeck && !this.bookMode ? 'in' : ''} ${this.previewId === m.id ? 'sel' : ''}`;
-        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}${m.sub ? ' <span class="csub">' + ({ lava: '🌋', metal: '⚙', areia: '🏜', poeira: '◇' }[m.sub] || '') + '</span>' : ''}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
+        c.innerHTML = `<div class="cn">${idx + 1}. ${m.n}${m.sub ? ' <span class="csub">' + ((G.SUB_ICONS || {})[m.sub] || '') + '</span>' : ''}</div><div class="cm"><span class="ty">${TYPES[m.type]}</span><span>⚡${m.cost}</span><span>⏱${m.cd}s</span></div>`;
         c.onmouseenter = () => this.preview(m.id);
         c.onclick = () => {
           this.preview(m.id, true);

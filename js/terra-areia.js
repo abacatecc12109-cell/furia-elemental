@@ -601,3 +601,4 @@
   const L = G.MOVELIST.earth;
   for (const m of NEW) { if (L.find((q) => q.id === m.id)) continue; L.push(m); if (G.earthFlow) G.earthFlow.rebuild(m); }
 })();
+G.SUB_ICONS = Object.assign(G.SUB_ICONS || {}, { poeira: '◇' });
