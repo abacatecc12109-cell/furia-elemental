@@ -231,6 +231,14 @@
     G.Q = { pr: Math.min(devicePixelRatio, 1.25), level: 0, soft };
     renderer.setPixelRatio(G.Q.pr); FX.pxU.value = G.Q.pr;
     renderer.setSize(innerWidth, innerHeight);
+    // shaders já compilados ficam guardados: o three.js apaga o programa quando o último material que o usa some,
+    // e o próximo efeito igual compila tudo de novo (no Windows sem placa de vídeo cada compilação trava o jogo)
+    const render0 = renderer.render.bind(renderer);
+    renderer.render = (s, c) => {
+      render0(s, c);
+      const ps = renderer.info.programs;
+      if (ps && ps.length !== G.pinnedN) { for (const p of ps) if (!p.pinned) { p.pinned = true; p.usedTimes++; } G.pinnedN = ps.length; }
+    };
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
     document.getElementById('game').appendChild(renderer.domElement);
