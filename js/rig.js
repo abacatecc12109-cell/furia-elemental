@@ -53,6 +53,9 @@
         this.p[0].copy(anchor);
         if (this.col) for (let i = 1; i < this.n; i++) this.col(this.p[i]);
       }
+      this.draw();
+    }
+    draw() {
       for (let i = 0; i < this.n - 1; i++) {
         const m = this.links[i];
         m.position.copy(this.p[i]).add(this.p[i + 1]).multiplyScalar(0.5);
@@ -92,6 +95,53 @@
     g.setIndex(out); g.computeBoundingSphere(); g.userData.keep = true;
     return g;
   }
+  // ---------- bandagens ----------
+  // Tira de pano enrolada de verdade no corpo: para cada ponto do caminho (ângulo, altura) acha a pele com um raio saindo do
+  // centro do membro, estica o pano por cima dos vãos e copia os pesos dos ossos da pele (dobra junto com o corpo).
+  // A borda de baixo fica mais alta que a de cima, então cada volta aparece como uma tira separada por cima da outra.
+  class Skin {
+    constructor(src, ax, ok) { // ax 'y': enrola em volta do eixo vertical (tronco, braço, perna); 'z': em volta do comprimento do pé
+      const P = src.attributes.position, I = src.index.array; this.src = src; this.ax = ax; this.B = new Map(); this.b = 0.012;
+      const n = P.count, X = (this.X = new Float32Array(n)), V = (this.V = new Float32Array(n)), W = (this.W = new Float32Array(n));
+      for (let i = 0; i < n; i++) { X[i] = P.getX(i); V[i] = ax === 'z' ? P.getZ(i) : P.getY(i); W[i] = ax === 'z' ? P.getY(i) : P.getZ(i); }
+      for (let t = 0; t < I.length; t += 3) { if (ok && !ok(X[I[t]], V[I[t]], W[I[t]])) continue; const a = V[I[t]], b = V[I[t + 1]], c = V[I[t + 2]], lo = Math.floor(Math.min(a, b, c) / this.b), hi = Math.floor(Math.max(a, b, c) / this.b); for (let k = lo; k <= hi; k++) { if (!this.B.has(k)) this.B.set(k, []); this.B.get(k).push(t); } }
+    }
+    cut(v) { // contorno do membro na altura v: segmentos [x, w, x, w, vértice]
+      const I = this.src.index.array, { X, V, W } = this, S = [];
+      for (const t of this.B.get(Math.floor(v / this.b)) || []) {
+        const p = []; for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + ((e + 1) % 3)], da = V[a] - v, db = V[b] - v; if (da < 0 === db < 0) continue; const u = da / (da - db); p.push(X[a] + (X[b] - X[a]) * u, W[a] + (W[b] - W[a]) * u, u < 0.5 ? a : b); }
+        if (p.length === 6) S.push(p);
+      }
+      return S;
+    }
+    hit(a, v, c) {
+      if (!this.mem) this.mem = new Map(); const key = Math.round(v * 2000); let S = this.mem.get(key); if (!S) this.mem.set(key, (S = this.cut(key / 2000)));
+      const dx = Math.sin(a), dw = Math.cos(a); let best = -1, vi = 0;
+      for (const s of S) { const ax = s[0] - c[0], aw = s[1] - c[1], bx = s[3] - c[0], bw = s[4] - c[1], ca = dx * aw - dw * ax, cb = dx * bw - dw * bx; if (ca < 0 === cb < 0) continue; const u = ca / (ca - cb), r = dx * (ax + (bx - ax) * u) + dw * (aw + (bw - aw) * u); if (r > best) { best = r; vi = u < 0.5 ? s[2] : s[5]; } }
+      return { r: best, vi };
+    }
+    // path: função u -> [ângulo, altura]; c: centro [x, w] (ou função da altura); w largura; o0/o1 folga da borda de cima/baixo
+    strip(path, o) {
+      const N = o.n || 24, w = o.w || 0.03, o0 = o.o0 != null ? o.o0 : 0.004, o1 = o.o1 != null ? o.o1 : 0.0095, ce = typeof o.c === 'function' ? o.c : () => o.c, K = [];
+      for (let i = 0; i <= N; i++) { const [a, v] = path(i / N), q = { a, v, h: [] }; for (const s of [0.5, -0.5]) { const c = ce(v + s * w), h = this.hit(a, v + s * w, c); q.h.push({ r: h.r, vi: h.vi, c, v: v + s * w }); } K.push(q); }
+      for (const j of [0, 1]) { let last = 0.05, lv = 0; for (const q of K) { if (q.h[j].r > 0) { last = q.h[j].r; lv = q.h[j].vi; } else { q.h[j].r = last; q.h[j].vi = lv; } } for (let it = 0; it < (o.st || 3); it++) for (let i = 1; i < N; i++) K[i].h[j].r = Math.max(K[i].h[j].r, (K[i - 1].h[j].r + K[i + 1].h[j].r) / 2 - 0.0005); }
+      const A = this.src.attributes, nv = (N + 1) * 4, pos = new Float32Array(nv * 3), si = new A.skinIndex.array.constructor(nv * 4), sw = new A.skinWeight.array.constructor(nv * 4), idx = [];
+      K.forEach((q, i) => { [[0, o0], [1, o1], [1, o1], [1, -0.002]].forEach(([j, off], k) => {
+        const h = q.h[j], r = h.r + off, x = h.c[0] + Math.sin(q.a) * r, d = h.c[1] + Math.cos(q.a) * r, b = i * 4 + k; pos[b * 3] = x; pos[b * 3 + 1] = this.ax === 'z' ? d : h.v; pos[b * 3 + 2] = this.ax === 'z' ? h.v : d;
+        for (let m = 0; m < 4; m++) { si[b * 4 + m] = A.skinIndex.array[h.vi * 4 + m]; sw[b * 4 + m] = A.skinWeight.array[h.vi * 4 + m]; }
+      }); const m = q.h[1], mx = m.c[0] + Math.sin(q.a) * m.r; if (i < N && !(o.skip && o.skip(mx, m.v))) { const b = i * 4; idx.push(b, b + 1, b + 4, b + 1, b + 5, b + 4, b + 2, b + 3, b + 6, b + 3, b + 7, b + 6); } });
+      if ((K[N].a > K[0].a) === (this.ax === 'z')) for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('skinIndex', new T.BufferAttribute(si, 4, A.skinIndex.normalized)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4, A.skinWeight.normalized));
+      g.setIndex(idx); g.computeVertexNormals(); g.userData.keep = true; return g;
+    }
+    mid(v) { let x0 = 9, x1 = -9, w0 = 9, w1 = -9; for (const s of this.cut(v)) { x0 = Math.min(x0, s[0], s[3]); x1 = Math.max(x1, s[0], s[3]); w0 = Math.min(w0, s[1], s[4]); w1 = Math.max(w1, s[1], s[4]); } return x0 > x1 ? [0, 0] : [(x0 + x1) / 2, (w0 + w1) / 2]; }
+    // espiral de v0 até v1 em várias voltas irregulares
+    coil(v0, v1, w, o = {}) {
+      const turns = Math.max(1, Math.round(Math.abs(v1 - v0) / (w * 0.72))), out = [], a0 = o.a || 0, memo = new Map(), c = (v) => { const k = Math.round(v * 60); if (!memo.has(k)) memo.set(k, this.mid(Math.min(Math.max(v0, v1), Math.max(Math.min(v0, v1), k / 60)))); return memo.get(k); };
+      for (let t = 0; t < turns; t++) { const b = v0 + ((v1 - v0) * (t + 0.5)) / turns, sl = Math.sin(t * 2.3 + a0) * w * 0.3, ph = t * 1.9 + a0; out.push(this.strip((u) => [ph + u * 6.5, b + Math.sin(u * 6.2832 + ph * 0.7) * sl + (u - 0.5) * w * 0.25], Object.assign({ w: w * (0.94 + 0.16 * Math.sin(t * 5.1)), c: o.c || c, n: o.n }, o.s, o.grow ? { o0: 0.004 + t * 0.0003, o1: 0.0095 + t * 0.0003 } : {}))); }
+      return out;
+    }
+  }
   // ---------- desenho de cada roupa (uma por elemento) ----------
   // Terra: monge pesado — túnica fechada sem manga, calça bem larga, cinto grosso de corda, faixas altas nas canelas,
   //        ombreira de pedra no ombro esquerdo, braçadeiras e avental na frente e atrás.
@@ -100,6 +150,8 @@
   // Água:  sábio — manto com gola em V, mangas compridas com punhos claros, saia do manto cobrindo as coxas e aventais.
   // Fumaça: ninja das cinzas — jaqueta justa de gola alta, só a manga esquerda (a direita é enfaixada), calça larga presa
   //        por faixas altas, faixa larga na cintura, máscara de pano no rosto, bolsa de bombas e retalhos rasgados atrás.
+  // Sombras: lutador das trevas — túnica escura de um ombro só, braços, mãos, pescoço, costelas, canelas e pés enfaixados,
+  //        máscara de bandagem no rosto, faixa na cintura, abas rasgadas, cabelo preto comprido e chifres.
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   function clothesFor(style, geo, lv, Y) {
     const is = (b, ...names) => names.some((nm) => BI[nm] === b);
@@ -159,6 +211,30 @@
         pants: pants(0.014), trim: [belt(0.026, 0.036), ...wraps(0.22)] }),
       // stand de papel: corpo liso (as peças de papel vêm em js/papel-base.js)
       pstand: () => ({ robe: [], pants: [], trim: [] }),
+      umbra: () => {
+        const n = lv === 'lo' ? 12 : 26, tS = new Skin(torso, 'y'), hS = new Skin(geo.head[lv], 'y'), band = [], band2 = [], trim = [];
+        const line = (x) => 1.345 + x * 1.15; // borda da túnica: do ombro esquerdo até as costelas direitas
+        const C0 = [0, -0.005], hid = (x, y) => y < line(x) - 0.008; // o que a túnica cobre não é desenhado
+        // costelas e peito direito
+        band.push(...tS.coil(Y.waist + 0.075, Y.chest + 0.09, 0.042, { c: C0, n: n + 10, a: 0.6, s: { skip: hid } }));
+        // pescoço e máscara
+        band.push(...hS.coil(Y.chest + 0.2, Y.chest + 0.285, 0.026, { n, a: 1, s: { st: 2 } }));
+        const face = [0, 0.012];
+        for (const [y, w, t, a] of [[1.7, 0.034, 0.1, 2.4], [1.727, 0.034, -0.14, 3.6], [1.752, 0.034, 0.08, 2.9], [1.778, 0.032, -0.1, 3.3]]) (a === 3.6 ? band2 : band).push(hS.strip((u) => { const g = a + u * 6.35; return [g, y + Math.cos(g) * -0.01 + Math.sin(g) * t * 0.07 - Math.cos(g * 2) * 0.004]; }, { w, c: face, n: n + 12, st: 5, o0: 0.0065, o1: 0.0115 }));
+        for (const s of ['L', 'R']) {
+          const A = new Skin(geo['arm' + s][lv], 'y'), L = new Skin(geo['leg' + s][lv], 'y'), F = new Skin(geo['leg' + s][lv], 'z', (x, v, w) => w < 0.12), top = s === 'R' ? Y.elbow + 0.13 : Y.elbow - 0.03;
+          const ar = A.coil(Y.wrist - 0.1, top, 0.031, { n: Math.round(n * 0.75), a: s === 'R' ? 0 : 2, grow: 1 }); ar.forEach((g, i) => (i % 5 === 3 ? band2 : band).push(g));
+          if (s === 'R') band.push(...A.coil(Y.elbow + 0.2, Y.elbow + 0.275, 0.034, { n, a: 1.5 }));
+          const sh = L.coil(Y.foot + 0.0, Y.knee - 0.07, 0.037, { n: Math.round(n * 0.8), a: s === 'R' ? 1 : 3, grow: 1 }); sh.forEach((g, i) => (i % 6 === 4 ? band2 : band).push(g));
+          for (const z of [0.035, 0.065, 0.095]) band.push(F.strip((u) => [u * 6.35 + z * 30, z + Math.sin(u * 6.28) * 0.006], { w: 0.036, c: [s === 'L' ? 0.1 : -0.1, 0.035], n: Math.round(n * 0.6), st: 4 }));
+        }
+        band2.push(...tS.coil(Y.waist - 0.03, Y.waist + 0.065, 0.044, { c: C0, n: n + 10, a: 2, s: { o0: 0.036, o1: 0.046 } })); // faixa da cintura
+        // debrum da túnica
+        trim.push(tS.strip((u) => { const a = u * 6.2832; let y = 1.35; for (let i = 0; i < 12; i++) { const h = tS.hit(a, Math.min(1.53, Math.max(1.1, y)), C0); y = y * 0.5 + 0.5 * line(Math.sin(a) * Math.max(0.05, h.r)); } return [a, Math.min(1.53, y) - 0.004]; }, { w: 0.021, c: C0, n: n * 2, st: 2, o0: 0.02, o1: 0.0235, skip: (x) => x > 0.125 }));
+        return { robe: [shell(torso, (p) => (body(p) || is(p.b, 'armL')) && p.y < line(p.x) + 0.012, 0.0185), shell(geo.armL[lv], (p) => is(p.b, 'chest', 'armL') && p.y > Y.elbow + 0.06, (p) => 0.017 + 0.02 * clamp01((1.42 - p.y) / 0.2))],
+          pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.028), ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.knee - 0.14, (p) => 0.028 + 0.045 * Math.sin(Math.PI * clamp01((Y.knee + 0.3 - p.y) / 0.46))))],
+          trim, band, band2 };
+      },
       omni: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.16), 0.014),
         ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'chest', 'arm' + s) && p.y > Y.elbow + 0.08, 0.018))],
         pants: pants(0.04), trim: [shell(torso, (p) => body(p) && p.z > 0 && Math.abs(p.x) < 0.04 && p.y > Y.waist + 0.02, 0.024), belt(0.02, 0.05)] }),
@@ -289,6 +365,90 @@
       const bead = sh(new T.Mesh(new T.SphereGeometry(0.016, 6, 4), M.trim)); bead.position.set(0.126 * s, -0.01, 0.045); j.head.add(bead);
     }
   }
+  // ---------- sombras: cabelo preto comprido (mechas com física numa malha só), chifres e abas rasgadas ----------
+  // tubo achatado e afinado por pontos: w(u) largura, t(u) espessura, side direção da largura
+  function curl(pts, w, t, o = {}) {
+    const n = o.n || 8, m = o.m || 6, cv = new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p)), false, 'centripetal'), pos = [], col = [], idx = [], p = new T.Vector3(), tg = new T.Vector3(), S = new T.Vector3(...(o.side || [1, 0, 0])), N = new T.Vector3(), B = new T.Vector3(), c = new T.Color();
+    for (let i = 0; i <= n; i++) {
+      const u = i / n; cv.getPoint(u, p); cv.getTangent(u, tg); B.copy(S).addScaledVector(tg, -S.dot(tg)).normalize(); N.crossVectors(tg, B);
+      for (let j = 0; j < m; j++) { const a = (j / m) * 6.2832, x = Math.cos(a) * w(u), y = Math.sin(a) * t(u); pos.push(p.x + B.x * x + N.x * y, p.y + B.y * x + N.y * y, p.z + B.z * x + N.z * y); if (o.col) { o.col(u, c); col.push(c.r, c.g, c.b); } if (i < n) { const q = i * m + j, r = i * m + ((j + 1) % m); idx.push(q, r, q + m, r, r + m, q + m); } }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); if (o.col) g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function fuse(list) { // junta geometrias com os mesmos atributos
+    const out = new T.BufferGeometry(), idx = []; let off = 0;
+    for (const k in list[0].attributes) { const a = []; for (const g of list) for (const v of g.attributes[k].array) a.push(v); out.setAttribute(k, new T.Float32BufferAttribute(a, list[0].attributes[k].itemSize)); }
+    for (const g of list) { for (const i of g.index.array) idx.push(i + off); off += g.attributes.position.count; }
+    out.setIndex(idx); return out;
+  }
+  const HM = 6; // lados de cada mecha
+  class Lock extends G.Chain { // corrente verlet desenhada como uma mecha lisa e afinada dentro da malha do cabelo
+    constructor(n, seg, w, th, mesh, at, ctr) { super(n, seg, 0.001, 0.001, mesh.material); this.inst.geometry.dispose(); this.mesh = mesh; this.at = at; this.ctr = ctr; this.w = w; this.th = th; }
+    draw() {
+      const P = this.mesh.geometry.attributes.position, N = this.mesh.geometry.attributes.normal, pa = P.array, na = N.array, n = this.n; let k = this.at * 3;
+      for (let i = 0; i < n; i++) {
+        const p = this.p[i], a = this.p[Math.max(0, i - 1)], b = this.p[Math.min(n - 1, i + 1)], u = i / (n - 1);
+        let tx = b.x - a.x, ty = b.y - a.y, tz = b.z - a.z, l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+        let ox = p.x - this.ctr.x, oz = p.z - this.ctr.z; const d = ox * tx + oz * tz; ox -= d * tx; const oy = -d * ty; oz -= d * tz; l = Math.hypot(ox, oy, oz) || 1; const nx = ox / l, ny = oy / l, nz = oz / l;
+        const sx = ty * nz - tz * ny, sy = tz * nx - tx * nz, sz = tx * ny - ty * nx, r = i === n - 1 ? 0.03 : Math.sqrt(1 - u * u * 0.9) * Math.min(1, 0.3 + u * 5), w = this.w * r * (1 + 0.18 * Math.sin(u * 5 + this.at)), h = this.th * r;
+        for (let j = 0; j < HM; j++) { const c = Lock.C[j], s = Lock.S[j]; pa[k] = p.x + sx * c * w + nx * s * h; pa[k + 1] = p.y + sy * c * w + ny * s * h; pa[k + 2] = p.z + sz * c * w + nz * s * h; const ax = sx * c * 0.45 + nx * s, ay = sy * c * 0.45 + ny * s, az = sz * c * 0.45 + nz * s, q = Math.hypot(ax, ay, az) || 1; na[k] = ax / q; na[k + 1] = ay / q; na[k + 2] = az / q; k += 3; }
+      }
+      P.needsUpdate = true; N.needsUpdate = true;
+    }
+  }
+  Lock.C = []; Lock.S = []; for (let j = 0; j < HM; j++) { Lock.C.push(Math.cos((j / HM) * 6.2832)); Lock.S.push(Math.sin((j / HM) * 6.2832)); }
+  // brilho violeta nas bordas (cabelo) e manchas no pano (bandagem)
+  const sheen = (m, hex, k) => { const c = { value: new T.Color(hex) }; m.onBeforeCompile = (sh) => { sh.uniforms.uSh = c; sh.fragmentShader = 'uniform vec3 uSh;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 v = normalize(vViewPosition); float f = 1. - clamp(dot(normal, v), 0., 1.); outgoingLight += uSh * (pow(f, 4.) * .16 + pow(clamp(1. - abs(dot(normal, normalize(v + vec3(0., .8, 0.))) - .86) * 9., 0., 1.), 2.) * .035); }\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'sombra-cabelo'; return m; };
+  const stain = (m, hex) => { const c = { value: new T.Color(hex) }; m.onBeforeCompile = (sh) => { sh.uniforms.uSt = c; sh.vertexShader = 'varying vec3 vBp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp = position;');
+    sh.fragmentShader = `varying vec3 vBp; uniform vec3 uSt; float hB(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float nB(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(hB(i),hB(i+vec3(1,0,0)),f.x),mix(hB(i+vec3(0,1,0)),hB(i+vec3(1,1,0)),f.x),f.y),mix(mix(hB(i+vec3(0,0,1)),hB(i+vec3(1,0,1)),f.x),mix(hB(i+vec3(0,1,1)),hB(i+vec3(1,1,1)),f.x),f.y),f.z); }\n` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float a = nB(vBp * vec3(22., 60., 22.)), b = nB(vBp * 11. + 5.); diffuseColor.rgb *= .70 + .42 * a; diffuseColor.rgb = mix(diffuseColor.rgb, uSt, smoothstep(.64, .73, b) * .7); }'); }; m.customProgramCacheKey = () => 'sombra-faixa'; return m; };
+  function umbraGear(rig, j, Y, sh) {
+    const M = rig.clothMats, o = rig.o, lo = !!(G.Q && G.Q.low), GC = G.BODY._umg || (G.BODY._umg = {}), geo = (k, fn) => { if (!GC[k]) { GC[k] = fn(); GC[k].userData.keep = true; } return GC[k]; };
+    M.band = stain(new T.MeshStandardMaterial({ color: o.band || 0xcbbfb0, roughness: 0.95, side: T.DoubleSide }), o.stain || 0x4a2a78);
+    M.band2 = stain(new T.MeshStandardMaterial({ color: o.band2 || 0x5c3f8c, roughness: 0.9, side: T.DoubleSide }), 0x140a22);
+    const hm = (M.hair = sheen(new T.MeshStandardMaterial({ color: o.hair, roughness: 0.5, side: T.DoubleSide }), o.trim));
+    // chifres: saem da testa, abrem para os lados e viram para cima; anéis na base e ponta violeta
+    const hornM = (M.horn = new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.38 })), tip = new T.Color(o.trim), dk = new T.Color(0x0d0912);
+    const hg = geo('horn' + o.trim, () => curl([[0.058, 0.185, 0.085], [0.098, 0.235, 0.112], [0.15, 0.29, 0.085], [0.165, 0.37, 0.02], [0.13, 0.44, -0.03]], (u) => 0.0275 * Math.pow(1 - u, 0.62) * (1 + 0.11 * Math.abs(Math.sin(u * 30)) * (1 - u)) + 0.0008, (u) => 0.0275 * Math.pow(1 - u, 0.62) * (1 + 0.11 * Math.abs(Math.sin(u * 30)) * (1 - u)) + 0.0008, { n: 26, m: 9, col: (u, c) => c.copy(dk).lerp(tip, Math.pow(clamp01((u - 0.28) / 0.72), 1.4) * 0.9).multiplyScalar(0.75 + 0.5 * Math.abs(Math.sin(u * 30))) }));
+    for (const s of [1, -1]) { const h = sh(new T.Mesh(hg, hornM)); h.scale.set(0.9 * s, 0.86, 0.9); h.position.set(0, 0.026, 0.008); j.head.add(h); }
+    // touca, franja e mechas do rosto (uma malha só, presa na cabeça)
+    j.head.add(sh(new T.Mesh(geo('cap', () => {
+      const L = [], cap = new T.SphereGeometry(1, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), P = cap.attributes.position; cap.deleteAttribute('uv');
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), fr = clamp01((z - 0.25) / 0.5) * clamp01((0.75 - y) / 0.5); P.setXYZ(i, x * 0.123 * (1 + 0.02 * Math.sin(Math.atan2(x, z) * 14)), 0.115 + y * 0.146, -0.012 + z * 0.141 - fr * 0.05); }
+      cap.computeVertexNormals(); L.push(cap);
+      const W = (w) => (u) => w * Math.pow(Math.sin(Math.PI * (0.22 + 0.78 * u)), 0.8) + 0.0006, lk = (a, b, c, e, w, sd) => L.push(curl([a, b, c, e], W(w), W(w * 0.36), { n: 8, m: 6, side: sd || [1, 0, 0] }));
+      for (const [x, e, l, w] of [[-0.092, -0.118, 0.115, 0.026], [-0.066, -0.09, 0.142, 0.025], [-0.036, -0.058, 0.15, 0.024], [-0.008, -0.012, 0.108, 0.021], [0.016, 0.035, 0.148, 0.023], [0.046, 0.073, 0.146, 0.025], [0.076, 0.103, 0.13, 0.026]]) lk([x * 0.5, 0.262, 0.03], [x * 0.95, 0.232, 0.105], [(x + e) / 2, (0.23 + l) / 2 - 0.005, 0.14 - Math.abs(x) * 0.42], [e, l, 0.133 - Math.abs(e) * 0.42], w);
+      for (const s of [1, -1]) { lk([0.085 * s, 0.225, 0.05], [0.126 * s, 0.17, 0.055], [0.138 * s, 0.06, 0.06], [0.118 * s, -0.07, 0.09], 0.026, [0.2 * s, 0, 1]); lk([0.09 * s, 0.22, 0.015], [0.135 * s, 0.15, 0.015], [0.142 * s, 0.03, 0.02], [0.135 * s, -0.12, 0.05], 0.03, [0.1 * s, 0, 1]); lk([0.09 * s, 0.22, -0.02], [0.136 * s, 0.14, -0.03], [0.14 * s, 0.02, -0.03], [0.14 * s, -0.09, -0.02], 0.034, [0, 0, 1]); }
+      return fuse(L.map((g) => { for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); return g; }));
+    }), hm)));
+    // mechas compridas com física
+    const nL = lo ? 6 : 11, nP = lo ? 7 : 10, pos = new Float32Array(nL * nP * HM * 3), idx = [], hg2 = new T.BufferGeometry();
+    for (let l = 0; l < nL; l++) for (let i = 0; i < nP - 1; i++) for (let k = 0; k < HM; k++) { const a = (l * nP + i) * HM + k, b = (l * nP + i) * HM + ((k + 1) % HM); idx.push(a, a + HM, b, b, a + HM, b + HM); }
+    hg2.setAttribute('position', new T.BufferAttribute(pos, 3).setUsage(T.DynamicDrawUsage)); hg2.setAttribute('normal', new T.BufferAttribute(new Float32Array(pos.length), 3).setUsage(T.DynamicDrawUsage)); hg2.setIndex(idx); hg2.userData.keep = true;
+    const hmesh = sh(new T.Mesh(hg2, hm)); hmesh.frustumCulled = false; rig.fxGroup.add(hmesh);
+    rig._hc = [new T.Vector3(), new T.Vector3(), new T.Vector3()]; rig.longHair = [];
+    const hd = new T.Object3D(); hd.position.set(0, 0.1, -0.01); j.head.add(hd); const hc = new T.Vector3();
+    rig._hairCol = (p) => { // fora da cabeça e das costas
+      let dx = p.x - hc.x, dy = p.y - hc.y, dz = p.z - hc.z, d = Math.hypot(dx, dy, dz); if (d < 0.145 && d > 1e-5) { d = 0.145 / d; p.x = hc.x + dx * d; p.y = hc.y + dy * d; p.z = hc.z + dz * d; }
+      const A = rig._hc[1], B = rig._hc[2]; if (p.y > B.y) return;
+      const ax = B.x - A.x, ay = B.y - A.y, az = B.z - A.z, u = clamp01(((p.x - A.x) * ax + (p.y - A.y) * ay + (p.z - A.z) * az) / (ax * ax + ay * ay + az * az || 1)), cx = A.x + ax * u, cz = A.z + az * u, R = 0.165; dx = p.x - cx; dz = p.z - cz; d = Math.hypot(dx, dz); if (d < R && d > 1e-5) { p.x = cx + (dx / d) * R; p.z = cz + (dz / d) * R; }
+    };
+    for (let l = 0; l < nL; l++) {
+      const up = l % 2, u = nL === 1 ? 0 : l / (nL - 1) - 0.5, a = u * 3.5, an = new T.Object3D(); an.position.set(Math.sin(a) * 0.118, up ? 0.205 : 0.13, -0.012 - Math.cos(a) * (up ? 0.105 : 0.128)); j.head.add(an);
+      const ch = new Lock(nP, ((up ? 0.6 : 0.68) - Math.abs(u) * 0.2) / (nP - 1), lo ? 0.056 : 0.044, 0.017, hmesh, l * nP * HM, hc); ch.col = rig._hairCol; rig.longHair.push({ an, ch });
+      if (!l) { const up0 = ch.update.bind(ch); ch.update = (p, dt, w) => { hd.getWorldPosition(hc); up0(p, dt, w); }; }
+    }
+    // pontas soltas de bandagem: pulsos e nuca (a faixa da cintura usa as duas correntes que o boneco já tem)
+    rig.sash1.inst.material = M.trimE = new T.MeshStandardMaterial({ color: o.band2 || 0x5c3f8c, roughness: 0.9 }); rig.sash2.inst.material = M.bandE = new T.MeshStandardMaterial({ color: o.band || 0xcbbfb0, roughness: 0.95 });
+    const ends = [['foreL', 0.012, -0.21, -0.024, 5], ['foreR', -0.012, -0.22, -0.024, 6], ['neck', 0.045, 0.03, -0.075, 6], ['armR', -0.03, -0.19, -0.035, 4]].slice(0, lo ? 2 : 4);
+    for (const [b, x, y, z, n] of ends) { const an = new T.Object3D(); an.position.set(x, y, z); j[b].add(an); const ch = new G.Chain(n, 0.055, 0.026, 0.005, M.bandE); rig.fxGroup.add(ch.group); rig.longHair.push({ an, ch }); }
+    // ombreira de pano rasgado no ombro esquerdo, amarrada com bandagem
+    const om = sh(new T.Mesh(geo('omb', () => { const g = new T.SphereGeometry(1, 18, 9, 0, Math.PI * 2, 0, Math.PI * 0.56), P = g.attributes.position; g.deleteAttribute('uv'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), lo2 = clamp01((0.45 - y) / 0.6); const r = 1 + 0.05 * Math.sin(a * 6) * (1 - y) + lo2 * 0.1; P.setXYZ(i, x * 0.094 * r, y * 0.085 - lo2 * (0.028 + 0.034 * Math.abs(Math.sin(a * 3.5 + 1))), z * 0.1 * r); } g.computeVertexNormals(); return g; }), M.robe)); om.position.set(0.004, 0.032, 0); om.rotation.z = -0.22; j.armL.add(om);
+    // abas rasgadas da túnica: atrás comprida em três pontas, na frente uma só de lado
+    const rag = (key, w, len, pts, side) => geo(key, () => { const g = new T.PlaneGeometry(1, 1, 8, 8), P = g.attributes.position; g.deleteAttribute('uv'); for (let i = 0; i < P.count; i++) { const x = P.getX(i), u = 0.5 - P.getY(i), L = len * (1 - 0.3 * Math.abs(Math.sin((x + 0.5) * Math.PI * pts)) * 1 - (x + 0.5) * 0.12); P.setXYZ(i, (x * (w + u * 0.1)), -u * L, side * (0.012 + 0.03 * u + Math.sin(x * 14) * 0.008 * u)  - side * x * x * 0.2); } g.computeVertexNormals(); return g; });
+    const bk = new T.Object3D(); bk.position.set(0, Y.waist - 1.0 - 0.02, -Y.frontZ + 0.02); j.hips.add(bk); bk.add(sh(new T.Mesh(rag('rb', 0.3, 0.66, 3, -1), M.robe))); rig.apronB = bk;
+    const ft = new T.Object3D(); ft.position.set(0.055, Y.waist - 1.0 - 0.02, Y.frontZ - 0.012); j.hips.add(ft); ft.add(sh(new T.Mesh(rag('rf', 0.17, 0.42, 2, 1), M.robe))); rig.apronF = ft;
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -314,6 +474,7 @@
       for (let i = 0; i < 3; i++) { const b = sh(new T.Mesh(new T.SphereGeometry(0.014, 6, 4), gold)); b.position.set(0.075, 0.08 - i * 0.09, 0.125); j.chest.add(b); }
       hairOn(rig, j, 'short');
     }
+    if (style === 'umbra') umbraGear(rig, j, Y, sh);
     if (style === 'stand') {
       // braceletes dourados, cachecol vermelho esvoaçante e cabelo escuro comprido
       bracer('L', gold); bracer('R', gold);
@@ -562,7 +723,7 @@
       };
       addGear(this, this.style, this.clothY);
       for (const k in this.clothMats) this.mats['c_' + k] = this.clothMats[k];
-      this.eyeMats = [new T.MeshStandardMaterial({ color: 0xeeeae4, roughness: 0.35 }), new T.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.3 })];
+      this.eyeMats = [new T.MeshStandardMaterial({ color: 0xeeeae4, roughness: 0.35 }), new T.MeshStandardMaterial({ color: o.eye || 0x3b2a1c, roughness: 0.3, emissive: o.eye || 0, emissiveIntensity: 0.9 })];
       this.body = { hi: null, lo: null };
       this._low = null; this.setLod(!!(G.Q && G.Q.low));
     }

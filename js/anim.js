@@ -62,6 +62,14 @@
       P.add(p, 'handL', Math.sin(t * 1.7) * 0.2, 0, 0);
       P.add(p, 'foreR', Math.sin(t * 1.3) * 0.15, 0, 0);
     }
+    if (A.style === 'umbra') { // predador: peso passa de uma perna para a outra, garras abrem e fecham, cabeça fareja
+      const w = Math.sin(t * 1.5), g = Math.max(0, Math.sin(t * 0.83));
+      P.add(p, 'root', w * 0.018, Math.sin(t * 3) * 0.012, 0);
+      P.add(p, 'hips', 0, w * 0.05, w * 0.02); P.add(p, 'chest', 0, -w * 0.07, -w * 0.03);
+      P.add(p, 'handL', Math.sin(t * 2.1) * 0.22, 0, 0.1 * w); P.add(p, 'handR', Math.sin(t * 2.1 + 1.4) * 0.26, 0, 0.1 * w);
+      P.add(p, 'foreR', Math.sin(t * 1.5 + 0.7) * 0.12, 0, 0); P.add(p, 'foreL', Math.sin(t * 1.5 + 2) * 0.1, 0, 0);
+      P.add(p, 'head', 0, Math.sin(t * 0.7) * 0.12, g * g * g * 0.12);
+    }
     // corrida
     const sp = L.speed;
     const amp = G.clamp(sp / (earth ? 6 : 7), 0, 1.2);
@@ -92,6 +100,12 @@
         r.armR = [1.1, 0, -0.35 - s * 0.05]; r.foreR = [-0.1, 0, 0];
         r.spine[0] += 0.25; r.head[0] -= 0.25;
       }
+      if (A.style === 'umbra') { // corre baixo, tronco quase deitado, garras arrastando atrás
+        const fr = Math.max(0, f) * a;
+        r.spine[0] += 0.2 * fr; r.chest[0] += 0.1 * fr; r.head[0] -= 0.3 * fr; r.root = [0, -0.08 * fr, 0];
+        r.armL = [G.lerp(r.armL[0], 0.95 + s * 0.12, fr), 0, 0.42 + c * 0.06]; r.foreL = [G.lerp(r.foreL[0], -0.35, fr), 0, 0]; r.handL = [0.35 * fr, 0, 0];
+        r.armR = [G.lerp(r.armR[0], 0.95 - s * 0.12, fr), 0, -0.42 - c * 0.06]; r.foreR = [G.lerp(r.foreR[0], -0.35, fr), 0, 0]; r.handR = [0.35 * fr, 0, 0];
+      }
       out = P.blend(p, r, A.walkW * 0.9);
     }
     // no ar
@@ -105,7 +119,7 @@
     }
     // defesa
     A.blockW = G.damp(A.blockW, L.block ? 1 : 0, 18, dt);
-    if (A.blockW > 0.01) out = P.blend(out, G.getPose(earth || A.style === 'fire' ? 'eCrossGuard' : 'aMeditate'), A.blockW);
+    if (A.blockW > 0.01) out = P.blend(out, G.getPose(earth || A.style === 'fire' || A.style === 'umbra' ? 'eCrossGuard' : 'aMeditate'), A.blockW);
     // inclinação por aceleração
     A.leanX = G.damp(A.leanX, (L.ax || 0) * 0.015, 6, dt);
     A.leanZ = G.damp(A.leanZ, (L.az || 0) * 0.015, 6, dt);

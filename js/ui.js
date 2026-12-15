@@ -11,7 +11,7 @@
     web: ['t01', 't03', 't04', 't18', 't19', 't31', 't41', 't50'],
     lapse: ['k01', 'k02', 'k06', 'k18', 'k09', 'k27', 'k37', 'k43'],
     heaven: ['h01', 'h03', 'h05', 'h09', 'h25', 'h27', 'h33', 'h46'],
-    umbra: ['u01', 'u03', 'u07', 'u09', 'u25', 'u26', 'u39', 'u45'],
+    umbra: ['u51', 'u53', 'u60', 'u66', 'u69', 'u64', 'u65', 'u52'],
     weather: ['c01', 'c03', 'c11', 'c08', 'c26', 'c25', 'c41', 'c45'],
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
@@ -30,6 +30,7 @@
       G.Cam.mode = 'orbit';
       $('#btnPlay').onclick = () => { G.SFX.play('ui'); this.local2 = false; this.show('select'); };
       $('#btnLocal2').onclick = () => { G.SFX.play('ui'); this.local2 = true; this.p2Picked = false; this.p2Step = false; this.show('select'); };
+      document.querySelector('.dkTop').addEventListener('wheel', (e) => { e.currentTarget.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); }, { passive: false }); // a roda do mouse desliza as abas
       $('#btnBook').onclick = () => { G.SFX.play('ui'); this.openDeck(true); };
       // lista de golpes: botões de subir/descer (segurar continua andando) e barrinha clicável
       {
@@ -253,7 +254,7 @@
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      { const own = el === 'earth' ? G.EARTH_SUBS : el === 'water' ? G.WATER_SUBS : null; if (!(own && own[this.filter]) && ((G.EARTH_SUBS && G.EARTH_SUBS[this.filter]) || (G.WATER_SUBS && G.WATER_SUBS[this.filter]))) this.filter = 'all'; }
+      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
       document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = (b.dataset.el || 'earth') === el ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {

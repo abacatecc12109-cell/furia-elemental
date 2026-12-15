@@ -535,8 +535,8 @@
     lapse2: { skin: 0xc89a72, robe: 0x6a1424, trim: 0xd9c070, pants: 0x2a1a1a, hair: 0xd8d0c8, style: 'lapse' },
     // céu: batina preta de gola branca e cabelo branco curto (2: batina branca com detalhes verdes e cabelo escuro)
     heaven: { skin: 0x8a5a3c, robe: 0x1c1c24, trim: 0xf0ece0, pants: 0x1c1c24, hair: 0xe8e8e8, style: 'heaven' },
-    umbra: { skin: 0xcaa58a, robe: 0x15121c, trim: 0x7a3cff, pants: 0x0e0c12, hair: 0x0a0a0e, style: 'star' },
-    umbra2: { skin: 0xb08868, robe: 0x2a1030, trim: 0xc8a8ff, pants: 0x140a18, hair: 0xe8e8f0, style: 'star' },
+    umbra: { skin: 0xd2b4a0, robe: 0x241c33, trim: 0x7a3cff, pants: 0x1a1524, hair: 0x0b090f, band: 0xd9d5d8, band2: 0x55398a, stain: 0x452a72, eye: 0x8a3cff, style: 'umbra' },
+    umbra2: { skin: 0xb48c74, robe: 0x331726, trim: 0xd0305e, pants: 0x1f121a, hair: 0x0b090f, band: 0x75697a, band2: 0x8a2448, stain: 0x2a1420, eye: 0xff3a5a, style: 'umbra' },
     weather: { skin: 0xc89a78, robe: 0x2c3e5c, trim: 0x9ad0ff, pants: 0x1c2638, hair: 0xe8e8f0, style: 'air' },
     weather2: { skin: 0x9a6a4a, robe: 0x5a6a7a, trim: 0xf2d84a, pants: 0x2a3038, hair: 0x1a1a1a, style: 'air' },
     causa: { skin: 0xd8b08c, robe: 0xeeeae2, trim: 0x3a3a48, pants: 0x2a2a34, hair: 0x8a8a90, style: 'heaven' },
@@ -904,6 +904,7 @@
       // brilho de chi cheio/armadura
       if (this.lastHit && performance.now() - this.lastHit < 90) this.rig.tint(0xffffff, 0.3);
       else if (this.buffs.ironSkin) this.rig.tint(0xb8c2d0, 0.5);
+      else if (this.el === 'umbra' && (this.buffs.armor || this.buffs.float || this.buffs.speed)) this.rig.tint(0x1c0a40, 0.12); // sombra: roupa e cabelo continuam pretos
       else if (this.buffs.armor) this.rig.tint(0x6b4a20, 0.25);
       else if (this.buffs.sandLogia) this.rig.tint(0xd8a860, 0.4);
       else if (this.buffs.dry) this.rig.tint(0xc9a06a, 0.3);

@@ -3,12 +3,12 @@
 // mergulhar e trocar de lugar pela sombra, escuridão que puxa e anula poderes e buracos negros.
 (function () {
   const S = 'uStance';
-  const claw = (t1, t2) => [[0, S], [0.08, 'uClawUp', 'out'], [0.16, 'uClaw', 'snap'], [t1, 'uClaw'], [t2, S, 'sine']];
-  const grasp = (t1, t2) => [[0, S], [0.1, 'uGrasp', 'snap'], [t1, 'uGrasp'], [t2, S, 'sine']];
-  const summon = (t1, t2) => [[0, S], [0.15, 'uSummon', 'io'], [t1, 'uSummon'], [t2, S, 'sine']];
-  const ground = (t1, t2) => [[0, S], [0.12, 'aCrouch', 'out'], [0.22, 'ePalmGround', 'snap'], [t1, 'ePalmGround'], [t2, S, 'sine']];
-  const voidP = (t1, t2) => [[0, S], [0.15, 'uVoid', 'io'], [t1, 'uVoid'], [t2, S, 'sine']];
-  const rise = (t1, t2) => [[0, S], [0.2, 'uRise', 'io'], [t1, 'uRise'], [t2, S, 'sine']];
+  const claw = (t1, t2) => [[0, S], [0.09, 'uClawUp', 'out'], [0.16, 'uClaw', 'snap'], [t1, 'uClawEnd', 'out'], [t2, S, 'sine']];
+  const grasp = (t1, t2) => [[0, S], [0.06, 'uGraspLoad', 'out'], [0.13, 'uGrasp', 'snap'], [t1, 'uGraspHold', 'io'], [t2, S, 'sine']];
+  const summon = (t1, t2) => [[0, S], [0.07, 'uSeal1', 'out'], [0.15, 'uSummon', 'snap'], [t1, 'uSeal3', 'io'], [t2, S, 'sine']];
+  const ground = (t1, t2) => [[0, S], [0.12, 'uRiseLoad', 'out'], [0.22, 'uPalm', 'snap'], [t1, 'uPalm'], [t2, S, 'sine']];
+  const voidP = (t1, t2) => [[0, S], [0.1, 'uVoidLoad', 'out'], [0.22, 'uVoid', 'io'], [t1, 'uVoid'], [t2, S, 'sine']];
+  const rise = (t1, t2) => [[0, S], [0.09, 'uRiseLoad', 'out'], [0.22, 'uRise', 'back'], [t1, 'uRiseHold', 'sine'], [t2, S, 'sine']];
   G.BASICLIST = G.BASICLIST || {};
   // combo básico: garra, garra reversa e chute
   G.BASICLIST.umbra = [
@@ -23,7 +23,7 @@
     { id: 'u01', n: 'Garra Sombria', type: 'atk', cost: 7, cd: 1.4, r: [0, 3], d: 'A sombra cresce no seu braço e vira uma garra enorme que rasga o inimigo.',
       a: claw(0.3, 0.5), ev: [[0.16, 'umStrike', { dmg: 34, kb: 8, up: 2, size: 1.3, heavy: true }]] },
     { id: 'u02', n: 'Lâmina da Penumbra', type: 'atk', cost: 9, cd: 2.5, r: [0, 3], d: 'Dois cortes cruzados de garras negras, um em cada direção.',
-      a: [[0, S], [0.08, 'uClawUp', 'out'], [0.16, 'uClaw', 'snap'], [0.3, '~uClawUp', 'out'], [0.38, '~uClaw', 'snap'], [0.65, S, 'sine']], ev: [[0.16, 'umStrike', { n: 2, gap: 0.2, dmg: 24, dmg2: 14, kb: 7, up: 2 }]] },
+      a: [[0, S], [0.08, 'uClawUp', 'out'], [0.16, 'uClaw', 'snap'], [0.3, '~uClawUp', 'out'], [0.38, '~uClaw', 'snap'], [0.48, '~uClawEnd', 'out'], [0.7, S, 'sine']], ev: [[0.16, 'umStrike', { n: 2, gap: 0.2, dmg: 24, dmg2: 14, kb: 7, up: 2 }]] },
     { id: 'u03', n: 'Esfera Umbral', type: 'atk', cost: 6, cd: 1.6, r: [3, 22], d: 'Lança uma esfera de escuridão pura com um anel violeta que persegue o alvo.',
       a: grasp(0.25, 0.45), ev: [[0.12, 'umBolt', { dmg: 24, kb: 4 }]] },
     { id: 'u04', n: 'Revoada de Corvos', type: 'atk', cost: 11, cd: 4.5, r: [3, 20], d: 'Sete corvos de sombra saem do seu manto e mergulham no alvo. O último cega por 1,2s.',
@@ -39,7 +39,7 @@
     { id: 'u09', n: 'Serpente do Abismo', type: 'atk', cost: 14, cd: 6, r: [0, 15], d: 'Uma serpente gigante de sombra sobe girando debaixo do alvo, faz um arco no ar e despenca em cima dele.',
       a: ground(0.6, 0.85), ev: [[0.22, 'umSerpent', { dmg1: 18, dmg: 32 }]] },
     { id: 'u10', n: 'Bocarra da Noite', type: 'atk', cost: 16, cd: 9, r: [0, 13], d: 'Presas negras saem do chão em volta do inimigo e se fecham: ele é engolido pela escuridão e depois cuspido longe.',
-      a: [[0, S], [0.15, 'uVoid', 'io'], [0.5, 'uVoid'], [0.6, 'uGrasp', 'snap'], [0.9, S, 'sine']], ev: [[0.2, 'umMaw', { dmg1: 10, dmg: 46, t: 1.1 }]] },
+      a: [[0, S], [0.15, 'uVoid', 'io'], [0.5, 'uChoke', 'io'], [0.62, 'uChokeEnd', 'snap'], [0.8, 'uChokeEnd'], [1.0, S, 'sine']], ev: [[0.2, 'umMaw', { dmg1: 10, dmg: 46, t: 1.1 }]] },
     { id: 'u11', n: 'Cavaleiro Sombrio', type: 'atk', cost: 13, cd: 8, r: [0, 22], d: 'Um cavaleiro de armadura negra e espada violeta se ergue da sua sombra e luta ao seu lado por 7s.',
       a: rise(0.55, 0.8), ev: [[0.2, 'umSoldier', { kinds: ['knight'], life: 7 }]] },
     { id: 'u12', n: 'Arqueiros do Vazio', type: 'atk', cost: 13, cd: 8, r: [0, 25], d: 'Dois arqueiros de sombra se erguem atrás de você e atiram flechas negras de longe por 6s.',
@@ -49,19 +49,19 @@
     { id: 'u14', n: 'Horizonte de Eventos', type: 'atk', cost: 14, cd: 8, r: [0, 15], d: 'Um anel de escuridão se fecha em volta do alvo: quem está dentro não consegue sair, sofre dano contínuo e o anel colapsa no fim.',
       a: voidP(0.55, 0.8), ev: [[0.2, 'umHorizon', { R: 3.6, dur: 3, dps: 9, fin: 28 }]] },
     { id: 'u15', n: 'Tentáculos Famintos', type: 'atk', cost: 12, cd: 5, r: [0, 5], d: 'A sombra embaixo de você vira tentáculos que chicoteiam tudo em volta e terminam com um golpe que arremessa.',
-      a: [[0, S], [0.15, 'uRise', 'io'], [1.0, 'uRise'], [1.2, S, 'sine']], ev: [[0.1, 'umLash', { R: 5, n: 5, dmg: 6, fin: 22 }]] },
+      a: [[0, S], [0.08, 'uDomain', 'out'], [0.2, 'uDomainOpen', 'snap'], [1.0, 'uRiseHold', 'sine'], [1.2, S, 'sine']], ev: [[0.1, 'umLash', { R: 5, n: 5, dmg: 6, fin: 22 }]] },
     { id: 'u16', n: 'Maré Negra', type: 'atk', cost: 13, cd: 5.5, r: [0, 13], d: 'Uma muralha de espinhos de sombra avança pelo chão e arrasta todos que estiverem na frente.',
-      a: [[0, S], [0.15, 'uVoid', 'io'], [0.3, 'eDoublePush', 'snap'], [0.6, 'eDoublePush'], [0.85, S, 'sine']], ev: [[0.3, 'umTide', { len: 13, W: 5, dmg: 30, kb: 11, up: 3 }]] },
+      a: [[0, S], [0.16, 'uVoidLoad', 'io'], [0.3, 'eDoublePush', 'expo'], [0.6, 'ePushFwd', 'out'], [0.85, S, 'sine']], ev: [[0.3, 'umTide', { len: 13, W: 5, dmg: 30, kb: 11, up: 3 }]] },
     { id: 'u17', n: 'Chuva de Lanças Negras', type: 'atk', cost: 12, cd: 5, r: [0, 20], d: 'Treze lanças de sombra caem do céu sobre o alvo.',
       a: rise(0.5, 0.75), ev: [[0.2, 'umRain', { n: 13, dmg: 8 }]] },
     { id: 'u18', n: 'Punho do Eclipse', type: 'atk', cost: 12, cd: 4.5, r: [0, 3], d: 'Um soco de cima para baixo envolto em trevas que racha o chão e levanta espinhos em volta.',
-      a: [[0, S], [0.15, 'eHammerUp', 'out'], [0.3, 'eSlam', 'snap'], [0.6, 'eSlam'], [0.85, S, 'sine']], ev: [[0.3, 'umStrike', { dmg: 44, kb: 4, up: 8, heavy: true, crack: true, size: 1.6, y: 0.9 }]] },
+      a: [[0, S], [0.17, 'uGreatUp', 'out'], [0.3, 'uGreatCut', 'expo'], [0.6, 'uGreatCut'], [0.88, S, 'sine']], ev: [[0.3, 'umStrike', { dmg: 44, kb: 4, up: 8, heavy: true, crack: true, size: 1.6, y: 0.9 }]] },
     { id: 'u19', n: 'Crescente Negro', type: 'atk', cost: 10, cd: 3, r: [2, 20], d: 'Um corte em forma de lua crescente negra voa e atravessa todos no caminho.',
       a: claw(0.3, 0.5), ev: [[0.16, 'umCrescent', { dmg: 30, kb: 6 }]] },
     { id: 'u20', n: 'Sombra Sanguessuga', type: 'atk', cost: 13, cd: 7, r: [0, 9], d: 'Fios de sombra ligam você a todos os inimigos perto e sugam a vida deles por 2s.',
-      a: [[0, S], [0.15, 'uGrasp', 'io'], [2.0, 'uGrasp'], [2.2, S, 'sine']], ev: [[0.15, 'umDrain', { R: 9, dur: 2, dmg: 4, heal: 0.8 }]] },
+      a: [[0, S], [0.08, 'uGraspLoad', 'out'], [0.18, 'uGrasp', 'snap'], [0.9, 'uGraspHold', 'io'], [1.5, 'uGrasp', 'io'], [2.0, 'uPull', 'snap'], [2.3, S, 'sine']], ev: [[0.15, 'umDrain', { R: 9, dur: 2, dmg: 4, heal: 0.8 }]] },
     { id: 'u21', n: 'Explosão Umbral', type: 'atk', cost: 12, cd: 5, r: [0, 4], d: 'A escuridão se encolhe no seu corpo e explode de uma vez, com espinhos para todos os lados.',
-      a: [[0, S], [0.15, 'uVoid', 'io'], [0.3, 'uRise', 'snap'], [0.6, 'uRise'], [0.85, S, 'sine']], ev: [[0.05, 'umBurst', { R: 4.2, dmg: 32, kb: 12, up: 5 }]] },
+      a: [[0, S], [0.15, 'uDomain', 'io'], [0.3, 'uEat', 'expo'], [0.6, 'uEat'], [0.88, S, 'sine']], ev: [[0.05, 'umBurst', { R: 4.2, dmg: 32, kb: 12, up: 5 }]] },
     { id: 'u22', n: 'Punhal da Própria Sombra', type: 'atk', cost: 12, cd: 5, r: [0, 15], d: 'A sombra do próprio inimigo se levanta atrás dele e o apunhala pelas costas (não dá para bloquear).',
       a: grasp(0.4, 0.6), ev: [[0.1, 'umBehind', { dmg: 30, kb: 8, up: 2 }]] },
     { id: 'u23', n: 'Gigante das Trevas', type: 'atk', cost: 16, cd: 10, r: [0, 20], d: 'Um gigante de sombra com uma clava se ergue do chão e esmaga a área em volta por 5,5s.',
@@ -73,7 +73,7 @@
     { id: 'u25', n: 'Correntes Sombrias', type: 'ctl', cost: 10, cd: 6, r: [0, 13], d: 'Tentáculos saem do chão e prendem as mãos, o pé e o peito do inimigo por 1,8s, corroendo a vida dele.',
       a: grasp(0.4, 0.6), ev: [[0.12, 'umBind', { t: 1.8, dmg: 8, dot: { t: 1.8, dps: 8 } }]] },
     { id: 'u26', n: 'Abraço do Vazio', type: 'ctl', cost: 11, cd: 6, r: [2, 13], d: 'Um tentáculo agarra o inimigo e puxa ele até você para uma garra pesada.',
-      a: [[0, S], [0.1, 'uGrasp', 'snap'], [0.3, 'uGrasp'], [0.42, 'uPull', 'snap'], [0.7, 'uPull'], [0.95, S, 'sine']], ev: [[0.12, 'umPull', { dmg: 10, follow: { dmg: 26, kb: 9, up: 3, heavy: true } }]] },
+      a: [[0, S], [0.06, 'uGraspLoad', 'out'], [0.13, 'uGrasp', 'snap'], [0.3, 'uGraspHold', 'io'], [0.42, 'uPull', 'snap'], [0.6, 'uClawUp', 'io'], [0.7, 'uClaw', 'snap'], [1.0, S, 'sine']], ev: [[0.12, 'umPull', { dmg: 10, follow: { dmg: 26, kb: 9, up: 3, heavy: true } }]] },
     { id: 'u27', n: 'Toque da Anulação', type: 'ctl', cost: 16, cd: 12, r: [0, 10], d: 'A escuridão engole o poder do inimigo: todos os golpes dele ficam em recarga por 3,2s, ele perde os efeitos bons e o chi.',
       a: grasp(0.45, 0.7), ev: [[0.15, 'umSeal', { t: 3.2, dmg: 10, strip: true, chi: 25 }]] },
     { id: 'u28', n: 'Noite Sem Lua', type: 'ctl', cost: 12, cd: 10, r: [0, 10], d: 'Tudo fica escuro, olhos se abrem na escuridão e os inimigos perto ficam cegos por 3s.',
@@ -83,7 +83,7 @@
     { id: 'u30', n: 'Costura de Sombra', type: 'ctl', cost: 9, cd: 7, r: [0, 14], d: 'Sua sombra corre pelo chão e costura a sombra do inimigo no lugar: ele fica preso por 2,2s.',
       a: ground(0.4, 0.65), ev: [[0.22, 'umPin', { t: 2.2, slow: 1.5 }]] },
     { id: 'u31', n: 'Gravidade Profunda', type: 'ctl', cost: 12, cd: 8, r: [0, 12], d: 'Um buraco negro abre na sua frente por um instante, arrasta todos para perto e engole os projéteis.',
-      a: [[0, S], [0.15, 'uVoid', 'io'], [0.35, 'uPull', 'snap'], [0.6, 'uPull'], [0.85, S, 'sine']], ev: [[0.3, 'umGrav', { R: 12, dmg: 8, slow: 2 }]] },
+      a: [[0, S], [0.15, 'uVoidLoad', 'io'], [0.28, 'uGrasp', 'snap'], [0.45, 'uPull', 'snap'], [0.65, 'uPull'], [0.9, S, 'sine']], ev: [[0.3, 'umGrav', { R: 12, dmg: 8, slow: 2 }]] },
     { id: 'u32', n: 'Mil Olhos', type: 'ctl', cost: 11, cd: 9, r: [0, 9], d: 'Centenas de olhos se abrem no escuro em volta: os inimigos fogem de terror, perdem chi e ficam lentos.',
       a: rise(0.5, 0.75), ev: [[0.15, 'umFear', { R: 9, dmg: 8, chi: 20, slow: 2, blind: 1 }]] },
 

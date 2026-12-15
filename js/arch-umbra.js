@@ -3,7 +3,7 @@
 // mergulho na própria sombra, troca de lugar com os soldados, escuridão que puxa e ANULA poderes e buracos negros
 // (atração, horizonte de eventos, implosão). Funciona no 1x1 e na campanha: as áreas procuram TODOS os inimigos (foesOf).
 (function () {
-  const T = THREE, FX = G.FX, A = G.ARCH;
+  const T = THREE, FX = G.FX, A = G.ARCH, SV = G.SombraV; // SV: modelos (sombra-modelos.js)
   const tv = new T.Vector3(), tv2 = new T.Vector3(), tv3 = new T.Vector3();
   const low = () => !!(G.Q && G.Q.low);
   const live = () => G.mode === 'fight' || G.mode === 'preview';
@@ -119,26 +119,18 @@
   G.umbraPuddle = puddle;
   // tentáculo de sombra: esferas numa curva que sai do chão e vai até o alvo (que pode se mexer)
   function tendrilFx(from, getTo, life = 0.6, o = {}) {
-    const n = low() ? 7 : 12, r0 = o.r || 0.13;
-    const g = new T.Group(), segs = [];
-    for (let i = 0; i < n; i++) { const m = new T.Mesh(SPH, MD); g.add(m); segs.push(m); }
-    const tip = new T.Mesh(SPH, MGL); g.add(tip);
+    const g = new T.Group(), r0 = o.r || 0.13;
+    const arm = SV.mkArm({ n: low() ? 8 : 16, r: r0, eyes: o.eyes != null ? o.eyes : r0 >= 0.13 && !low(), blade: o.blade !== false }); g.add(arm);
     const side = new T.Vector3(G.rand(-1, 1), 0, G.rand(-1, 1)).normalize().multiplyScalar(o.curl != null ? o.curl : 1.1);
-    const ph = Math.random() * 6, a = from.clone(), b = new T.Vector3(), cp = new T.Vector3(), last = from.clone();
+    const ph = Math.random() * 6, a = from.clone(), cp = new T.Vector3(), last = from.clone(), tip = from.clone(), base = new T.Vector3();
     const upd = (e, k) => {
       const to0 = typeof getTo === 'function' ? getTo() : getTo; if (to0) last.copy(to0);
-      const to = last, el = k * e.max, ext = Math.max(0, Math.min(1, el / (o.grow || 0.16), (e.max - el) / 0.16));
-      cp.copy(a).lerp(to, 0.5).add(side); cp.y = Math.max(a.y, to.y) + (o.arch != null ? o.arch : 1.3);
-      const tt = el * 9;
-      for (let i = 0; i < n; i++) {
-        const u = (i / (n - 1)) * ext, iu = 1 - u;
-        b.set(iu * iu * a.x + 2 * iu * u * cp.x + u * u * to.x, iu * iu * a.y + 2 * iu * u * cp.y + u * u * to.y, iu * iu * a.z + 2 * iu * u * cp.z + u * u * to.z);
-        const w = 0.07 * (1 - u);
-        b.x += Math.sin(tt + i * 0.8 + ph) * w; b.z += Math.cos(tt * 0.9 + i * 0.7 + ph) * w;
-        segs[i].position.copy(b);
-        segs[i].scale.setScalar(ext > 0.01 ? Math.max(0.001, r0 * (1.3 - 0.9 * (i / (n - 1)))) : 0.001);
-      }
-      tip.position.copy(segs[n - 1].position); tip.scale.setScalar(Math.max(0.001, r0 * 2.2 * ext));
+      if (o.from) a.copy(o.from());
+      const el = k * e.max, ext = Math.max(0.001, Math.min(1, el / (o.grow || 0.16), (e.max - el) / 0.16)), w = 0.16 * Math.sin(el * 11 + ph);
+      cp.copy(a).lerp(last, 0.5).add(side); cp.y = Math.max(a.y, last.y) + (o.arch != null ? o.arch : 1.3); cp.x += w; cp.z -= w * 0.7; // a curva ondula: parece viva
+      tip.copy(last); base.copy(a);
+      arm.userData.setCurve(base, cp, tip, G.E.out(ext));
+      if (arm.userData.update) arm.userData.update(0.016, el);
     };
     upd({ max: life }, 0);
     FX.temp(g, life, upd);
@@ -148,10 +140,7 @@
   // garras pretas varrendo na frente do usuário
   function clawFx(c, pt, o = {}) {
     const s = o.size || 1, g = new T.Group(), inner = new T.Group(); g.add(inner);
-    for (let i = 0; i < 4; i++) {
-      const f = new T.Mesh(CONE, MD); f.scale.set(0.07 * s, 0.95 * s, 0.07 * s); f.position.set((i - 1.5) * 0.17 * s, 0.5 * s, 0); f.rotation.set(Math.PI, 0, (i - 1.5) * 0.1); inner.add(f);
-      if (!low()) { const gl = new T.Mesh(CONE, MGL); gl.scale.set(0.13 * s, 1.05 * s, 0.13 * s); gl.position.copy(f.position); gl.rotation.copy(f.rotation); inner.add(gl); }
-    }
+    const cl = SV.mkClaw(s); cl.position.y = 0.5 * s; inner.add(cl);
     g.position.copy(pt); g.rotation.order = 'YXZ'; g.rotation.y = c.yaw; g.rotation.x = -0.25;
     const dir = o.dir || 1;
     inner.scale.setScalar(0.001);
@@ -163,17 +152,30 @@
   }
   // par de olhos acesos na escuridão
   function eyesFx(p, life = 1.5, delay = 0, red) {
-    const g = new T.Group(), mat = red ? MRED : MEYE;
-    for (const s of [1, -1]) { const e = new T.Mesh(SPH, mat); e.scale.set(0.07, 0.03, 0.03); e.position.set(0.09 * s, 0, 0); g.add(e); }
+    const g = new T.Group(), sz = G.rand(0.13, 0.26), one = Math.random() < 0.45, es = [];
+    for (const s of one ? [0] : [1, -1]) { const e = SV.mkEye(one ? sz * 1.5 : sz, { red }); e.position.set(sz * 1.15 * s, 0, 0); e.rotation.z = s * 0.16; g.add(e); es.push(e); }
+    const lx = G.rand(-0.6, 0.6), ly = G.rand(-0.3, 0.3);
     g.position.copy(p); if (FX.camera) g.lookAt(FX.camera.position);
     g.visible = false;
     const tot = life + delay;
     FX.temp(g, tot, (e, k) => {
       const el = k * tot, on = el > delay; g.visible = on; if (!on) return;
       const u = el - delay, blink = Math.abs(Math.sin(u * 1.7)) < 0.08 ? 0.1 : 1, open = Math.max(0, Math.min(1, u / 0.15, (life - u) / 0.2));
-      g.scale.set(1, Math.max(0.05, open * blink), 1);
+      for (const ee of es) { ee.userData.open(open * blink); ee.userData.look(lx * Math.sin(u * 2.1), ly); }
     });
   }
+  // sombra viva no chão: abre dezenas de olhos e dentes e se fecha
+  function watchFx(p, R, life, o = {}) {
+    const w = SV.mkWatcher(R); const g = new T.Group(); g.add(w); g.position.set(p.x, 0, p.z); g.rotation.y = Math.random() * 6.283;
+    FX.temp(g, life, (e, k, dt) => {
+      const el = k * e.max, op = Math.max(0, Math.min(1, el / 0.3, (e.max - el) / 0.3));
+      if (o.follow) g.position.set(o.follow.pos.x, 0, o.follow.pos.z);
+      w.scale.setScalar(Math.max(0.01, G.E.out(op))); w.userData.setOpen(Math.max(0, Math.min(1, (el - 0.12) / 0.25, (e.max - el) / 0.2)));
+      if (w.userData.update) w.userData.update(dt || 0.016, el);
+    });
+    return g;
+  }
+  G.umbraWatch = watchFx;
   // anéis escuros que fecham no corpo (selo da anulação)
   function sealFx(o, t) {
     const g = new T.Group();
@@ -218,7 +220,7 @@
     spark(c.pos.clone().setY(c.pos.y + 1), 5, { color: PALE, speed: 1.5, grav: -2 });
   }
   // ANULAÇÃO: a escuridão engole o poder do alvo — golpes em recarga e (se strip) os buffs bons somem
-  const GOOD = ['armor', 'power', 'speed', 'reflect', 'shieldHp', 'focus', 'float', 'vanish', 'mistform', 'smokeform', 'spiderSense', 'webArmor', 'symbiote', 'ironSpider',
+  const GOOD = ['sbFeast', 'sbRuin', 'sbThief', 'armor', 'power', 'speed', 'reflect', 'shieldHp', 'focus', 'float', 'vanish', 'mistform', 'smokeform', 'spiderSense', 'webArmor', 'symbiote', 'ironSpider',
     'starGuard', 'starCatch', 'starCounter', 'lapseOmen', 'lapseSight', 'hvDodge', 'hvRepel', 'hvRegen', 'umNull', 'umDevour', 'umDomain', 'umAura', 'umDive', 'umRegen'];
   function nullify(c, o, t, strip) {
     if (!alive(o)) return;
@@ -299,8 +301,7 @@
     constructor(o) {
       Object.assign(this, { h: 2.2, w: 0.26, wait: 0, hold: 0.35, dmg: 20, kb: 3, up: 8, rad: 0.9 }, o);
       this.pos = this.at.clone().setY(0); this.done = false; this.pud = false;
-      const g = new T.Group(), m = new T.Mesh(CONE, MD); m.scale.set(this.w, this.h, this.w); g.add(m);
-      if (!low()) { const gl = new T.Mesh(CONE, MGL); gl.scale.set(this.w * 1.6, this.h * 1.05, this.w * 1.6); g.add(gl); }
+      const g = new T.Group(), m = SV.mkSpike(this.h); m.scale.x *= 0.75 + this.w; m.scale.z *= 0.75 + this.w; m.rotation.y = Math.random() * 6; g.add(m);
       g.position.copy(this.pos);
       if (this.tilt != null) { g.rotation.order = 'YXZ'; g.rotation.y = this.tilt; g.rotation.x = 0.45; }
       else g.rotation.set(G.rand(-0.22, 0.22), Math.random() * 6, G.rand(-0.22, 0.22));
@@ -442,23 +443,13 @@
   // ======================================================================
   // FERAS DE SOMBRA: lobos, corvos, serpente, bocarra
   // ======================================================================
-  function houndMesh(s) {
-    const g = new T.Group(), b = new T.Group(); g.add(b);
-    const P = (geo, mat, sx, sy, sz, x, y, z, par) => { const m = new T.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); (par || b).add(m); return m; };
-    P(SPH, MD, 0.26, 0.24, 0.55, 0, 0.62, 0);
-    P(SPH, MD, 0.27, 0.3, 0.3, 0, 0.7, 0.32);
-    const head = new T.Group(); head.position.set(0, 0.92, 0.6); b.add(head);
-    P(SPH, MD, 0.17, 0.16, 0.2, 0, 0, 0, head);
-    P(CONE, MD, 0.09, 0.3, 0.09, 0, -0.04, 0.1, head).rotation.x = Math.PI / 2;
-    const jaw = P(CONE, MD2, 0.07, 0.24, 0.06, 0, -0.09, 0.08, head); jaw.rotation.x = Math.PI / 2 + 0.25;
-    for (const sx of [1, -1]) { P(CONE, MD, 0.05, 0.17, 0.05, 0.09 * sx, 0.1, -0.04, head).rotation.set(-0.3, 0, -0.25 * sx); P(SPH, MEYE, 0.035, 0.02, 0.02, 0.07 * sx, 0.04, 0.15, head); }
-    const legs = [];
-    for (const [x, z] of [[0.13, 0.36], [-0.13, 0.36], [0.13, -0.36], [-0.13, -0.36]]) { const piv = new T.Group(); piv.position.set(x, 0.6, z); P(BOX, MD, 0.08, 0.6, 0.09, 0, -0.3, 0, piv); b.add(piv); legs.push(piv); }
-    P(CONE, MD, 0.06, 0.5, 0.06, 0, 0.72, -0.5).rotation.x = -2.2;
-    if (!low()) P(SPH, MGL, 0.4, 0.4, 0.85, 0, 0.7, 0.1);
-    g.scale.setScalar(s);
-    Object.assign(g.userData, { legs, head, jaw, b });
-    return g;
+  const houndMesh = (s) => SV.mkHound(s);
+  // galope: patas em pares, dorso que arqueia, cabeça que compensa e mandíbula
+  function gallop(U, ph, amp, open) {
+    const L = U.legs, s = Math.sin(ph), s2 = Math.sin(ph + 0.55), b = Math.sin(ph + 2.4), b2 = Math.sin(ph + 2.95);
+    L[0].rotation.x = s * amp; L[1].rotation.x = s2 * amp; L[2].rotation.x = b * amp; L[3].rotation.x = b2 * amp;
+    U.b.rotation.x = Math.sin(ph + 1.2) * 0.14 * amp; U.head.rotation.x = -Math.sin(ph + 1.2) * 0.18 * amp - open * 0.25;
+    U.jaw.rotation.x = (U.jaw0 || 0) + open;
   }
   class Hound {
     constructor(o) {
@@ -494,9 +485,10 @@
       }
       inArena(this.pos);
       m.position.x = this.pos.x; m.position.z = this.pos.z; m.rotation.y = this.yaw;
-      U.legs.forEach((l, i) => { l.rotation.x = Math.sin(this.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.7; });
       this.lunge = Math.max(0, this.lunge - dt * 4);
-      U.b.position.z = this.lunge * 0.6; U.jaw.rotation.x = Math.PI / 2 + 0.25 + this.lunge * 0.8;
+      gallop(U, this.ph, 0.85, 0.12 + this.lunge * 0.8);
+      U.b.position.z = this.lunge * 0.6; U.b.rotation.x -= this.lunge * 0.35;
+      if (U.update) U.update(dt, this.t);
       return true;
     }
     bite(o, dir) {
@@ -556,8 +548,7 @@
       const sink = k < 0.12 ? k / 0.12 : k > 0.88 ? (1 - k) / 0.12 : 1;
       m.position.set(this.pos.x, -this.size * 1.2 * (1 - sink) + Math.abs(Math.sin(this.t * 14)) * 0.3, this.pos.z);
       m.rotation.y = Math.atan2(this.dir.x, this.dir.z);
-      U.legs.forEach((l, i) => { l.rotation.x = Math.sin(this.t * 16 + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.8; });
-      U.jaw.rotation.x = Math.PI / 2 + 0.6;
+      gallop(U, this.t * 15, 1, 0.6); if (U.update) U.update(dt, this.t);
       if (Math.random() < (low() ? 0.3 : 0.8)) murk(this.pos.clone().setY(1.5), 2, { size: 1.1, spread: 1.2, up: 1 });
       if (Math.random() < 0.5) FX.dust(this.pos, 2, { spread: 1.5, color: 0x2a2030 });
       for (const f of foesOf(c)) {
@@ -578,18 +569,7 @@
   };
 
   // CORVOS que mergulham no alvo
-  function birdMesh() {
-    const g = new T.Group(), U = g.userData;
-    const P = (geo, mat, sx, sy, sz, x, y, z, par) => { const m = new T.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); (par || g).add(m); return m; };
-    P(SPH, MD, 0.09, 0.08, 0.22, 0, 0, 0);
-    P(SPH, MD, 0.075, 0.075, 0.075, 0, 0.04, 0.18);
-    P(CONE, MD2, 0.025, 0.12, 0.025, 0, 0.03, 0.22).rotation.x = Math.PI / 2;
-    for (const s of [1, -1]) P(SPH, MEYE, 0.015, 0.015, 0.015, 0.035 * s, 0.07, 0.22);
-    P(BOX, MD, 0.12, 0.012, 0.12, 0, 0, -0.24);
-    for (const s of [1, -1]) { const piv = new T.Group(); piv.position.set(0.06 * s, 0.02, 0); g.add(piv); P(BOX, MD, 0.42, 0.012, 0.16, 0.21 * s, 0, 0, piv); U[s > 0 ? 'wL' : 'wR'] = piv; }
-    if (!low()) P(SPH, MGL, 0.2, 0.15, 0.3, 0, 0, 0);
-    return g;
-  }
+  const birdMesh = () => SV.mkBird();
   class Raven {
     constructor(o) {
       Object.assign(this, { dur: 0.55, dmg: 7, wait: 0 }, o);
@@ -641,14 +621,9 @@
       this.n = low() ? 10 : 16;
       this.pos = this.at.clone().setY(0); this.side = new T.Vector3(G.rand(-1, 1), 0, G.rand(-1, 1)).normalize();
       const g = new T.Group(); this.segs = [];
-      for (let i = 0; i < this.n; i++) { const m = new T.Mesh(SPH, i % 3 === 1 ? MD2 : MD); g.add(m); this.segs.push(m); }
-      const h = new T.Group(); g.add(h); this.head = h;
-      const P = (geo, mat, sx, sy, sz, x, y, z) => { const m = new T.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); h.add(m); return m; };
-      P(SPH, MD, 0.36, 0.3, 0.5, 0, 0, 0);
-      this.jawU = P(CONE, MD, 0.22, 0.6, 0.12, 0, 0.06, 0.2);
-      this.jawL = P(CONE, MD2, 0.18, 0.5, 0.1, 0, -0.1, 0.2);
-      for (const s of [1, -1]) { P(SPH, MEYE, 0.06, 0.035, 0.04, 0.2 * s, 0.12, 0.28); P(CONE, MD, 0.05, 0.4, 0.05, 0.16 * s, 0.22, -0.2).rotation.x = -0.9; }
-      if (!low()) P(SPH, MGL, 0.55, 0.45, 0.7, 0, 0, 0.05);
+      for (let i = 0; i < this.n; i++) { const m = SV.mkSerpentSeg(i, this.n); m.userData.s0 = m.scale.x; g.add(m); this.segs.push(m); }
+      const h = SV.mkSerpentHead(); g.add(h); this.head = h; this.jawU = h.userData.jawU; this.jawL = h.userData.jawL;
+      this.ju0 = 0; this.jl0 = 0;
       g.visible = false; this.mesh = g; this.hit1 = false; this.hit2 = false;
     }
     update(dt) {
@@ -665,13 +640,16 @@
         const ux = this.pos.x + Math.sin(u * 7 + t * 8) * 0.35 * (1 - u), uy = u * H * ext, uz = this.pos.z + Math.cos(u * 7 + t * 8) * 0.35 * (1 - u);
         const bx = this.pos.x + this.side.x * su * 2.4, by = su * H * 0.9, bz = this.pos.z + this.side.z * su * 2.4;
         this.segs[i].position.set(ux + (bx - ux) * b, uy + (by - uy) * b - sink * H, uz + (bz - uz) * b);
-        this.segs[i].scale.setScalar((0.42 - 0.24 * u) * this.size);
+        this.segs[i].scale.setScalar(this.segs[i].userData.s0 * this.size);
+        if (i) { tv.copy(this.segs[i].position); this.segs[i - 1].lookAt(tv); }
       }
+      this.segs[n - 1].quaternion.copy(this.segs[n - 2].quaternion);
       const hp = this.segs[n - 1].position, pp = this.segs[n - 2].position;
       this.head.position.copy(hp); this.head.scale.setScalar(this.size * 1.1);
       tv.copy(hp).multiplyScalar(2).sub(pp); if (tv.distanceToSquared(hp) > 1e-6) this.head.lookAt(tv);
       const open = t < 0.58 ? 0.55 : 0.05;
-      this.jawU.rotation.x = Math.PI / 2 - 0.2 - open * 0.4; this.jawL.rotation.x = Math.PI / 2 + 0.3 + open * 0.6;
+      if (this.jawU) this.jawU.rotation.x = this.ju0 - open * 0.5; if (this.jawL) this.jawL.rotation.x = this.jl0 + open * 0.8;
+      if (this.head.userData.update) this.head.userData.update(dt, this.t);
       if (!this.hit1 && t >= 0.08) {
         this.hit1 = true;
         FX.ring(this.pos.clone().setY(0.15), 0.3, 2.4, 0.35, { color: COL });
@@ -702,15 +680,7 @@
     constructor(o) {
       Object.assign(this, { wait: 0.3, R: 1.7, t1: 1.1, dmg1: 10, dmg: 46 }, o);
       this.pos = this.at.clone().setY(0);
-      const g = new T.Group(); this.fangs = [];
-      const n = low() ? 8 : 12;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * 6.283, piv = new T.Group(); piv.position.set(Math.sin(a) * this.R, 0, Math.cos(a) * this.R); piv.rotation.order = 'YXZ'; piv.rotation.y = a + Math.PI; g.add(piv);
-        const f = new T.Mesh(CONE, MD); f.scale.set(0.2, 2.4, 0.2); piv.add(f);
-        if (!low()) { const gl = new T.Mesh(CONE, MGL); gl.scale.set(0.32, 2.5, 0.32); piv.add(gl); }
-        this.fangs.push(piv);
-      }
-      this.dome = new T.Mesh(HEMI, MD); g.add(this.dome); this.dome.scale.setScalar(0.001);
+      const g = new T.Group(); this.maw = SV.mkMaw(this.R); g.add(this.maw); this.maw.userData.close(0);
       g.position.copy(this.pos); g.visible = false; this.mesh = g; this.vic = [];
     }
     update(dt) {
@@ -720,8 +690,10 @@
       if (!g.visible) { g.visible = true; G.SFX.play('umrise', 0.8); murk(this.pos.clone().setY(0.4), 14, { spread: this.R, up: 2.5 }); }
       const rise = Math.min(1, t / 0.18), close = t < 0.2 ? 0 : Math.min(1, (t - 0.2) / 0.14);
       const end = this.t1 + 0.35, out = t > end ? Math.min(1, (t - end) / 0.3) : 0;
-      for (const f of this.fangs) { f.scale.set(1, Math.max(0.001, rise * (1 - out)), 1); f.rotation.x = 0.1 + 0.85 * G.E.in(close) * (1 - out); }
-      const ds = close * (1 - out) * this.R * 1.05; this.dome.scale.set(Math.max(0.001, ds), Math.max(0.001, ds * 1.2), Math.max(0.001, ds));
+      const up = Math.max(0.001, G.E.back(rise) * (1 - G.E.in(out)));
+      this.maw.scale.set(1, up, 1); this.maw.userData.close(G.E.in(close) * (1 - out));
+      if (this.bit && !this.spat) this.maw.scale.x = this.maw.scale.z = 1 + Math.sin(t * 26) * 0.035; // mastiga
+      if (this.maw.userData.update) this.maw.userData.update(dt, t);
       if (!this.bit && close >= 1) {
         this.bit = true; FX.shake(0.4); G.SFX.play('umbite', 1);
         for (const f of foesOf(c)) {
@@ -763,32 +735,7 @@
   // ======================================================================
   // SOLDADOS DAS SOMBRAS (erguem-se da sombra e lutam sozinhos)
   // ======================================================================
-  function soldierMesh(kind) {
-    const g = new T.Group(), U = g.userData;
-    const P = (geo, mat, sx, sy, sz, x, y, z, par) => { const m = new T.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); (par || g).add(m); return m; };
-    const eyeM = kind === 'general' ? MRED : MEYE;
-    P(SPH, MD, 0.23, 0.36, 0.17, 0, 1.28, 0);
-    P(SPH, MD, 0.2, 0.14, 0.15, 0, 0.94, 0);
-    U.head = new T.Group(); U.head.position.set(0, 1.74, 0); g.add(U.head);
-    P(SPH, MD, 0.14, 0.15, 0.14, 0, 0, 0, U.head);
-    for (const s of [1, -1]) P(SPH, eyeM, 0.035, 0.015, 0.02, 0.05 * s, 0.01, 0.12, U.head);
-    if (kind !== 'shade') {
-      P(CONE, MD, 0.05, 0.24, 0.05, 0, 0.1, -0.02, U.head).rotation.x = -0.3;
-      for (const s of [1, -1]) P(CONE, MD, 0.03, 0.18, 0.03, 0.09 * s, 0.07, 0, U.head).rotation.z = -0.5 * s;
-      for (const s of [1, -1]) P(SPH, MD2, 0.12, 0.09, 0.13, 0.3 * s, 1.52, 0);
-      U.cape = P(BOX, MD2, 0.48, 1.0, 0.03, 0, 1.0, -0.19); U.cape.rotation.x = 0.12;
-    }
-    if (kind === 'general') for (let i = 0; i < 5; i++) P(CONE, MD2, 0.025, 0.16, 0.025, (i - 2) * 0.055, 0.13, 0.04, U.head).rotation.z = (i - 2) * -0.2;
-    const limb = (x, y, len, w) => { const piv = new T.Group(); piv.position.set(x, y, 0); g.add(piv); P(BOX, MD, w, len, w, 0, -len / 2, 0, piv); return piv; };
-    U.armL = limb(0.3, 1.5, 0.62, 0.09); U.armR = limb(-0.3, 1.5, 0.62, 0.09);
-    U.legL = limb(0.11, 0.9, 0.9, 0.11); U.legR = limb(-0.11, 0.9, 0.9, 0.11);
-    if (kind === 'knight' || kind === 'general' || kind === 'guard') { P(BOX, MD, 0.05, 1.05, 0.12, 0, -1.0, 0.0, U.armR); if (!low()) P(BOX, MACC2, 0.08, 1.1, 0.16, 0, -1.0, 0.0, U.armR); }
-    if (kind === 'guard') P(BOX, MD2, 0.06, 0.6, 0.45, 0.05, -0.5, 0.1, U.armL); // escudo
-    if (kind === 'archer') { const bw = P(BOW, MACC2, 1, 1, 1, 0, -0.62, 0.05, U.armL); bw.rotation.set(0, Math.PI / 2, Math.PI / 2 - Math.PI * 0.45); }
-    if (kind === 'giant') { P(CONE, MD, 0.22, 1.2, 0.22, 0, -1.7, 0.1, U.armR); if (!low()) P(SPH, MACC2, 0.18, 0.18, 0.18, 0, -1.6, 0.1, U.armR); }
-    if (!low()) P(SPH, MGL, 0.42, 0.95, 0.38, 0, 1.15, 0);
-    return g;
-  }
+  const soldierMesh = (kind) => SV.mkSoldier(kind);
   const KIND = {
     knight: { size: 1, spd: 6.5, dmg: 13, cd: 0.85, reach: 1.7 },
     guard: { size: 1, spd: 7, dmg: 12, cd: 0.8, reach: 1.7 },
@@ -818,11 +765,14 @@
       if (this.st === 'rise') { this.k += dt / 0.45; m.position.y = -2 * this.size * (1 - G.E.out(Math.min(1, this.k))); if (this.k >= 1) this.st = 'fight'; }
       else if (this.st === 'sink') { this.k += dt / 0.4; m.position.y = -2.1 * this.size * G.E.in(Math.min(1, this.k)); if (this.k >= 1) return false; }
       else if (!this.idle) this.think(dt);
-      if (this.st === 'fight') m.position.y = 0;
       m.position.x = this.pos.x; m.position.z = this.pos.z;
       m.rotation.y += G.angDiff(m.rotation.y, this.yaw) * Math.min(1, dt * 12);
       const sw = Math.sin(this.ph) * 0.6 * this.walk;
       U.legL.rotation.x = sw; U.legR.rotation.x = -sw; U.armL.rotation.x = -sw * 0.6;
+      if (this.st === 'fight') m.position.y = Math.abs(Math.sin(this.ph)) * 0.05 * this.walk * this.size; // peso do passo
+      m.rotation.x = this.walk * 0.1 + (this.swing > 0 ? Math.sin((1 - this.swing) * Math.PI) * 0.22 : 0); // inclina ao correr e ao golpear
+      if (U.head) U.head.rotation.y = Math.sin(this.t * 1.3) * 0.15 * (1 - this.walk);
+      if (U.update) U.update(dt, this.t);
       if (this.swing > 0) { const u = 1 - this.swing; U.armR.rotation.x = u < 0.35 ? -2.6 * (u / 0.35) : -2.6 + 3.0 * ((u - 0.35) / 0.65); }
       else U.armR.rotation.x = sw * 0.6;
       if (this.kind === 'archer') U.armL.rotation.x = -1.4 * this.aimK;
@@ -910,15 +860,7 @@
   // ======================================================================
   // BURACOS NEGROS: atração, devorar projéteis, implosão; horizonte de eventos
   // ======================================================================
-  function holeMesh() {
-    const g = new T.Group(), U = g.userData;
-    U.core = new T.Mesh(SPH, MD); g.add(U.core);
-    U.halo = new T.Mesh(SPH, MHALO); g.add(U.halo);
-    U.ring = new T.Mesh(TOR, MRIM); g.add(U.ring);
-    U.disk = new T.Mesh(DISK, MACC); U.disk.rotation.x = -Math.PI / 2 + 0.35; g.add(U.disk);
-    U.disk2 = new T.Mesh(DISK, MACC2); U.disk2.rotation.x = -Math.PI / 2 + 0.35; U.disk2.scale.setScalar(1.25); g.add(U.disk2);
-    return g;
-  }
+  const holeMesh = () => SV.mkHole(1);
   class Hole {
     constructor(o) {
       Object.assign(this, { R: 0.7, r: 6, dur: 2, pull: 8, dmg: 4, fin: 30, finR: 3, h: 1.4 }, o);
@@ -935,7 +877,7 @@
       g.scale.setScalar(Math.max(0.001, this.R * grow * shrink * (1 + Math.sin(this.t * 22) * 0.04)));
       U.halo.scale.setScalar(1.8 + Math.sin(this.t * 6) * 0.1);
       U.ring.scale.setScalar(1.12); if (FX.camera) U.ring.quaternion.copy(FX.camera.quaternion);
-      U.disk.rotation.z += dt * 3.5; U.disk2.rotation.z -= dt * 5;
+      U.disk.rotation.z += dt * 3.5; U.disk2.rotation.z -= dt * 5; if (U.update) U.update(dt, this.t);
       // matéria espiralando para dentro
       this.pacc -= dt;
       while (this.pacc <= 0) {
@@ -1053,7 +995,7 @@
       if (!ok(r) || f.boss) continue;
       const dir = dirTo(f.pos, ctr), dist = Math.max(0, d - 1.4);
       if (!low()) FX.streak(f.pos.clone().setY(1), dir.clone(), Math.min(4, d), { speed: 14, life: 0.3, color: PALE, w: 2 });
-      f.dash = { vel: dir.multiplyScalar(26), t: dist / 26, noGrav: false, hit: null, r: 1 }; f.stun = Math.max(f.stun || 0, dist / 26 + 0.4); f.state = 'hit';
+      drag(f, dir.multiplyScalar(26), dist / 26); f.stun = Math.max(f.stun || 0, dist / 26 + 0.4); f.state = 'hit';
       applyOn(c, f, { slow: p.slow || 2 });
     }
     for (const e of G.W.ents) if (e instanceof G.Proj && !e.dead && e.phase === 'fly' && fs.includes(e.owner) && e.pos.distanceTo(ctr) < R) { FX.flash(e.pos, COL, 0.4, 0.1); e.die(); }
@@ -1064,7 +1006,7 @@
   // ======================================================================
   A.umLash = (c, p) => {
     const R = p.R || 5, n = p.n || 5, gap = p.gap || 0.2;
-    puddle(c.pos, R * 0.8, n * gap + 0.6, { follow: c });
+    puddle(c.pos, R * 0.8, n * gap + 0.6, { follow: c }); watchFx(c.pos, R * 0.6, n * gap + 0.5, { follow: c });
     for (let i = 0; i < n; i++) G.W.later(0.05 + i * gap, () => {
       if (c.state === 'dead') return;
       const last = i === n - 1;
@@ -1286,6 +1228,8 @@
     }
     G.SFX.play('umgrab', 0.9);
   };
+  // arrasta quem foi atingido (o dash do lutador só anda durante um golpe, então aqui o corpo é levado direto)
+  function drag(o, vel, t) { let left = t; o.dash = null; G.W.add({ mesh: null, owner: o, update(dt) { const s = Math.min(dt, left); left -= dt; if (o.state === 'dead') return false; o.pos.addScaledVector(vel, s); o.vel.x = o.vel.z = 0; return left > 0; } }); }
   A.umPull = (c, p) => {
     const tg = tgtList(c, p, p.range || 13);
     if (!tg.length) { far(c); return; }
@@ -1299,7 +1243,7 @@
         const r = hitOne(c, o, { dmg: p.dmg || 10, kb: 0, up: 0, stun: 0.6 });
         if (!ok(r) || o.boss) return;
         const d = dirTo(o.pos, c.pos), tt = Math.max(0, flatD(o.pos, c.pos) - 1.5) / 24;
-        o.dash = { vel: d.multiplyScalar(24), t: tt, noGrav: false, hit: null, r: 1 };
+        drag(o, d.multiplyScalar(24), tt);
         o.stun = Math.max(o.stun || 0, tt + 0.5); o.state = 'hit';
         murk(o.pos.clone().setY(1), 6); FX.text(o.pos.clone().setY(o.pos.y + 2.3), 'PUXADO!', 'crit');
         if (p.fx) applyOn(c, o, p.fx);
@@ -1348,7 +1292,7 @@
     const R = p.R || 9;
     FX.screen('rgba(10,0,20,.7)', 0.5);
     for (let i = 0; i < (low() ? 8 : 22); i++) { const a = Math.random() * 6.283, r = G.rand(1.5, R); eyesFx(G.v3(c.pos.x + Math.sin(a) * r, G.rand(0.3, 3.2), c.pos.z + Math.cos(a) * r), G.rand(0.8, 1.6), G.rand(0, 0.4), Math.random() < 0.3); }
-    puddle(c.pos, R * 0.6, 1.4);
+    puddle(c.pos, R * 0.6, 1.4); watchFx(c.pos, R * 0.75, 1.7);
     G.SFX.play('umeclipse', 0.6);
     for (const f of foesOf(c)) {
       if (flatD(f.pos, c.pos) > R) continue;
@@ -1526,12 +1470,7 @@
     }
   };
   function wingsFx(c, life) {
-    const g = new T.Group(), W = [];
-    for (const s of [1, -1]) {
-      const piv = new T.Group(); piv.position.set(0.12 * s, 1.45, -0.12); g.add(piv); W.push(piv);
-      for (let i = 0; i < 4; i++) { const f = new T.Mesh(CONE, MD); f.scale.set(0.09, 1.1 - i * 0.18, 0.04); f.position.set(s * 0.05 * i, -0.05 * i, 0); f.rotation.z = -s * (1.1 + i * 0.25); piv.add(f); }
-      if (!low()) { const gl = new T.Mesh(CONE, MGL); gl.scale.set(0.2, 1.2, 0.08); gl.rotation.z = -s * 1.4; piv.add(gl); }
-    }
+    const g = new T.Group(), wm = SV.mkWings(), W = [wm.userData.wL, wm.userData.wR]; wm.position.set(0, 1.4, -0.14); g.add(wm);
     FX.temp(g, life, (e, k) => {
       g.position.copy(c.pos); g.rotation.y = c.yaw;
       const fl = Math.sin(k * e.max * 14) * 0.5; W[0].rotation.y = 0.3 + fl; W[1].rotation.y = -0.3 - fl;
@@ -1614,7 +1553,7 @@
     G.umbraSay('O abismo devora tudo.', 0.8, true);
     const R = p.R || 13, at = c.pos.clone().setY(0);
     G.W.add(new Veil({ owner: c, dur: 2.8, a: 0.7 }));
-    puddle(at, R, 2.8, { alpha: 0.92 }); FX.ring(G.v3(at.x, 0.1, at.z), 0.5, R, 0.6, { color: COL });
+    puddle(at, R, 2.8, { alpha: 0.92 }); watchFx(at, R * 0.8, 2.7); FX.ring(G.v3(at.x, 0.1, at.z), 0.5, R, 0.6, { color: COL });
     G.SFX.play('umvoid', 1);
     const J = ['handL', 'handR', 'chest', 'footL', 'footR'];
     for (const f of foesOf(c).filter((x) => flatD(x.pos, at) < R)) {
@@ -1650,10 +1589,15 @@
     if (!f || f.el !== EL || !G.renderer || !G.scene || G.umbraWarm) return;
     G.umbraWarm = true;
     const g = new T.Group();
-    g.add(houndMesh(1)); g.add(soldierMesh('general')); g.add(soldierMesh('archer')); g.add(holeMesh()); g.add(orbMesh(1)); g.add(birdMesh()); g.add(crescentMesh());
+    for (const m of SV.prewarm()) g.add(m);
+    g.add(orbMesh(1)); g.add(crescentMesh());
     g.add(new T.Mesh(CYL, MWALL)); g.add(new T.Mesh(HEMI, MD)); g.add(new T.Mesh(CIRC, MHALO));
     g.position.set(0, -60, 0); G.scene.add(g);
     try { G.renderer.render(G.scene, G.camera); } catch (e) {}
     G.scene.remove(g);
   };
+
+  // usado pelo sombra-golpes.js
+  G.Umbra = { COL, PALE, EYE, RED, ACC, low, live, alive, ok, inArena, flatD, nearest, dirTo, foesOf, hitOne, faceTo, tgtList, far, murk, spark, puddle, tendrilFx, clawFx, eyesFx, sealFx, watchFx, pillarFx,
+    rot, heal, nullify, applyOn, strikeAt, shadowJump, shadeFx, bolt, summonsOf, Spike, Hound, Soldier, Hole, Veil, gallop };
 })();
