@@ -65,6 +65,8 @@
   // tubo de segmentos ligando pontos (cabo, cauda)
   const tube = (pts, r0, r1, s = 6) => { const out = []; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], d = b.clone().sub(a), L = d.length(), k = i / (pts.length - 1), k2 = (i + 1) / (pts.length - 1); const g = cyl(G.lerp(r0, r1, k2), G.lerp(r0, r1, k), L * 1.08, s); const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); out.push([g, new T.Matrix4().compose(a.clone().lerp(b, 0.5), q, new T.Vector3(1, 1, 1))]); out.push([sph(G.lerp(r0, r1, k2), s, 4), M4(b.x, b.y, b.z)]); } return out; };
   const V = (x, y, z) => new T.Vector3(x, y, z);
+  // anel com o furo apontando para n
+  const torN = (R, r, n, a = 5, b = 16) => { const g = tor(R, r, a, b); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), n.clone().normalize())); return g; };
 
   const MAT = {
     white: std(0xf2f2ee, { roughness: 0.45 }), black: std(0x16181c, { roughness: 0.5, metalness: 0.3 }), grey: std(0x7a8088, { roughness: 0.35, metalness: 0.6 }),
@@ -78,6 +80,8 @@
     shell: std(0xf2c41a, { roughness: 0.3, metalness: 0.35 }), plate: std(0xf2ecd8, { roughness: 0.5 }), skinD: std(0x3a3a42, { roughness: 0.7 }),
     // efeitos
     sonic: addM(SON, 0.35), green: addM(GREEN, 0.5), moon: new T.MeshBasicMaterial({ color: 0xf2f4ff, transparent: true, opacity: 0.95, fog: false }), moonHalo: addM(0xcfe0ff, 0.3),
+    domeA: addM(GREEN, 0.12), domeB: addM(SON, 0.07), domeR: addM(GREEN, 0.55),
+    muzzle: addM(0xffd27a, 0.9), bolt: addM(0xffb84a, 0.85), boltIn: addM(0xfff4c0, 1),
     goo: std(0x9acd2a, { emissive: 0x3a5a00, emissiveIntensity: 0.4, roughness: 0.2 }), swarm: std(0x4a6a1a, { roughness: 0.5 }),
   };
   MAT.wing.userData.keep = true; MAT.moon.userData.keep = true;
@@ -91,6 +95,9 @@
     (bone === 'root' ? c.rig.root : c.rig.j[bone]).add(m);
     return m;
   }
+  // encolhe os ossos das pernas (o quadril desce sozinho: os pés continuam plantados no chão); volta a 1 ao sair da forma
+  const legScale = (c, k) => { if (c.rig && c.rig.j.legL) { c.rig.j.legL.scale.setScalar(k); c.rig.j.legR.scale.setScalar(k); } };
+  const RLEG = 0.6, ALEG = 0.8;
   const once = (fn) => { let v = null; return () => v || (v = fn()); };
   const mouthK = (c, dt) => { const want = c._xcMouth > G.W.time ? 1 : 0; c._xcMo = G.damp(c._xcMo || 0, want, 18, dt); return c._xcMo; };
   A.xcMouth = (c, p) => { c._xcMouth = G.W.time + (p.t || 0.5); };
@@ -171,6 +178,33 @@
   // COURAÇA: atarracado, punhos à frente
   def('xcShellStance', { root: [0, -0.04, 0], hips: [0.15, 0.1, 0], spine: [0.3], chest: [0.08, -0.1, 0], head: [-0.35], legL: [-0.4, 0, 0.3], shinL: [0.8], footL: [0.3], legR: [0.15, 0, -0.3], shinR: [0.7], footR: [0.35],
     armL: [-1.0, 0, 0.35], foreL: [-1.3], handL: [0.2], armR: [-0.7, 0, -0.45], foreR: [-1.4], handR: [0.2] });
+  // SAUROX — mãos-canhão: os dois braços esticados à frente na altura do ombro (um recua a cada tiro)
+  const aimBase = { root: [0, -0.06, 0], hips: [0.1], spine: [0.22], chest: [0.05], neck: [0.05], head: [-0.4], legL: [-0.55, 0, 0.32], shinL: [0.75], footL: [0.3], legR: [0.35, 0, -0.32], shinR: [0.45], footR: [0.35] };
+  def('xcCannonAim', Object.assign({}, aimBase, { armL: [-1.5, 0, -0.12], foreL: [-0.12], handL: [0], armR: [-1.5, 0, 0.12], foreR: [-0.12], handR: [0] }));
+  def('xcCannonL', Object.assign({}, aimBase, { chest: [0.05, 0.12, 0], armL: [-1.25, 0, -0.05], foreL: [-0.6], handL: [-0.2], armR: [-1.55, 0, 0.12], foreR: [-0.05], handR: [0] }));
+  def('xcCannonR', Object.assign({}, aimBase, { chest: [0.05, -0.12, 0], armL: [-1.55, 0, -0.12], foreL: [-0.05], handL: [0], armR: [-1.25, 0, 0.05], foreR: [-0.6], handR: [-0.2] }));
+  // mãos-canhão para o céu (artilharia)
+  def('xcCannonUp', { root: [0, -0.1, 0], hips: [-0.05], spine: [-0.2], chest: [-0.25], neck: [-0.15], head: [-0.5], legL: [-0.5, 0, 0.4], shinL: [0.8], footL: [0.3], legR: [0.4, 0, -0.4], shinR: [0.6], footR: [0.3],
+    armL: [-2.75, 0, 0.3], foreL: [-0.15], handL: [0], armR: [-2.75, 0, -0.3], foreR: [-0.15], handR: [0] });
+  // martelada dupla: punhos juntos acima da cabeça → descem no alvo
+  def('xcHammerUp', { root: [0, 0.02, 0], hips: [-0.1], spine: [-0.25], chest: [-0.2], neck: [-0.1], head: [-0.3], legL: [-0.5, 0, 0.3], shinL: [0.5], footL: [0.3], legR: [0.4, 0, -0.3], shinR: [0.4], footR: [0.3],
+    armL: [-2.75, 0, -0.32], foreL: [-0.55], handL: [0.3], armR: [-2.75, 0, 0.32], foreR: [-0.55], handR: [0.3] });
+  def('xcHammerDown', { root: [0, -0.22, 0], hips: [0.35], spine: [0.6], chest: [0.25], neck: [0.1], head: [-0.7], legL: [-0.9, 0, 0.32], shinL: [1.0], footL: [0.3], legR: [0.55, 0, -0.32], shinR: [0.4], footR: [0.4],
+    armL: [-1.0, 0, -0.32], foreL: [-0.15], handL: [0.3], armR: [-1.0, 0, 0.32], foreR: [-0.15], handR: [0.3] });
+  // recuo: canhões apontados para o chão à frente
+  def('xcRecoil', { root: [0, -0.18, 0], hips: [0.3], spine: [0.45], chest: [0.1], head: [-0.6], legL: [-0.8, 0, 0.35], shinL: [1.2], footL: [0.3], legR: [-0.2, 0, -0.35], shinR: [1.0], footR: [0.3],
+    armL: [-0.75, 0, -0.08], foreL: [-0.05], handL: [0.2], armR: [-0.75, 0, 0.08], foreR: [-0.05], handR: [0.2] });
+  // UIVO — galope de quatro patas (dois quadros que se alternam)
+  def('xcGallopA', { root: [0, -0.42, 0], hips: [0.45], spine: [0.75], chest: [0.3], neck: [0.1], head: [-1.25], legL: [0.55, 0, 0.18], shinL: [0.5], footL: [0.4], legR: [0.35, 0, -0.18], shinR: [0.7], footR: [0.4],
+    armL: [-1.65, 0, 0.18], foreL: [-0.05], handL: [0.9], armR: [-1.4, 0, -0.18], foreR: [-0.15], handR: [0.9] });
+  def('xcGallopB', { root: [0, -0.3, 0], hips: [0.55], spine: [0.85], chest: [0.35], neck: [0.1], head: [-1.3], legL: [-0.95, 0, 0.18], shinL: [1.5], footL: [0.5], legR: [-0.75, 0, -0.18], shinR: [1.3], footR: [0.5],
+    armL: [-0.35, 0, 0.2], foreL: [-0.7], handL: [0.6], armR: [-0.55, 0, -0.2], foreR: [-0.6], handR: [0.6] });
+  // ZUMBIDO — solta o gás: dobra o corpo e aponta o abdômen para a frente, asas abertas
+  def('xcStink', { root: [0, 0.45, 0], hips: [-1.05], spine: [0.75], chest: [0.3], head: [-0.4], legL: [0.55, 0, 0.3], shinL: [1.3], footL: [0.6], legR: [0.75, 0, -0.3], shinR: [1.2], footR: [0.6],
+    armL: [-0.5, 0, 1.1], foreL: [-0.9], handL: [0.4], armR: [-0.5, 0, -1.1], foreR: [-0.9], handR: [0.4] });
+  // RESSOA SUPREMO — puxado pelo cabo sônico: braço do disco esticado à frente
+  def('xcPull', { root: [0, 0.05, 0], hips: [-0.1, -0.3, 0], spine: [0.15, -0.2, 0], chest: [0.1, -0.3, 0], head: [-0.15, 0.4, 0], legL: [-0.3, 0, 0.2], shinL: [1.0], footL: [0.4], legR: [0.6, 0, -0.2], shinR: [0.9], footR: [0.5],
+    armR: [-1.6, 0, 0.1], foreR: [-0.05], handR: [0], armL: [0.4, 0, 0.9], foreL: [-0.4], handL: [0.2] });
 
   // =====================================================================================
   // MODELOS
@@ -187,8 +221,12 @@
       visor: merge([[sph(0.075, 14, 8), M4(0, 0.14, 0.17, 0, 0, 0, 1.75, 0.8, 0.6)]]),
       arm: merge([[sph(0.085, 10, 8), M4(0, 0, 0)], [cyl(0.07, 0.06, 0.3, 8), M4(0, -0.15, 0)]]),
       fore: merge([[cyl(0.06, 0.05, 0.25, 8), M4(0, -0.13, 0)], [sph(0.085, 10, 8), M4(0, -0.32, 0.01, 0, 0, 0, 1, 1.1, 0.85)], [cone(0.03, 0.08, 5), M4(0.04, -0.37, 0.04, 2.6)], [cone(0.03, 0.08, 5), M4(-0.04, -0.37, 0.04, 2.6)]]),
-      leg: merge([[cyl(0.1, 0.075, 0.44, 8), M4(0, -0.22, 0)]]),
-      shin: merge([[cyl(0.075, 0.07, 0.4, 8), M4(0, -0.2, 0)], [sph(0.1, 10, 8), M4(0, -0.42, 0.06, 0, 0, 0, 1, 0.6, 1.5)]]),
+      // pernas curtas: o osso da perna é encolhido (RLEG) e a malha é mais grossa para compensar
+      leg: merge([[sph(0.15, 10, 8), M4(0, -0.02, 0)], [cyl(0.15, 0.12, 0.44, 10), M4(0, -0.22, 0)]]),
+      shin: merge([[sph(0.125, 10, 8), M4(0, 0, 0)], [cyl(0.12, 0.115, 0.4, 10), M4(0, -0.2, 0)]]),
+      boot: merge([[sph(0.17, 12, 8), M4(0, -0.42, 0.07, 0, 0, 0, 1, 0.62, 1.45)], [cyl(0.15, 0.15, 0.05, 12), M4(0, -0.5, 0.06, 0, 0, 0, 1, 1, 1.4)]]),
+      hips: merge([[sph(0.21, 12, 8), M4(0, 0.02, 0, 0, 0, 0, 1.15, 0.75, 1)]]),
+      belt: merge([[tor(0.23, 0.035, 6, 20), M4(0, 0.07, 0, PI / 2, 0, 0, 1.08, 0.95, 1)], [cyl(0.06, 0.06, 0.03, 10), M4(0, 0.07, 0.235, PI / 2)]]),
       cable: merge([...tube([V(0, 0.0, -0.17), V(0, -0.12, -0.34), V(0.05, -0.36, -0.45), V(0.08, -0.62, -0.4), V(0.06, -0.8, -0.28)], 0.03, 0.025), [cyl(0.045, 0.045, 0.12, 8), M4(0.06, -0.86, -0.26, 0.4)], [cyl(0.016, 0.016, 0.12, 6), M4(0.06, -0.96, -0.22, 0.4)]]),
     };
   });
@@ -198,7 +236,8 @@
     const body = part(c, 'chest', g.body, MAT.white, 'body', [[g.dark, MAT.black]]); out.push(body);
     R.spk = new T.Mesh(g.spk, MAT.grey); body.add(R.spk);
     const head = part(c, 'head', g.head, MAT.white, 'head', [[g.headDark, MAT.black], [g.visor, MAT.visor]]); out.push(head);
-    for (const s of ['L', 'R']) { out.push(part(c, 'arm' + s, g.arm, MAT.white)); out.push(part(c, 'fore' + s, g.fore, MAT.white)); out.push(part(c, 'leg' + s, g.leg, MAT.white)); out.push(part(c, 'shin' + s, g.shin, MAT.white)); }
+    for (const s of ['L', 'R']) { out.push(part(c, 'arm' + s, g.arm, MAT.white)); out.push(part(c, 'fore' + s, g.fore, MAT.white)); out.push(part(c, 'leg' + s, g.leg, MAT.white)); out.push(part(c, 'shin' + s, g.shin, MAT.white, '', [[g.boot, MAT.black]])); }
+    out.push(part(c, 'hips', g.hips, MAT.white, 'hips', [[g.belt, MAT.black]]));
     R.cable = part(c, 'hips', g.cable, MAT.black, 'cable'); out.push(R.cable);
     return out;
   }
@@ -227,6 +266,7 @@
       const a = new T.Group(); a.position.set(0.27 * s, 0.86, 0); a.add(new T.Mesh(g.arm, MAT.white)); root.add(a); P[s > 0 ? 'armL' : 'armR'] = a;
       const l = new T.Group(); l.position.set(0.11 * s, 0.36, 0); l.add(new T.Mesh(g.leg, MAT.white)); root.add(l); P[s > 0 ? 'legL' : 'legR'] = l;
     }
+    root.scale.setScalar(0.86); // do tamanho do Ressoa
     root.userData.parts = P; return root;
   }
   // um clone: corre e soca (rush), cerca e grita (ring), cai do céu (drop), fica e grita (twin)
@@ -255,7 +295,13 @@
       if (this.age < this.delay) return true;
       if (!this.live) {
         this.live = true; this.st = 0; this.mesh.visible = true;
-        if (this.mode === 'drop') { const f = this.tgtOf(); if (f) this.pos.copy(f.pos).add(G.v3(G.rand(-0.3, 0.3), 0, G.rand(-0.3, 0.3))); this.pos.y = 6.5; this.vy = -4; }
+        if (this.mode === 'drop') {
+          // pilha de clones: cada clone pula de perto do Ressoa num arco e cai em cima do alvo
+          const f = this.tgtOf(), to = f ? f.pos.clone().add(G.v3(G.rand(-0.3, 0.3), 0, G.rand(-0.3, 0.3))) : c0front(this.owner, 4);
+          const T0 = this.airT || 0.6; this.pos.y = 0.4;
+          this.vx = (to.x - this.pos.x) / T0; this.vz = (to.z - this.pos.z) / T0; this.vy = (-0.4 + 0.5 * 30 * T0 * T0) / T0;
+          this.yaw = Math.atan2(this.vx, this.vz);
+        }
         FX.glow(this.pos.clone().setY(this.pos.y + 0.7), low() ? 4 : 8, { color: 0xffffff, speed: 3 }); FX.ring(this.pos.clone().setY(0.08), 0.2, 1.0, 0.3, { color: 0xffffff, alpha: 0.6 }); G.SFX.play('poof', 0.3);
       }
       this.st += dt; this.swing = Math.max(0, this.swing - dt * 3.2); this.scr = Math.max(0, this.scr - dt); this.walk = Math.max(0, this.walk - dt * 5);
@@ -280,16 +326,27 @@
         if (this.st > t0 + this.pulses * this.gap + 0.35) return this.poof();
       } else if (this.mode === 'drop') {
         if (this.state !== 'land') {
-          this.vy -= 30 * dt; this.pos.y += this.vy * dt;
+          this.vy -= 30 * dt; this.pos.y += this.vy * dt; this.pos.x += (this.vx || 0) * dt; this.pos.z += (this.vz || 0) * dt;
           if (this.pos.y <= 0) {
             this.pos.y = 0; this.state = 'land'; this.st = 0;
             FX.dust(this.pos, 8, { spread: 1 }); FX.ring(this.pos.clone().setY(0.08), 0.2, 1.8, 0.3, { color: SON, alpha: 0.6 }); G.SFX.play('heavy', 0.5); FX.shake(0.2);
             for (const e of foes(c)) if (flatD(e.pos, this.pos) < 1.5) hit(c, e, { dmg: this.dmg, kb: 2, up: 0, stun: 0.5, root: this.root || 0 }, dirTo(this.pos, e.pos));
           }
         } else if (this.st > 0.5) return this.poof();
+      } else if (this.mode === 'run') {
+        // troca de lugar: o clone dispara até o ponto e, ao chegar, troca de lugar com o Ressoa
+        const d = flatD(this.goal, this.pos);
+        this.yaw = Math.atan2(this.goal.x - this.pos.x, this.goal.z - this.pos.z) || this.yaw;
+        if (d > 0.15 && this.st < this.runT + 0.15) { this.pos.addScaledVector(dirTo(this.pos, this.goal), Math.min(d, this.spd * dt)); this.walk = 1; this.ph += dt * 22; }
+        else { this.mode = 'decoy'; this.st = 0; if (this.onArrive) this.onArrive(this); }
+      } else if (this.mode === 'decoy') {
+        // o clone fica no lugar antigo do Ressoa gritando por um instante (isca) e some
+        if (this.st > 0.15 && this.np < 1) { this.np = 1; this.scr = 0.6; }
+        if (this.st > (this.life || 1)) return this.poof();
       }
       if (this.st > this.life + (this.mode === 'rush' ? 0 : 3)) return this.poof();
       if (this.mode !== 'drop') { inArena(this.pos); this.pos.y = 0; }
+      else inArena(this.pos);
       // corpo
       const m = this.mesh, P = m.userData.parts, sw = Math.sin(this.ph) * 0.7 * this.walk;
       m.position.copy(this.pos); m.position.y += Math.abs(Math.sin(this.ph)) * 0.06 * this.walk; m.rotation.y = this.yaw;
@@ -319,6 +376,29 @@
     FX.glow(c.pos.clone().setY(c.pos.y + 1), low() ? 6 : 12, { color: 0xffffff, speed: 4 });
     if (p.say) say(c.pos.clone().setY(c.pos.y + 2.2), p.say);
     G.SFX.play('poof', 0.6);
+  };
+  const c0front = (c, d) => c.front(d, 0);
+  // troca de lugar: um clone corre até perto do alvo e os dois trocam de posição num estalo sônico
+  A.xcSwap = (c, p) => {
+    const f = target(c, p.range || 18);
+    let goal;
+    if (f) { faceTo(c, f.pos); const d = flatD(c.pos, f.pos); goal = c.pos.clone().addScaledVector(dirTo(c.pos, f.pos), G.clamp(d - 1.5, 1, p.dist || 11)); }
+    else goal = c.pos.clone().addScaledVector(c.fwdV, p.dist || 8);
+    goal.y = 0; inArena(goal);
+    const runT = p.runT || 0.32, spd = Math.max(8, flatD(goal, c.pos) / runT);
+    G.W.add(new XcClone({ owner: c, pos: c.pos.clone().setY(0), mode: 'run', goal, runT, spd, tgt: f, life: p.decoy || 1.0,
+      onArrive: (q) => {
+        if (!alive(c)) return;
+        const old = c.pos.clone().setY(0), at = q.pos.clone();
+        c.pos.x = at.x; c.pos.z = at.z; c.vel.x = 0; c.vel.z = 0; c.dash = null; c.inv = Math.max(c.inv, 0.3);
+        const ff = target(c, 20); if (ff) faceTo(c, ff.pos);
+        q.pos.copy(old); q.yaw = c.yaw;
+        sonicLine(old.clone().setY(0.9), at.clone().setY(0.9), 0.3, 6, GREEN);
+        FX.flash(at.clone().setY(1), 0xffffff, 1.6, 0.12); FX.ring(at.clone().setY(0.08), 0.2, 2.4, 0.3, { color: GREEN, alpha: 0.7 });
+        nova(c, at, { kind: 'sonic', r: p.r || 2.2, dmg: p.dmg || 10, kb: p.kb || 6, up: 2, stun: 0.6 });
+        say(at.clone().setY(2.2), 'TROCA!'); G.SFX.play('poof', 0.6);
+      } }));
+    FX.glow(c.pos.clone().setY(c.pos.y + 1), low() ? 6 : 12, { color: 0xffffff, speed: 4 }); G.SFX.play('poof', 0.5);
   };
   // muralha de clones: três clones de braços dados viram um muro sólido (bloqueia golpes e tiros) e empurram quem está perto
   A.xcCloneWall = (c, p) => {
@@ -360,8 +440,12 @@
     const ring = merge([[tor(0.135, 0.022, 6, 22), M4(0, 0, 0.03)], [tor(0.05, 0.015, 6, 12), M4(0, 0, 0.05)]]);
     return {
       torso: merge([[sph(0.25, 16, 12), M4(0, 0.04, 0, 0, 0, 0, 1.25, 1.3, 0.95)], [sph(0.14, 10, 8), M4(0.32, 0.25, 0, 0, 0, -0.3, 1.25, 0.8, 1.15)], [sph(0.14, 10, 8), M4(-0.32, 0.25, 0, 0, 0, 0.3, 1.25, 0.8, 1.15)], [cyl(0.1, 0.13, 0.16, 10), M4(0, 0.33, 0)], [cyl(0.24, 0.2, 0.12, 12), M4(0, -0.26, 0)]]),
-      plate: merge([[sph(0.2, 14, 10), M4(0, 0.06, 0.12, 0, 0, 0, 1.15, 1.05, 0.55)], [box(0.06, 0.18, 0.05), M4(0.31, 0.3, 0.06, 0, 0, -0.3)], [box(0.06, 0.18, 0.05), M4(-0.31, 0.3, 0.06, 0, 0, 0.3)]]),
-      glow: merge([[tor(0.11, 0.024, 6, 22), M4(0, 0.07, 0.235)], [sph(0.05, 10, 6), M4(0, 0.07, 0.23, 0, 0, 0, 1, 1, 0.5)]]),
+      // placas brancas do peito, ombreiras-disco (alto-falantes menores nos ombros) e cinto
+      plate: merge([[sph(0.2, 14, 10), M4(0, 0.06, 0.12, 0, 0, 0, 1.15, 1.05, 0.55)], [box(0.06, 0.18, 0.05), M4(0.31, 0.3, 0.06, 0, 0, -0.3)], [box(0.06, 0.18, 0.05), M4(-0.31, 0.3, 0.06, 0, 0, 0.3)],
+        [cyl(0.13, 0.13, 0.04, 16), M4(0.4, 0.36, -0.02, 0, 0, -1.15)], [cyl(0.13, 0.13, 0.04, 16), M4(-0.4, 0.36, -0.02, 0, 0, 1.15)],
+        [cyl(0.25, 0.22, 0.05, 14), M4(0, -0.33, 0)], [box(0.12, 0.08, 0.05), M4(0, -0.33, 0.21)]]),
+      glow: merge([[tor(0.11, 0.024, 6, 22), M4(0, 0.07, 0.235)], [sph(0.05, 10, 6), M4(0, 0.07, 0.23, 0, 0, 0, 1, 1, 0.5)],
+        [torN(0.075, 0.018, V(0.91, 0.41, 0)), M4(0.42, 0.37, -0.02)], [torN(0.075, 0.018, V(-0.91, 0.41, 0)), M4(-0.42, 0.37, -0.02)]]),
       disk, ring,
       head: merge([[sph(0.17, 14, 10), M4(0, 0.11, -0.01, 0, 0, 0, 1.05, 1.05, 1.12)], [box(0.045, 0.16, 0.3), M4(0, 0.27, -0.04, -0.15)], [cyl(0.07, 0.07, 0.06, 12), M4(0.18, 0.1, 0, 0, 0, PI / 2)], [cyl(0.07, 0.07, 0.06, 12), M4(-0.18, 0.1, 0, 0, 0, PI / 2)]]),
       face: merge([[sph(0.12, 12, 8), M4(0, 0.03, 0.08, 0, 0, 0, 1.1, 0.7, 0.8)]]),
@@ -429,12 +513,16 @@
     };
   };
   // cúpula de som: escudo que absorve dano, rebate projéteis e empurra quem está perto
+  const DOMER = keepG(new T.TorusGeometry(1, 0.015, 4, 40));
   const DOMEG = keepG((() => { const g = new T.SphereGeometry(1.25, 16, 10, 0, PI * 2, 0, PI * 0.55); return g; })());
   A.xcDome = (c, p) => {
     c.addBuff('shieldHp', p.dur || 4, { hp: p.shield || 130 }); c.addBuff('reflect', p.reflect || 1.5);
     nova(c, c.pos.clone(), { kind: 'sonic', r: p.r || 3, dmg: p.dmg || 8, kb: p.kb || 12, up: 2, stun: 0.3 });
-    const g = new T.Group(); const m = new T.Mesh(DOMEG, MAT.green); const m2 = new T.Mesh(DOMEG, MAT.sonic); m2.scale.setScalar(0.96); g.add(m); g.add(m2);
-    FX.temp(g, p.dur || 4, (e, k) => { g.position.copy(c.pos); const sb = c.buffs.shieldHp; g.visible = !!sb && sb.hp > 0 && alive(c); const s = scl(c) * (1 + Math.sin(G.W.time * 9) * 0.02) * Math.min(1, k * 20); g.scale.setScalar(s * 1.2); m.rotation.y += 0.03; });
+    // cúpula transparente: casca verde fraca + anéis de onda que sobem por ela
+    const g = new T.Group(); const m = new T.Mesh(DOMEG, MAT.domeA); const m2 = new T.Mesh(DOMEG, MAT.domeB); m2.scale.setScalar(0.97); g.add(m); g.add(m2);
+    const rings = []; for (let i = 0; i < 3; i++) { const r = new T.Mesh(DOMER, MAT.domeR); r.rotation.x = PI / 2; g.add(r); rings.push(r); }
+    FX.temp(g, p.dur || 4, (e, k) => { g.position.copy(c.pos); const sb = c.buffs.shieldHp; g.visible = !!sb && sb.hp > 0 && alive(c); const s = scl(c) * (1 + Math.sin(G.W.time * 9) * 0.02) * Math.min(1, k * 20); g.scale.setScalar(s * 1.2); m.rotation.y += 0.03;
+      rings.forEach((r, i) => { const u = (G.W.time * 0.8 + i / 3) % 1, a = u * PI * 0.5; r.position.y = Math.sin(a) * 1.25; r.scale.setScalar(Math.cos(a) * 1.25); }); });
     say(c.pos.clone().setY(c.pos.y + 2.6), 'CÚPULA DE SOM'); G.SFX.play('super', 0.5);
   };
   // eco supremo: a onda sai de si e repete duas vezes onde o alvo estava
@@ -444,11 +532,35 @@
     const at = f.pos.clone();
     for (let i = 1; i <= (p.n || 2); i++) G.W.later(i * (p.gap || 0.35), () => { if (!alive(c)) return; FX.ring(at.clone().setY(0.1), 0.2, 3.2, 0.4, { color: GREEN, alpha: 0.6 }); nova(c, at.clone(), { kind: 'sonic', r: p.r2 || 2.6, dmg: p.dmg2 || 10, kb: 3, up: 1, stun: 0.6, slow: 1 }); say(at.clone().setY(2.4), 'eco'); }, c);
   };
-  // voo de disco: sobe num disco e atravessa a arena
-  A.xcDiscRide = (c, p) => {
-    const g = discMesh(1.5); const T0 = (p.dist || 11) / (p.spd || 22) + 0.2;
-    FX.temp(g, T0, () => { g.position.copy(c.pos).setY(c.pos.y + 0.06); g.rotation.y += 0.6; });
-    A.oDash(c, { kind: 'sonic', to: p.to || 'target', dist: p.dist || 11, spd: p.spd || 22, lift: p.lift || 1.2, dmg: p.dmg || 14, kb: p.kb || 6, up: 2, inv: p.inv || 0.3, r: 1.4 });
+  // disco âncora: arremessa um disco que crava no chão lá na frente e se puxa até ele pelo cabo sônico
+  A.xcAnchor = (c, p) => {
+    const f = target(c, p.range || 18);
+    let goal;
+    if (f) { faceTo(c, f.pos); const d = flatD(c.pos, f.pos); goal = c.pos.clone().addScaledVector(dirTo(c.pos, f.pos), G.clamp(d - 1.4, 2, p.dist || 12)); }
+    else goal = c.pos.clone().addScaledVector(c.fwdV, p.dist || 10);
+    goal.y = 0; inArena(goal);
+    const from = c.handPos('R'), fly = p.fly || 0.22, disc = discMesh(1.1), q = new T.Vector3();
+    // o disco voa até o ponto e crava em pé no chão
+    let pulled = false;
+    FX.temp(disc, fly + (p.pullT || 0.4) + 0.35, (e, k) => {
+      const t = k * e.max;
+      if (t < fly) { disc.position.lerpVectors(from, q.copy(goal).setY(0.35), t / fly); disc.rotation.set(PI / 2, 0, t * 30); }
+      else { disc.position.copy(goal).setY(0.3); disc.rotation.set(PI / 2 - 0.5, c.yaw, disc.rotation.z + 0.4); if (!pulled) { pulled = true; pull(); } }
+      // cabo sônico da mão ao disco enquanto puxa
+      if (pulled && alive(c) && c.dash && c.dash._anchor && Math.random() < 0.8) { const h = c.handPos('R'); FX.glow(h.lerp(disc.position, Math.random()), 1, { color: GREEN, speed: 0.3, size: 0.12 }); }
+    });
+    G.SFX.play('whoosh', 0.6);
+    function pull() {
+      if (!alive(c) || c.state !== 'move') return;
+      FX.ring(goal.clone().setY(0.08), 0.2, 1.6, 0.3, { color: GREEN, alpha: 0.7 }); FX.dust(goal, 6, { spread: 0.6 }); G.SFX.play('clank', 0.6);
+      const d = flatD(goal, c.pos), T0 = Math.max(0.08, d / (p.spd || 30)), dir = dirTo(c.pos, goal), y0 = c.pos.y, done = new Set();
+      sonicLine(c.handPos('R'), goal.clone().setY(0.4), 0.2, 6, GREEN);
+      let k = 0; c.inv = Math.max(c.inv, T0 + 0.1);
+      c.dash = { _anchor: true, vel: dir.multiplyScalar(d / T0), t: T0, noGrav: true, hit: null,
+        trail: (qq, dt) => { k += dt / T0; qq.pos.y = y0 + Math.sin(Math.min(1, k) * PI) * 0.6; if (Math.random() < 0.6) FX.glow(qq.pos.clone().setY(qq.pos.y + 1), 1, { color: GREEN, speed: 0.6, size: 0.14 });
+          for (const e of foes(c)) { if (done.has(e) || G.bodyDist(e, qq.pos.clone().setY(qq.pos.y + 1)) > 1.3) continue; done.add(e); hit(c, e, { dmg: p.dmg || 8, kb: 7, up: 2, stun: 0.4 }, dir); } },
+        end: (qq) => { qq.pos.y = Math.max(0, y0); nova(c, qq.pos.clone(), { kind: 'sonic', r: p.r || 2.2, dmg: p.dmg2 || 10, kb: 7, up: 2, stun: 0.5 }); } };
+    }
   };
   // quebra-escudo: uma frequência que estilhaça escudos e armaduras (não dá para bloquear) e deixa o alvo vulnerável
   A.xcShieldBreak = (c, p) => {
@@ -507,7 +619,12 @@
       tailA: merge([...tailSpikes.map(([g, m]) => [g, m]), [sph(0.14, 8, 6), M4(0, -0.56, -1.2, 0, 0, 0, 1.2, 0.9, 1.2)], [cone(0.04, 0.14, 4), M4(0.14, -0.56, -1.2, 0, 0, -1.57)], [cone(0.04, 0.14, 4), M4(-0.14, -0.56, -1.2, 0, 0, 1.57)], [cone(0.04, 0.14, 4), M4(0, -0.44, -1.22)]]),
       arm: merge([[sph(0.15, 10, 8), M4(0, 0, 0)], [cyl(0.13, 0.1, 0.3, 8), M4(0, -0.15, 0)]]),
       fore: merge([[cyl(0.11, 0.09, 0.26, 8), M4(0, -0.13, 0)], [sph(0.11, 8, 6), M4(0, -0.3, 0.02, 0, 0, 0, 1.1, 0.9, 1.15)]]),
-      foreA: merge([[cyl(0.1, 0.1, 0.1, 8), M4(0, -0.08, 0)], ...claws(3, -0.36, 0.07)]),
+      // mão-canhão: quatro canos de osso saindo do punho (é por eles que saem os disparos)
+      foreA: merge([[cyl(0.1, 0.1, 0.1, 8), M4(0, -0.08, 0)], [cyl(0.12, 0.1, 0.06, 10), M4(0, -0.36, 0.02)],
+        ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [cyl(0.04, 0.045, 0.17, 7), M4(a * 0.05, -0.45, 0.02 + b * 0.05)]),
+        ...claws(2, -0.27, 0.12, 0.9)]),
+      muzzle: merge([...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [cyl(0.024, 0.024, 0.02, 6), M4(a * 0.05, -0.535, 0.02 + b * 0.05)])]),
+      flash: merge([[sph(0.13, 10, 6), M4(0, -0.6, 0.02, 0, 0, 0, 1, 1.6, 1)]]),
       leg: merge([[cyl(0.2, 0.14, 0.46, 9), M4(0, -0.22, 0.01)], [sph(0.2, 10, 8), M4(0, -0.03, 0, 0, 0, 0, 1, 1, 1.1)]]),
       shin: merge([[cyl(0.14, 0.11, 0.4, 8), M4(0, -0.2, 0)], [sph(0.15, 8, 6), M4(0, -0.42, 0.08, 0, 0, 0, 1.15, 0.55, 1.7)]]),
       shinA: merge([[sph(0.08, 6, 5), M4(0, -0.02, 0.08, 0, 0, 0, 1.2, 1, 0.8)], ...claws(3, -0.43, 0.27, 1.2)]),
@@ -520,7 +637,13 @@
     const sk = part(c, 'head', g.skull, MAT.dino, 'skull', [[g.helmet, MAT.bone], [g.eyes, MAT.dinoEye]]); sk.scale.setScalar(1.3); out.push(sk);
     R.jaw = part(c, 'head', g.jaw, MAT.dino, 'jaw', [[g.jawT, MAT.bone]], [0, 0.04, 0.03]); R.jaw.scale.setScalar(1.3); out.push(R.jaw);
     R.tail = part(c, 'hips', g.tail, MAT.dino, 'tail', [[g.tailA, MAT.bone]]); out.push(R.tail);
-    for (const s of ['L', 'R']) { out.push(part(c, 'arm' + s, g.arm, MAT.dino)); out.push(part(c, 'fore' + s, g.fore, MAT.dino, '', [[g.foreA, MAT.bone]])); out.push(part(c, 'leg' + s, g.leg, MAT.dino)); out.push(part(c, 'shin' + s, g.shin, MAT.dino, '', [[g.shinA, MAT.bone]])); }
+    R.fl = {};
+    for (const s of ['L', 'R']) {
+      out.push(part(c, 'arm' + s, g.arm, MAT.dino));
+      const fo = part(c, 'fore' + s, g.fore, MAT.dino, '', [[g.foreA, MAT.bone], [g.muzzle, MAT.dinoEye]]); out.push(fo);
+      const fl = new T.Mesh(g.flash, MAT.muzzle); fl.visible = false; fo.add(fl); R.fl[s] = fl;
+      out.push(part(c, 'leg' + s, g.leg, MAT.dino)); out.push(part(c, 'shin' + s, g.shin, MAT.dino, '', [[g.shinA, MAT.bone]]));
+    }
     return out;
   }
   function tickSaurox(c, dt) {
@@ -529,6 +652,8 @@
     const whip = c._xcWhip > t ? 1 : 0;
     R.tail.rotation.y = Math.sin(t * 1.6) * 0.18 + whip * Math.sin(t * 30) * 0.4;
     R.tail.rotation.x = Math.sin(t * 2.1) * 0.05;
+    // clarão na boca dos canos logo depois de cada disparo
+    for (const s of ['L', 'R']) { const k = ((c._xcMuz && c._xcMuz[s]) || 0) - t, fl = R.fl[s]; fl.visible = k > 0; if (k > 0) fl.scale.setScalar(0.6 + k * 6 + Math.random() * 0.3); }
   }
 
   // mordida (Saurox e Uivo): avança até o alvo, crava os dentes e sacode
@@ -557,20 +682,64 @@
       c.dash = { vel: dir.clone().multiplyScalar(spd), t: Math.max(0.05, d / spd), hit: null, trail: (q) => { if (Math.random() < 0.5) FX.dust(q.pos, 1, { spread: 0.5 }); }, end: () => chomp() };
     } else G.W.later(0.06, chomp, c);
   };
-  // espinhos da couraça: disparados das costas em leque, caem em arco sobre o alvo
-  const SPIKEG = once(() => merge([[cone(0.08, 0.55, 5), M4(0, 0, -0.25, PI / 2)]]));
-  A.xcShellSpikes = (c, p) => {
-    const n = p.n || 8, sc = scl(c), f = target(c, 30);
-    for (let i = 0; i < n; i++) G.W.later(i * (p.gap || 0.05), () => {
-      if (!alive(c)) return;
-      const pos = c.pos.clone().add(c.fwdV.multiplyScalar(-0.3 * sc)).add(G.v3(G.rand(-0.4, 0.4) * sc, 1.6 * sc, G.rand(-0.3, 0.3) * sc));
-      const g = new T.Group(); g.add(new T.Mesh(SPIKEG(), MAT.bone)); g.scale.setScalar(1.3);
-      const aimAt = f ? f.pos.clone().add(G.v3(G.rand(-1.4, 1.4), 0.6, G.rand(-1.4, 1.4))) : c.front(8, 0.5);
-      const d = aimAt.sub(pos), h = Math.hypot(d.x, d.z), tt = Math.max(0.35, h / (p.spd || 16)), grav = 18;
-      shot(c, pos, { kind: 'punch', r: 0.32, dmg: p.dmg || 8, kb: 4, up: 2, grav, spear: true, stun: 0.35, life: 3, vel: new T.Vector3(d.x / tt, (d.y + 0.5 * grav * tt * tt) / tt, d.z / tt) }, g);
-      FX.dust(pos, 1, { spread: 0.3, size: 0.4 });
+  // mãos-canhão: os punhos viram canhões e disparam rajadas de energia alternando as mãos (nada sai das costas)
+  const BOLTG = once(() => ({ o: merge([[sph(1, 10, 7), M4(0, 0, 0, 0, 0, 0, 0.55, 0.55, 1.5)]]), i: merge([[sph(1, 8, 6), M4(0, 0, 0.15, 0, 0, 0, 0.3, 0.3, 1.1)]]) }));
+  function boltMesh(s = 1) { const g = new T.Group(), B = BOLTG(); g.add(new T.Mesh(B.o, MAT.bolt)); g.add(new T.Mesh(B.i, MAT.boltIn)); g.scale.setScalar(0.32 * s); return g; }
+  // ponta dos canos da mão s ('L'/'R'), em coordenadas do mundo, e a direção para onde o cano aponta
+  const muzzleOf = (c, s) => { const fo = c.rig.j['fore' + s]; const p = new T.Vector3(0, -0.62, 0.02); fo.localToWorld(p); const d = new T.Vector3(0, -1, 0).transformDirection(fo.matrixWorld); return { p, d }; };
+  // disparo só visual (sobe para o céu, estoura no chão à frente): não acerta ninguém
+  function visBolt(pos, vel, life, s = 1.4) {
+    const g = boltMesh(s); g.position.copy(pos); const v = vel.clone(), q = new T.Vector3();
+    FX.temp(g, life, (e, k, dt) => { g.position.addScaledVector(v, dt || 0.016); g.lookAt(q.copy(g.position).add(v)); });
+  }
+  function fireHand(c, s, o, aim) {
+    const sc = scl(c), m = muzzleOf(c, s);
+    (c._xcMuz || (c._xcMuz = {}))[s] = G.W.time + 0.1;
+    FX.flash(m.p, 0xffd27a, 0.45 * sc, 0.06); FX.glow(m.p, low() ? 2 : 4, { color: 0xffc04a, speed: 3, size: 0.14 });
+    if (o.fxOnly) { visBolt(m.p, m.d.clone().multiplyScalar(30), 0.12, Math.min(1.6, sc)); return null; }
+    const sh = shot(c, m.p, Object.assign({ kind: 'missile', r: 0.3 * Math.min(1.5, sc), dmg: 7, kb: 3, up: 1, spd: 30, life: 2, stun: 0.3, spear: true }, o, aim ? { vel: aim } : {}), boltMesh(o.big || Math.min(1.6, sc)));
+    return sh;
+  }
+  A.xcHandCannon = (c, p) => {
+    const n = p.n || 8;
+    for (let i = 0; i < n; i++) G.W.later(i * (p.gap || 0.09), () => {
+      if (!alive(c) || c.state !== 'move') return;
+      const f = target(c, 30); if (f) faceTo(c, f.pos);
+      fireHand(c, i % 2 ? 'L' : 'R', { dmg: p.dmg || 6, kb: p.kb || 3, home: p.home || 1.5, spd: p.spd || 30, stun: 0.3 });
+      G.SFX.play('zap', 0.35);
     }, c);
-    G.SFX.play('crack', 0.7); FX.shake(0.2);
+  };
+  // martelada dupla: dá um passo até o alvo e desce os dois punhos juntos — quica o alvo no chão
+  A.xcHammer = (c, p) => {
+    const sc = scl(c), f = target(c, p.range || 7);
+    const smash = () => {
+      if (!alive(c) || c.state !== 'move') return;
+      const pt = c.front(1.25 * sc, 0.2);
+      FX.crack(pt.clone().setY(0.06), 1.6, 2); FX.dust(pt, 10, { spread: 1.2 }); FX.debris(pt.clone().setY(0.4), low() ? 3 : 6, { speed: 6 }); FX.shake(0.3); G.SFX.play('heavy', 0.9);
+      let got = false;
+      for (const e of foes(c)) { if (G.bodyDist(e, pt.clone().setY(0.9)) > (p.rad || 1.4) * Math.max(1, sc * 0.7)) continue; const r = hit(c, e, { dmg: p.dmg || 26, kb: p.kb || 3, up: p.up || 9, stun: 0.7, heavy: true }, c.fwdV, pt); if (landed(r)) got = true; }
+      if (got) say(pt.clone().setY(pt.y + 2.4), p.say || 'POW!');
+    };
+    if (f && flatD(f.pos, c.pos) > 1.3 * sc + 0.4) {
+      faceTo(c, f.pos);
+      const d = Math.min(flatD(f.pos, c.pos) - 1.1 * sc, p.dist || 4), spd = p.spd || 16;
+      c.dash = { vel: dirTo(c.pos, f.pos).multiplyScalar(spd), t: Math.max(0.05, d / spd), hit: null, trail: (q) => { if (Math.random() < 0.4) FX.dust(q.pos, 1, { spread: 0.5 }); } };
+    }
+    G.W.later(p.at || 0.22, smash, c);
+  };
+  // recuo explosivo: os canhões das mãos estouram no chão à frente e o coice joga o dinossauro para trás num arco
+  A.xcRecoil = (c, p) => {
+    const sc = scl(c), f = target(c, 20); if (f) faceTo(c, f.pos);
+    for (const s of ['L', 'R']) fireHand(c, s, { fxOnly: true });
+    const pt = c.front(2.2 * sc, 0);
+    nova(c, pt, { kind: 'missile', r: p.r || 2.6, dmg: p.dmg || 14, kb: p.kb || 12, up: 4 });
+    const dist = p.dist || 9, T0 = p.t || 0.55, y0 = c.pos.y, back = c.fwdV.multiplyScalar(-dist / T0), H = p.h || 2.2;
+    let k = 0;
+    c.inv = Math.max(c.inv, 0.25);
+    c.dash = { vel: back, t: T0, noGrav: true, hit: null,
+      trail: (q, dt) => { k += dt / T0; q.pos.y = y0 + Math.sin(Math.min(1, k) * PI) * H; if (Math.random() < 0.5) FX.smoke(q.pos.clone().setY(q.pos.y + 1.2 * sc), 1, { size: 0.5, spread: 0.2 }); },
+      end: (q) => { q.pos.y = Math.max(0, y0); FX.dust(q.pos, 10, { spread: 1.4 }); G.SFX.play('land', 0.8); FX.shake(0.2); } };
+    G.SFX.play('boom', 0.7); say(c.pos.clone().setY(c.pos.y + 3.6), 'RECUO!');
   };
   // placas blindadas: fecha as placas (dano bem menor) e quem encosta leva espinhos
   A.xcPlates = (c, p) => {
@@ -580,21 +749,38 @@
     for (let i = 0; i < 3; i++) FX.ring(c.pos.clone().setY(0.4 + i * 0.9), 1.4, 1.0, 0.4, { color: 0xdcd2b0, alpha: 0.6, normal: true });
     FX.flash(c.pos.clone().setY(1.6), 0xfff0c0, 2.5, 0.2); G.SFX.play('clank', 0.9); say(c.pos.clone().setY(c.pos.y + 3.6), 'PLACAS FECHADAS');
   };
-  // extinção: rugido, pedras do céu em cima de todos os inimigos e o pisão final
+  // extinção: as duas mãos-canhão miram o céu e disparam uma salva que chove sobre todos os inimigos; fecha com o tiro duplo carregado
   A.xcExtinct = (c, p) => {
-    const n = p.n || 4;
-    c._xcMouth = G.W.time + 0.6; say(c.pos.clone().setY(c.pos.y + 3.8), 'EXTINÇÃO!');
-    for (let i = 0; i < n; i++) G.W.later(0.2 + i * (p.gap || 0.24), () => {
-      if (!alive(c)) return;
+    const n = p.n || 5;
+    c._xcMouth = G.W.time + 0.5; say(c.pos.clone().setY(c.pos.y + 3.8), 'EXTINÇÃO!');
+    for (let i = 0; i < n; i++) G.W.later(0.15 + i * (p.gap || 0.2), () => {
+      if (!alive(c) || c.state !== 'move') return;
+      for (const s of ['L', 'R']) {
+        const m = muzzleOf(c, s);
+        // sobe do cano...
+        visBolt(m.p, m.d.clone().multiplyScalar(26).add(G.v3(0, 6, 0)), 0.6, 1.4);
+        (c._xcMuz || (c._xcMuz = {}))[s] = G.W.time + 0.1; FX.flash(m.p, 0xffd27a, 0.7, 0.06);
+      }
+      G.SFX.play('zap', 0.45);
+      // ...e desce em cima de cada inimigo, com marca no chão
       for (const f of foes(c)) {
         if (flatD(f.pos, c.pos) > 26) continue;
-        const pt = f.pos.clone().add(G.v3(G.rand(-1, 1), 0, G.rand(-1, 1))).setY(0); FX.marker(pt, 1.4, 0.35, 0x5a2000);
-        const pos = pt.clone().add(G.v3(G.rand(-3, 3), 13, G.rand(-3, 3)));
-        const s = shot(c, pos, { kind: 'rock', r: 0.55, dmg: p.dmg || 8, kb: 5, up: 4, boom: 2.0, boomDmg: p.boomDmg || 6, life: 2, vel: pt.clone().setY(0.3).sub(pos).normalize().multiplyScalar(26) });
-        s.trail = () => { FX.flame(s.pos, low() ? 1 : 2, { spread: 0.3, size: 0.5, life: 0.5 }); };
+        const pt = f.pos.clone().add(G.v3(G.rand(-1, 1), 0, G.rand(-1, 1))).setY(0); FX.marker(pt, 1.4, 0.6, 0x5a2000);
+        G.W.later(0.45, () => {
+          if (!alive(c)) return;
+          const pos = pt.clone().add(G.v3(G.rand(-2, 2), 12, G.rand(-2, 2)));
+          shot(c, pos, { kind: 'missile', r: 0.45, dmg: p.dmg || 8, kb: 5, up: 4, boom: 1.8, boomDmg: p.boomDmg || 6, life: 2, spear: true, vel: pt.clone().setY(0.3).sub(pos).normalize().multiplyScalar(30) }, boltMesh(1.8));
+        }, c);
       }
-      G.SFX.play('rock', 0.5);
     }, c);
+  };
+  // o tiro final: as duas mãos juntas disparam uma rajada gorda que explode no alvo
+  A.xcBigShot = (c, p) => {
+    const f = target(c, 30); if (f) faceTo(c, f.pos);
+    const a = muzzleOf(c, 'L').p, b = muzzleOf(c, 'R').p, pos = a.lerp(b, 0.5);
+    (c._xcMuz || (c._xcMuz = {})).L = c._xcMuz.R = G.W.time + 0.2;
+    FX.flash(pos, 0xffe0a0, 3, 0.2); FX.shake(0.35); G.SFX.play('boom', 0.9);
+    shot(c, pos, { kind: 'missile', r: 0.7, dmg: p.dmg || 30, kb: p.kb || 14, up: p.up || 6, heavy: true, spd: 26, home: 2, life: 2.5, boom: p.boom || 3.2, boomDmg: p.boomDmg || 14, spear: true }, boltMesh(3.2));
   };
 
   // ---------- ZUMBIDO: inseto voador, quatro asas, olhos em hastes, abdômen com ferrão ----------
@@ -613,10 +799,12 @@
       eyes: merge([[sph(0.065, 10, 8), M4(0.165, 0.42, 0.11)], [sph(0.065, 10, 8), M4(-0.165, 0.42, 0.11)]]),
       abd: merge([[sph(AR, 14, 10), M4(AC.x, AC.y, AC.z, 1.0, 0, 0, 0.95, 1.7, 0.95)]]),
       abdD: merge([...abdStripes, [cone(0.06, 0.26, 6), M4(tip.x, tip.y, tip.z, -2.14)]]),
-      arm: merge([[sph(0.05, 6, 5), M4(0, 0, 0)], [cyl(0.04, 0.035, 0.3, 6), M4(0, -0.15, 0)]]),
-      fore: merge([[cyl(0.035, 0.03, 0.26, 6), M4(0, -0.13, 0)], [cone(0.03, 0.12, 4), M4(0.02, -0.26, 0.0, PI + 0.3)], [cone(0.03, 0.12, 4), M4(-0.02, -0.26, 0.0, PI - 0.3)]]),
-      leg: merge([[sph(0.06, 6, 5), M4(0, 0, 0)], [cyl(0.05, 0.04, 0.44, 6), M4(0, -0.22, 0)]]),
-      shin: merge([[cyl(0.04, 0.03, 0.4, 6), M4(0, -0.2, 0)], [cone(0.03, 0.14, 4), M4(0, -0.4, 0.04, 2.2)], [cone(0.03, 0.12, 4), M4(0, -0.4, -0.03, PI + 0.5)]]),
+      arm: merge([[sph(0.065, 8, 6), M4(0, 0, 0)], [cyl(0.055, 0.045, 0.3, 7), M4(0, -0.15, 0)]]),
+      fore: merge([[sph(0.05, 7, 5), M4(0, 0, 0)], [cyl(0.045, 0.035, 0.26, 7), M4(0, -0.13, 0)], [cone(0.035, 0.14, 4), M4(0.025, -0.27, 0.0, PI + 0.3)], [cone(0.035, 0.14, 4), M4(-0.025, -0.27, 0.0, PI - 0.3)]]),
+      leg: merge([[sph(0.075, 8, 6), M4(0, 0, 0)], [cyl(0.07, 0.05, 0.44, 7), M4(0, -0.22, 0)]]),
+      shin: merge([[sph(0.055, 7, 5), M4(0, 0, 0)], [cyl(0.05, 0.035, 0.4, 7), M4(0, -0.2, 0)], [cone(0.035, 0.16, 4), M4(0, -0.4, 0.05, 2.2)], [cone(0.03, 0.13, 4), M4(0, -0.4, -0.03, PI + 0.5)]]),
+      // mandíbulas laterais
+      mand: merge([[cone(0.025, 0.1, 4), M4(0.06, -0.01, 0.13, 2.1, 0, 0.5)], [cone(0.025, 0.1, 4), M4(-0.06, -0.01, 0.13, 2.1, 0, -0.5)]]),
       bug: merge([[sph(0.075, 6, 5), M4(0, 0, 0, 0, 0, 0, 0.8, 0.7, 1.5)], [sph(0.05, 6, 5), M4(0, 0.01, 0.11)]]),
       bugW: merge([[sph(1, 8, 4), M4(0.1, 0.05, -0.01, 0, 0, -0.3, 0.12, 0.008, 0.05)], [sph(1, 8, 4), M4(-0.1, 0.05, -0.01, 0, 0, 0.3, 0.12, 0.008, 0.05)]]),
     };
@@ -625,7 +813,7 @@
     const g = GZ(), R = (c._xcBug = {}), out = [];
     out.push(part(c, 'chest', g.thorax, MAT.bug, 'thorax'));
     R.wL = part(c, 'chest', g.wingL, MAT.wing, 'wing', null, [0.08, 0.22, -0.16]); R.wR = part(c, 'chest', g.wingR, MAT.wing, 'wing', null, [-0.08, 0.22, -0.16]); out.push(R.wL, R.wR);
-    out.push(part(c, 'head', g.head, MAT.bug, 'head'));
+    out.push(part(c, 'head', g.head, MAT.bug, 'head', [[g.mand, MAT.bugDark]]));
     R.stalk = part(c, 'head', g.stalk, MAT.bugDark, 'stalk', [[g.eyes, MAT.bugEye]]); out.push(R.stalk);
     R.abd = part(c, 'hips', g.abd, MAT.bugAbd, 'abd', [[g.abdD, MAT.bugDark]]); out.push(R.abd);
     for (const s of ['L', 'R']) { out.push(part(c, 'arm' + s, g.arm, MAT.bugDark)); out.push(part(c, 'fore' + s, g.fore, MAT.bugDark)); out.push(part(c, 'leg' + s, g.leg, MAT.bug)); out.push(part(c, 'shin' + s, g.shin, MAT.bugDark)); }
@@ -651,6 +839,23 @@
     } });
     c.vel.y = 6; c.grounded = false;
     FX.dust(c.pos.clone().setY(0), 10, { spread: 1.2 }); G.SFX.play('gust', 0.6);
+  };
+  // nuvem fedorenta: solta um gás verde pelo abdômen; quem fica dentro tosse (dano em pulsos, lento e mais frágil)
+  const STINK = [0x8aa82a, 0x6a8a1a, 0xa8c03a, 0x5a7020];
+  A.xcStink = (c, p) => {
+    const R = p.r || 3.2, dur = p.dur || 3.5, at = c.pos.clone().setY(0).addScaledVector(c.fwdV, p.fwd || 0.8);
+    let k = 0, acc = 0.15, puff = 0;
+    FX.smoke(at.clone().setY(1), low() ? 10 : 22, { color: G.pick(STINK), spread: R * 0.5, size: 1.4, alpha: 0.5, up: 0.5 });
+    G.W.add({ mesh: new T.Group(), update(dt) {
+      k += dt; if (!alive(c) || k > dur) return false;
+      if ((puff -= dt) <= 0) { puff = low() ? 0.18 : 0.08; const a = Math.random() * PI * 2, r = Math.sqrt(Math.random()) * R * 0.85; FX.smoke(at.clone().add(G.v3(Math.cos(a) * r, G.rand(0.3, 1.4), Math.sin(a) * r)), 1, { color: G.pick(STINK), size: 1.5, alpha: 0.4, up: 0.25, spread: 0.3, life: 1.3 }); }
+      if ((acc -= dt) <= 0) {
+        acc = p.tick || 0.45;
+        for (const f of foes(c)) { if (flatD(f.pos, at) > R + 0.3 || f.pos.y > 3.5) continue; const r = hit(c, f, { dmg: p.dmg || 4, kb: 0, stun: 0.2, minor: true, slow: 0.6 }, dirTo(at, f.pos)); if (landed(r) && Math.random() < 0.3) say(f.pos.clone().setY(f.pos.y + 2.2), 'COF!', 'miss'); if (landed(r)) f.addBuff('omWeak', 1, {}); }
+      }
+      return true;
+    } });
+    say(c.pos.clone().setY(c.pos.y + 2.4), 'FEDOR!'); G.SFX.play('gust', 0.6);
   };
   // enxame: uma nuvem de insetos voa até cada inimigo, pica sem parar e estoura em gosma
   class XcSwarm {
@@ -732,7 +937,7 @@
   A.xcHunt = (c, p) => {
     const f = target(c, p.range || 22);
     c._xcHunt = G.W.time + (p.dur || 5);
-    c.addBuff('speed', p.dur || 5, { mult: p.spd || 1.3 });
+    c.addBuff('power', p.dur || 5, { val: p.power || 0.15 });
     say(c.pos.clone().setY(c.pos.y + 2.5), 'FARO');
     if (!f) return;
     const a = c.rig.jointPos('head'), b = f.pos.clone().setY(f.pos.y + 1.2);
@@ -743,6 +948,23 @@
       let acc = 0; f.addBuff('xcMarked', p.weak || 5, { tick: (q, dt) => { if ((acc -= dt) <= 0) { acc = 0.4; FX.ring(q.pos.clone().setY(0.08), 0.2, 0.9, 0.35, { color: 0x6aff8a, alpha: 0.6 }); } } });
       say(f.pos.clone().setY(f.pos.y + 2.6), 'PRESA MARCADA');
     }
+  };
+  // galope: cai de quatro e dispara (o jogador ainda dirige); quem estiver no caminho leva um tranco uma vez
+  A.xcGallop = (c, p) => {
+    const dur = p.dur || 1.3, done = new Set(); let k = 0;
+    c.inv = Math.max(c.inv, 0.2);
+    G.W.add({ mesh: new T.Group(), update(dt) {
+      k += dt; if (!alive(c) || c.state !== 'move' || k > dur) return false;
+      // sem direção no controle: segue reto em frente; com direção: vira para onde corre
+      const v = Math.hypot(c.vel.x, c.vel.z);
+      if (v < 3 && c.rootT <= 0) c.pos.addScaledVector(c.fwdV, (p.spd || 15) * dt);
+      else if (v >= 3) c.yaw += G.angDiff(c.yaw, Math.atan2(c.vel.x, c.vel.z)) * Math.min(1, dt * 14);
+      if (Math.random() < 0.5) FX.dust(c.pos, 1, { spread: 0.4, size: 0.5 });
+      if (Math.random() < 0.35) FX.streak(c.pos.clone().setY(c.pos.y + G.rand(0.3, 1.1)), c.fwdV.multiplyScalar(-1), 1.6, { color: 0x9ad0ff, speed: 2 });
+      for (const e of foes(c)) { if (done.has(e) || G.bodyDist(e, c.pos.clone().setY(c.pos.y + 0.8)) > 1.3) continue; done.add(e); hit(c, e, { dmg: p.dmg || 12, kb: 9, up: 3, stun: 0.4 }, c.fwdV); FX.flash(e.pos.clone().setY(1), 0xffffff, 1, 0.1); k = dur; } // trombou: para (não atravessa)
+      return true;
+    } });
+    G.SFX.play('whoosh', 0.7);
   };
   // lua cheia: a lua aparece atrás do lobo, três uivos que crescem e varrem a arena; o lobo fica mais forte
   const MOONG = keepG(new T.SphereGeometry(1, 20, 14));
@@ -770,13 +992,15 @@
   // ---------- COURAÇA: tatu de placas amarelas e brancas; vira bola ao rolar ou se defender ----------
   const GA = once(() => {
     // carapaça em placas sobrepostas (cada uma um pouco maior que a de cima), com um friso branco na borda de cada placa
-    const PL = [[0.34, 0.26], [0.17, 0.3], [0.0, 0.31], [-0.17, 0.29]];
+    const PL = [[0.36, 0.29], [0.18, 0.34], [0.0, 0.355], [-0.18, 0.33]];
     const plates = PL.map(([y, R]) => [sph(R, 16, 8, 0, PI * 2, 0, PI * 0.62), M4(0, y + 0.06, -0.09, 0, 0, 0, 1.3, 0.5, 1.0)]);
     const bands = PL.map(([y, R]) => [tor(R * 0.99, 0.022, 5, 24), M4(0, y + 0.06 - R * 0.5 * 0.37, -0.09, -PI / 2, 0, 0, 1.3 * 0.93, 0.93, 1)]);
     const belly = []; for (let i = 0; i < 4; i++) belly.push([box(0.3 - Math.abs(i - 1.5) * 0.04, 0.09, 0.06), M4(0, 0.22 - i * 0.13, 0.19 - Math.abs(i - 1.5) * 0.02, 0.1)]);
     const ballBands = [[tor(0.772, 0.04, 6, 36), M4(0, 0, 0)], [tor(0.772, 0.04, 6, 36), M4(0, 0, 0, PI / 2)], [tor(0.632, 0.036, 6, 30), M4(0.45, 0, 0, 0, PI / 2)], [tor(0.632, 0.036, 6, 30), M4(-0.45, 0, 0, 0, PI / 2)]];
     return {
-      shell: merge([...plates, [sph(0.16, 10, 7), M4(0.35, 0.27, 0, 0, 0, -0.35, 1.2, 0.85, 1.15)], [sph(0.16, 10, 7), M4(-0.35, 0.27, 0, 0, 0, 0.35, 1.2, 0.85, 1.15)], [cyl(0.27, 0.24, 0.22, 12), M4(0, -0.27, -0.02)]]),
+      // casco grande que sobe atrás da cabeça como um capuz; ombreiras largas
+      shell: merge([...plates, [sph(0.3, 14, 9, 0, PI * 2, 0, PI * 0.6), M4(0, 0.5, -0.2, -0.5, 0, 0, 1.25, 0.8, 0.95)],
+        [sph(0.19, 10, 7), M4(0.39, 0.27, 0, 0, 0, -0.35, 1.2, 0.85, 1.15)], [sph(0.19, 10, 7), M4(-0.39, 0.27, 0, 0, 0, 0.35, 1.2, 0.85, 1.15)], [cyl(0.3, 0.26, 0.22, 12), M4(0, -0.27, -0.02)]]),
       bands: merge(bands),
       belly: merge([[sph(0.26, 12, 8), M4(0, 0.06, 0.1, 0, 0, 0, 1.1, 1.25, 0.62)], ...belly.map(([g, m]) => [g, new T.Matrix4().makeTranslation(0, 0.02, 0.04).multiply(m)])]),
       head: merge([[sph(0.13, 12, 9), M4(0, 0.08, 0.04, 0, 0, 0, 1, 0.9, 1.15)], [cone(0.07, 0.16, 8), M4(0, 0.05, 0.14, PI / 2)], [cone(0.04, 0.12, 5), M4(0.1, 0.2, -0.04, -0.3, 0, -0.4)], [cone(0.04, 0.12, 5), M4(-0.1, 0.2, -0.04, -0.3, 0, 0.4)]]),
@@ -785,8 +1009,9 @@
       arm: merge([[sph(0.11, 10, 8), M4(0, 0.01, 0, 0, 0, 0, 1.15, 0.9, 1.1)], [cyl(0.085, 0.075, 0.3, 8), M4(0, -0.15, 0)]]),
       fore: merge([[cyl(0.095, 0.08, 0.24, 8), M4(0, -0.12, 0)], [tor(0.09, 0.02, 5, 12), M4(0, -0.02, 0, PI / 2)], [tor(0.085, 0.02, 5, 12), M4(0, -0.14, 0, PI / 2)]]),
       hand: merge([[sph(0.085, 10, 8), M4(0, -0.31, 0.01, 0, 0, 0, 1.05, 1.0, 1.0)]]),
-      leg: merge([[cyl(0.13, 0.1, 0.45, 8), M4(0, -0.22, 0)], [sph(0.13, 8, 6), M4(0, -0.02, 0)]]),
-      shin: merge([[cyl(0.1, 0.09, 0.4, 8), M4(0, -0.2, 0)], [sph(0.1, 8, 6), M4(0, -0.02, 0.05, 0, 0, 0, 1, 1, 0.8)], [sph(0.115, 10, 8), M4(0, -0.42, 0.06, 0, 0, 0, 1, 0.6, 1.5)]]),
+      // pernas curtas e grossas (osso encolhido por ALEG)
+      leg: merge([[cyl(0.17, 0.13, 0.45, 10), M4(0, -0.22, 0)], [sph(0.17, 10, 7), M4(0, -0.02, 0)]]),
+      shin: merge([[cyl(0.13, 0.115, 0.4, 10), M4(0, -0.2, 0)], [sph(0.13, 8, 6), M4(0, -0.02, 0.05, 0, 0, 0, 1, 1, 0.8)], [sph(0.15, 10, 8), M4(0, -0.42, 0.08, 0, 0, 0, 1, 0.6, 1.5)]]),
       ball: merge([[sph(0.78, 20, 14), M4(0, 0, 0)]]),
       ballB: merge(ballBands),
     };
@@ -797,7 +1022,7 @@
     out.push(part(c, 'chest', g.belly, MAT.plate, 'body'));
     out.push(part(c, 'head', g.head, MAT.skinD, 'body', [[g.helm, MAT.shell], [g.eyes, MAT.black]]));
     for (const s of ['L', 'R']) { out.push(part(c, 'arm' + s, g.arm, MAT.shell, 'body')); out.push(part(c, 'fore' + s, g.fore, MAT.plate, 'body', [[g.hand, MAT.skinD]])); out.push(part(c, 'leg' + s, g.leg, MAT.shell, 'body')); out.push(part(c, 'shin' + s, g.shin, MAT.plate, 'body')); }
-    R.ball = part(c, 'root', g.ball, MAT.shell, 'ball', [[g.ballB, MAT.plate]], [0, 0.82, 0]); R.ball.visible = false; out.push(R.ball);
+    R.ball = part(c, 'root', g.ball, MAT.shell, 'ball', [[g.ballB, MAT.plate]], [0, 0.82, 0]); R.ball.visible = false; R.ball.userData.oxHidden = true; out.push(R.ball);
     R.body = out.filter((m) => m !== R.ball);
     return out;
   }
@@ -806,9 +1031,33 @@
     const R = c._xcBall; if (!R) return;
     const on = rolling(c);
     R.ball.visible = on; for (const m of R.body) m.visible = !on;
-    if (on) { const v = c.dash ? c.dash.vel : c.vel; const sp = Math.max(c._xcSpin || 0, Math.hypot(v.x, v.z)); R.ball.rotation.x += dt * Math.max(8, sp / 0.9); }
+    if (on && c._xcTopUntil > G.W.time) { R.ball.rotation.x = G.damp(R.ball.rotation.x % (PI * 2), 0.25, 10, dt); R.ball.rotation.y += dt * 28; R.ball.position.y = 0.82 + Math.sin(G.W.time * 30) * 0.03; }
+    else if (on) { R.ball.position.y = 0.82; const v = c.dash ? c.dash.vel : c.vel; const sp = Math.max(c._xcSpin || 0, Math.hypot(v.x, v.z)); R.ball.rotation.x += dt * Math.max(8, sp / 0.9); }
   }
   A.xcRollOn = (c, p) => { c._xcRollUntil = Math.max(c._xcRollUntil || 0, G.W.time + (p.t || 1)); c._xcSpin = p.spin || 0; FX.dust(c.pos, 6, { spread: 0.8 }); G.SFX.play('clank', 0.5); };
+  // pião: em pé como um pião, gira tão rápido que o redemoinho de poeira puxa todo mundo para perto; no fim arremessa
+  A.xcTop = (c, p) => {
+    const dur = p.dur || 1.4, R = p.r || 6; let k = 0, acc = 0.2, puff = 0;
+    c._xcRollUntil = G.W.time + dur + 0.1; c._xcTopUntil = G.W.time + dur + 0.1;
+    G.W.add({ mesh: new T.Group(), update(dt) {
+      k += dt; if (!alive(c) || c.state === 'hit' || c.state === 'down') { c._xcTopUntil = 0; return false; }
+      if (k > dur) {
+        c._xcTopUntil = 0; c._xcRollUntil = G.W.time + 0.12;
+        nova(c, c.pos.clone(), { kind: 'ball', r: 2.6, dmg: p.final || 14, kb: 14, up: 4, stun: 0.4 }); say(c.pos.clone().setY(c.pos.y + 2.6), 'PIÃO!');
+        return false;
+      }
+      if ((puff -= dt) <= 0) { puff = low() ? 0.12 : 0.05; const a = k * 14 + Math.random(), r = G.rand(1, R * 0.8); FX.dust(c.pos.clone().add(G.v3(Math.cos(a) * r, 0, Math.sin(a) * r)), 1, { spread: 0.3, size: 0.7 }); }
+      if (Math.random() < 0.3) FX.ring(c.pos.clone().setY(0.1), R * 0.9, 0.8, 0.35, { color: 0xf2c41a, alpha: 0.35 });
+      for (const f of foes(c)) {
+        const d = flatD(f.pos, c.pos); if (d > R || f.pos.y > 3) continue;
+        if (d > 1.2 && f.state !== 'down') { const pv = dirTo(f.pos, c.pos).multiplyScalar(Math.min(d - 1.1, (p.pull || 6) * dt)); f.pos.add(pv); }
+        f.slowT = Math.max(f.slowT, 0.25);
+      }
+      if ((acc -= dt) <= 0) { acc = 0.3; for (const f of foes(c)) if (flatD(f.pos, c.pos) < 1.9 && f.pos.y < 3) hit(c, f, { dmg: p.dmg || 4, kb: 0, stun: 0.3, minor: true }); }
+      return true;
+    } });
+    G.SFX.play('rumble', 0.7);
+  };
   // canhonaço: gira no lugar acumulando força e sai disparado como uma bala de canhão
   A.xcCannon = (c, p) => {
     const wind = p.wind || 0.4; c._xcRollUntil = G.W.time + wind + 1.0; c._xcSpin = 30;
@@ -818,7 +1067,7 @@
       if (!alive(c) || c.state !== 'move') return;
       FX.flash(c.pos.clone().setY(1), 0xffe27a, 2.2, 0.15); G.SFX.play('boom', 0.5); say(c.pos.clone().setY(c.pos.y + 2.6), 'CANHONAÇO');
       A.oDash(c, { kind: 'ball', to: 'target', dist: p.dist || 14, spd: p.spd || 34, dmg: p.dmg || 28, kb: p.kb || 16, up: p.up || 5, heavy: true, r: 1.6, ball: true,
-        endNova: { kind: 'quake', r: 2.4, dmg: p.boom || 12, kb: 8, up: 5 }, onEnd: (f) => { f._xcRollUntil = G.W.time + 0.15; } });
+        endNova: { kind: 'ball', r: 2.2, dmg: p.boom || 12, kb: 8, up: 3 }, onEnd: (f) => { f._xcRollUntil = G.W.time + 0.3; } });
     }, c);
   };
   // fliperama: quica entre os inimigos como uma bola de fliperama e termina com uma pancada no chão
@@ -828,9 +1077,10 @@
     const go = () => {
       if (!alive(c) || c.state !== 'move') { c._xcRollUntil = 0; return; }
       if (n-- <= 0) {
-        c._xcRollUntil = G.W.time + 0.25;
-        nova(c, c.pos.clone(), { kind: 'quake', r: p.r || 4.5, dmg: p.final || 26, kb: 10, up: 9 });
-        say(c.pos.clone().setY(c.pos.y + 2.8), 'TILT!'); return;
+        // última bola: sobe, pega impulso e cai em cheio no alvo
+        A.oDash(c, { kind: 'ball', to: 'target', dist: p.dist || 9, spd: 26, lift: 2.2, dmg: p.final || 24, kb: 15, up: 7, heavy: true, r: 1.7, ball: true,
+          onEnd: (f) => { f._xcRollUntil = G.W.time + 0.2; FX.flash(f.pos.clone().setY(1), 0xffe23a, 3, 0.2); FX.shake(0.35); say(f.pos.clone().setY(f.pos.y + 2.8), 'TILT!'); } });
+        return;
       }
       A.oDash(c, { kind: 'ball', to: 'behind', dist: p.dist || 9, spd: p.spd || 30, dmg: p.dmg || 12, kb: 8, up: 3, r: 1.6, ball: true, back: 0,
         onEnd: (f) => {
@@ -855,7 +1105,7 @@
   {
     const S = 'xcRessoaStance', w = W(S), w2 = W2(S);
     G.OmniReg.add({ key: 'ressoa', n: 'RESSOA', code: '23', icon: '🔊', s: 0.72, armor: 0, spd: 1.1, dur: 25, glow: 0xffffff, hideBen: true, stance: S,
-      build: buildRessoa, tick: (c, dt) => tickRessoa(c, dt),
+      build: buildRessoa, tick: (c, dt) => tickRessoa(c, dt), onEnter: (c) => legScale(c, RLEG), onExit: (c) => legScale(c, 1),
       moves: [
         mv('ox231', 'Grito Sônico', 'atk', 7, 2.5, [0, 8], 'Grita pelo alto-falante do peito: duas ondas sônicas em cone que empurram e atordoam.', w('xcScream', 0.6, 0.78),
           [[0.12, 'xcMouth', { t: 0.5 }], [0.15, 'oCone', { kind: 'sonic', len: 8, ang: 0.5, n: 2, gap: 0.16, dmg: 10, kb: 6, stun: 0.45 }]]),
@@ -863,14 +1113,14 @@
           [[0.14, 'xcClones', { mode: 'rush', n: 2, dmg: 6, kb: 3, life: 3, say: 'DIVIDIR!' }]]),
         mv('ox233', 'Coro de Clones', 'ctl', 10, 6, [0, 16], 'Três clones surgem em volta do alvo e gritam juntos: atordoa e deixa lento.', w('xcConduct', 0.7, 0.85),
           [[0.14, 'xcClones', { mode: 'ring', n: 3, r: 2.3, dmg: 7, kb: 2, stun: 0.6, slow: 1.5, pulses: 1, life: 0.2, stagger: 0.06 }]]),
-        mv('ox234', 'Salto Duplicado', 'mob', 6, 3.5, [0, 14], 'Deixa um clone gritando no lugar e salta sobre o alvo com uma onda sônica ao cair.', w('aLeap', 0.8, 0.95),
-          [[0.1, 'xcClones', { mode: 'twin', n: 1, dmg: 8, r: 2.4, pulses: 1, gap: 0.3 }], [0.14, 'oLeap', { kind: 'sonic', vy: 11, fwd: 11, slam: { kind: 'sonic', r: 2.6, dmg: 16, kb: 7, up: 5 } }]], { noLock: true }),
+        mv('ox234', 'Troca de Lugar', 'mob', 6, 3.5, [0, 18], 'Um clone dispara até perto do alvo e os dois trocam de lugar num estalo sônico: o Ressoa aparece lá (atordoando quem estiver perto) e o clone fica para trás como isca.', [[0, S], [0.1, 'xcSplit', 'snap'], [0.3, 'xcSplit'], [0.45, 'xcConduct', 'snap'], [0.7, 'xcConduct'], [0.85, S, 'sine']],
+          [[0.12, 'xcSwap', { dist: 11, runT: 0.32, dmg: 10, r: 2.2, decoy: 1.0 }]]),
         mv('ox235', 'Muralha de Clones', 'def', 7, 6, [0, 30], 'Três clones de braços dados viram uma muralha à frente (bloqueia golpes e tiros) e empurram quem está perto.', w('xcSplit', 0.5, 0.65),
           [[0.15, 'xcCloneWall', { dist: 1.7, w: 3.0, hp: 200, life: 4, dmg: 8, kb: 11 }]]),
         mv('ox236', 'Ressonância', 'ctl', 9, 5.5, [0, 4], 'Vibra numa frequência que fica dentro de quem é atingido: dano em pulsos e lentidão por 3s.', w('xcChestBlast', 0.5, 0.65),
           [[0.12, 'xcMouth', { t: 0.45 }], [0.16, 'xcResonance', { r: 4, dmg: 10, kb: 4, dur: 3, tick: 4 }]]),
-        mv('ox237', 'Bate-Estaca', 'atk', 9, 4, [0, 14], 'Três clones despencam do alto em cima do alvo, um atrás do outro; o último prende no chão.', [[0, S], [0.12, 'aArmsUp', 'io'], [0.35, 'xcPound', 'snap'], [0.7, 'xcPound'], [0.85, S, 'sine']],
-          [[0.15, 'xcClones', { mode: 'drop', n: 3, stagger: 0.2, dmg: 10, root: 0.8 }], [0.36, 'oNova', { kind: 'sonic', r: 2, dmg: 6, kb: 6, up: 2 }]]),
+        mv('ox237', 'Pilha de Clones', 'atk', 9, 4, [0, 12], 'Três clones pulam do Ressoa num arco, um atrás do outro, e caem em cima do alvo; o último prende no chão.', [[0, S], [0.1, 'xcSplit', 'snap'], [0.3, 'xcConduct', 'io'], [0.9, 'xcConduct'], [1.05, S, 'sine']],
+          [[0.14, 'xcClones', { mode: 'drop', n: 3, stagger: 0.18, dmg: 10, root: 0.8, airT: 0.55 }]]),
         mv('ox238', 'Uníssono', 'sup', 60, 20, [0, 18], 'SUPREMA: seis clones cercam o alvo e gritam em uníssono três vezes; o último grito arremessa longe.', [[0, S], [0.12, 'xcSplit', 'snap'], [0.4, 'xcSplit'], [0.55, 'xcConduct', 'snap'], [1.6, 'xcConduct'], [1.8, S, 'sine']],
           [[0.15, 'xcClones', { mode: 'ring', n: 6, r: 2.5, dmg: 13, kb: 1, stun: 0.6, pulses: 3, gap: 0.38, life: 0.2, stagger: 0.04, areaHit: 3, lastP: { dmg: 34, kb: 15, up: 8, heavy: true }, say: 'UNÍSSONO!' }], [0.5, 'xcMouth', { t: 1.2 }]]),
       ] });
@@ -892,8 +1142,8 @@
           [[0.28, 'xcDiscCage', { dur: 2, tick: 4, dmg: 18 }]]),
         mv('ox245', 'Eco Supremo', 'ctl', 9, 5, [0, 16], 'Uma onda em volta de si que ecoa duas vezes onde o alvo estava, atordoando de novo.', w('xcChestBlast', 0.5, 0.65),
           [[0.12, 'xcMouth', { t: 0.4 }], [0.16, 'xcEco', { r: 3.5, dmg: 12, n: 2, gap: 0.35, r2: 2.6, dmg2: 10 }]]),
-        mv('ox246', 'Voo de Disco', 'mob', 5, 3, [0, 16], 'Sobe num disco grande e voa por cima do alvo, batendo de passagem.', w('oFly', 0.65, 0.8),
-          [[0.14, 'xcDiscRide', { dist: 11, spd: 22, lift: 1.2, dmg: 14, kb: 6, inv: 0.3 }]], { noLock: true }),
+        mv('ox246', 'Disco Âncora', 'mob', 5, 3, [0, 18], 'Arremessa um disco que crava no chão perto do alvo e se puxa até ele pelo cabo sônico, atropelando quem estiver no caminho.', [[0, S], [0.1, 'xcDiscLoad', 'io'], [0.26, 'xcDiscThrow', 'snap'], [0.48, 'xcPull', 'io'], [0.95, 'xcPull'], [1.1, S, 'sine']],
+          [[0.26, 'xcAnchor', { dist: 12, fly: 0.22, spd: 30, dmg: 8, dmg2: 10, r: 2.2 }]], { noLock: true }),
         mv('ox247', 'Quebra-Escudo', 'atk', 8, 4, [0, 14], 'Uma frequência que estilhaça escudos e armaduras, não pode ser bloqueada e deixa o alvo vulnerável (+20% de dano) por 4s.', w('aPalmR', 0.5, 0.65),
           [[0.12, 'xcMouth', { t: 0.35 }], [0.18, 'xcShieldBreak', { range: 14, dmg: 18, kb: 6, weak: 4 }]]),
         mv('ox248', 'Orquestra Final', 'sup', 60, 20, [0, 22], 'SUPREMA: seis discos giram em volta e tocam juntos — quatro rajadas em todos os inimigos e um acorde final explosivo.', [[0, S], [0.12, 'aArmsUp', 'io'], [0.4, 'oCosmic', 'io'], [2.1, 'oCosmic'], [2.3, 'xcChestBlast', 'snap'], [2.6, S, 'sine']],
@@ -907,22 +1157,22 @@
     G.OmniReg.add({ key: 'saurox', n: 'SAUROX SUPREMO', code: '25', icon: '🦖', s: 1.9, armor: 0.3, spd: 0.85, dur: 15, glow: 0xdcd2b0, hideBen: true, stance: S,
       build: buildSaurox, tick: (c, dt) => tickSaurox(c, dt),
       moves: [
-        mv('ox251', 'Mordida Blindada', 'atk', 8, 3, [0, 7], 'Avança e crava a mandíbula no alvo, sacode e arremessa.', w2('xcBiteLoad', 'xcBite', 0.3, 0.55, 0.72),
-          [[0.28, 'xcBite', { range: 8, reach: 1.15, rad: 1.3, dmg: 24, dmg2: 10, kb: 12, up: 5, dist: 5, spd: 22, say: 'CRUNCH!' }]], { noLock: true }),
+        mv('ox251', 'Martelada Dupla', 'atk', 8, 3, [0, 6], 'Junta os dois punhos acima da cabeça, dá um passo e desce com tudo: o alvo quica no chão.', [[0, S], [0.14, 'xcHammerUp', 'io'], [0.36, 'xcHammerUp'], [0.46, 'xcHammerDown', 'snap'], [0.75, 'xcHammerDown'], [0.92, S, 'sine']],
+          [[0.15, 'xcMouth', { t: 0.3 }], [0.2, 'xcHammer', { range: 7, dist: 4, spd: 16, at: 0.26, dmg: 26, kb: 3, up: 9, rad: 1.5 }]], { noLock: true }),
         mv('ox252', 'Rabo-Martelo', 'atk', 9, 3.5, [0, 5], 'Gira o corpo inteiro: a cauda-martelo varre tudo em volta.', [[0, S], [0.12, 'xcTailSpin', 'io'], [0.55, 'xcTailSpin'], [0.75, S, 'sine']],
           [[0.15, 'xcMouth', { t: 0.2 }], [0.36, 'oNova', { kind: 'punch', r: 4.2, dmg: 26, kb: 14, up: 4 }]], { spin: [[0.12, 0.55, 1]], noLock: true }),
-        mv('ox253', 'Investida do Saurox', 'mob', 6, 3, [0, 16], 'Abaixa a cabeça e atravessa a arena: atropela todos no caminho.', w('xcBite', 0.75, 0.9),
-          [[0.12, 'xcMouth', { t: 0.7 }], [0.15, 'oDash', { kind: 'punch', to: 'behind', dist: 12, spd: 22, r: 2.0, dmg: 24, kb: 15, up: 5 }]], { noLock: true }),
+        mv('ox253', 'Recuo Explosivo', 'mob', 6, 3, [0, 12], 'Atira com as duas mãos-canhão no chão à frente: a explosão acerta quem estiver ali e o coice joga o Saurox para trás num arco.', [[0, S], [0.1, 'xcRecoil', 'snap'], [0.24, 'xcRecoil'], [0.34, 'aLeap', 'out'], [0.72, 'aLeap'], [0.9, S, 'sine']],
+          [[0.22, 'xcRecoil', { dist: 9, t: 0.55, h: 2.2, r: 2.6, dmg: 14, kb: 12 }]], { noLock: true }),
         mv('ox254', 'Rugido Primitivo', 'ctl', 9, 5, [0, 11], 'Um rugido que treme o chão: atordoa por 1s e deixa lento quem está à frente.', w('xcRoar', 0.75, 0.9),
           [[0.12, 'xcMouth', { t: 0.7 }], [0.16, 'oCone', { kind: 'sonic', len: 11, ang: 0.75, dmg: 12, kb: 7, stun: 1.0, slow: 2.5 }]]),
         mv('ox255', 'Pisão Sísmico', 'ctl', 10, 5, [0, 6], 'Ergue a perna e pisa: tremor enorme que joga todos para cima e um anel de rochas.', [[0, S], [0.14, 'xcStompUp', 'io'], [0.42, 'xcStompDown', 'snap'], [0.7, 'xcStompDown'], [0.88, S, 'sine']],
           [[0.42, 'oNova', { kind: 'quake', r: 5.5, dmg: 24, kb: 6, up: 9 }], [0.44, 'oSpikes', { mat: 'rock', ring: true, n: 12, rad: 3.6, w: 1.0, h: 1.5, dmg: 6, up: 4 }]]),
-        mv('ox256', 'Espinhos de Couraça', 'atk', 9, 3.5, [3, 18], 'Arqueia as costas e dispara oito espinhos da couraça que chovem sobre o alvo.', w('xcHunch', 0.65, 0.8),
-          [[0.2, 'xcShellSpikes', { n: 8, gap: 0.05, dmg: 6, spd: 16 }]]),
+        mv('ox256', 'Mãos-Canhão', 'atk', 9, 3.5, [3, 20], 'Os punhos viram canhões: estica os dois braços e dispara oito rajadas de energia, alternando as mãos.', [[0, S], [0.12, 'xcCannonAim', 'io'], [0.22, 'xcCannonR', 'snap'], [0.31, 'xcCannonL', 'snap'], [0.4, 'xcCannonR', 'snap'], [0.49, 'xcCannonL', 'snap'], [0.58, 'xcCannonR', 'snap'], [0.67, 'xcCannonL', 'snap'], [0.76, 'xcCannonR', 'snap'], [0.85, 'xcCannonL', 'snap'], [0.95, 'xcCannonAim', 'io'], [1.1, S, 'sine']],
+          [[0.2, 'xcHandCannon', { n: 8, gap: 0.09, dmg: 6, kb: 3, spd: 30, home: 1.5 }]]),
         mv('ox257', 'Placas Blindadas', 'def', 7, 7, [0, 30], 'Fecha as placas: recebe bem menos dano por 3,5s e quem encosta leva espinhos.', w('eCrossGuard', 0.55, 0.7),
           [[0.16, 'xcPlates', { dur: 3.5, armor: 0.55, reflect: 1, thorn: 6 }]]),
-        mv('ox258', 'Extinção', 'sup', 60, 20, [0, 26], 'SUPREMA: um rugido chama uma chuva de meteoros sobre todos os inimigos e termina com um pisão que racha a arena.', [[0, S], [0.12, 'xcRoar', 'io'], [1.2, 'xcRoar'], [1.4, 'xcStompUp', 'io'], [1.65, 'xcStompDown', 'snap'], [2.0, 'xcStompDown'], [2.2, S, 'sine']],
-          [[0.15, 'xcExtinct', { n: 4, gap: 0.24, dmg: 9, boomDmg: 7 }], [1.66, 'oNova', { kind: 'quake', r: 7, dmg: 30, kb: 12, up: 9 }], [1.68, 'oSpikes', { mat: 'rock', ring: true, n: 14, rad: 5, w: 1.2, h: 1.9, dmg: 6, up: 4 }]]),
+        mv('ox258', 'Extinção', 'sup', 60, 20, [0, 26], 'SUPREMA: ergue as duas mãos-canhão e dispara uma salva para o céu que chove sobre todos os inimigos; fecha com um tiro duplo carregado que explode no alvo.', [[0, S], [0.12, 'xcRoar', 'io'], [0.3, 'xcCannonUp', 'io'], [1.35, 'xcCannonUp'], [1.55, 'xcCannonAim', 'io'], [1.75, 'xcCannonAim'], [1.85, 'xcChestBlast', 'snap'], [2.15, 'xcCannonAim', 'io'], [2.35, S, 'sine']],
+          [[0.1, 'xcMouth', { t: 0.4 }], [0.35, 'xcExtinct', { n: 5, gap: 0.2, dmg: 8, boomDmg: 6 }], [1.8, 'xcBigShot', { dmg: 30, kb: 14, up: 6, boom: 3.2, boomDmg: 14 }]]),
       ] });
   }
 
@@ -942,8 +1192,8 @@
           [[0.15, 'xcFly', { dur: 2.5, keep: true }], [0.4, 'oBomb', { n: 5, gap: 0.14, dmg: 9, boom: 1.6, boomDmg: 8 }]]),
         mv('ox265', 'Ventania das Asas', 'def', 6, 5, [0, 9], 'Bate as quatro asas de uma vez: a ventania empurra todos para longe e rebate projéteis por 1s.', w('xcWings', 0.55, 0.7),
           [[0.15, 'oCone', { kind: 'wind', len: 8, ang: 1.0, n: 2, gap: 0.18, dmg: 6, kb: 12, slow: 1.2 }], [0.15, 'oBuff', { kind: 'wind', reflect: 1, inv: 0.25 }]]),
-        mv('ox266', 'Rasante', 'atk', 8, 3, [0, 14], 'Um voo rasante através do alvo (do alto, desce e volta a subir).', w('dashDive', 0.75, 0.9),
-          [[0.15, 'oDash', { kind: 'bug', to: 'behind', dist: 10, spd: 24, lift: 1.4, dip: true, dmg: 20, kb: 8 }]], { noLock: true }),
+        mv('ox266', 'Nuvem Fedorenta', 'atk', 8, 4, [0, 6], 'Vira o abdômen para a frente e solta um gás fedorento: quem fica na nuvem tosse (dano em pulsos), fica lento e mais frágil.', [[0, S], [0.12, 'xcStink', 'io'], [0.6, 'xcStink'], [0.8, S, 'sine']],
+          [[0.2, 'xcStink', { r: 3.2, dur: 3.5, dmg: 4, tick: 0.45, fwd: 1.2 }]]),
         mv('ox267', 'Chuva de Gosma', 'ctl', 9, 5, [0, 16], 'Uma poça de gosma no alvo prende quem pisar, e bolhas caem do alto.', w('aArmsUp', 0.5, 0.65),
           [[0.16, 'oZone', { kind: 'goo', at: 'target', r: 2.8, dur: 4, tick: 0.5, dmg: 3, slow: true }], [0.26, 'oShot', { kind: 'goo', from: 'above', n: 3, gap: 0.12, spd: 18, size: 0.28, dmg: 8, slow: 2 }]]),
         mv('ox268', 'Enxame', 'sup', 58, 20, [0, 22], 'SUPREMA: solta um enxame de insetos que voa até cada inimigo, pica sem parar por 3s e estoura em gosma.', [[0, S], [0.12, 'xcWings', 'io'], [0.3, 'xcSpit', 'snap'], [1.0, 'xcSpit'], [1.2, S, 'sine']],
@@ -965,10 +1215,10 @@
           [[0.12, 'oDash', { kind: 'claw', to: 'target', dist: 6, spd: 26 }], [0.32, 'oMelee', { kind: 'claw', n: 3, gap: 0.12, dmg: 9, kb: 2, reach: 1.2, rad: 1.2, lastKb: 9, lastDmg: 13 }]], { noLock: true }),
         mv('ox274', 'Eco Ensurdecedor', 'def', 7, 6, [0, 5], 'Um uivo em volta de si empurra todos e rebate projéteis por 1s.', w('xcHowl', 0.5, 0.65),
           [[0.12, 'xcMouth', { t: 0.4 }], [0.16, 'oNova', { kind: 'sonic', r: 4.5, dmg: 10, kb: 14 }], [0.16, 'oBuff', { kind: 'sonic', reflect: 1 }]]),
-        mv('ox275', 'Salto Lunar', 'mob', 5, 3, [0, 15], 'Um salto enorme em arco que cai rasgando o chão com as garras.', w('aLeap', 0.85, 1.0),
-          [[0.14, 'oLeap', { kind: 'claw', vy: 13, fwd: 13, slam: { kind: 'sonic', r: 2.6, dmg: 18, kb: 6, up: 5 } }]], { noLock: true }),
-        mv('ox276', 'Faro do Caçador', 'ctl', 7, 7, [0, 22], 'Fareja a presa: ela fica marcada (+20% de dano recebido e lenta) e o lobo corre 30% mais por 5s.', w('xcSniff', 0.6, 0.75),
-          [[0.2, 'xcHunt', { range: 22, dur: 5, spd: 1.3, weak: 5, slow: 1.5, dmg: 6 }]]),
+        mv('ox275', 'Galope Selvagem', 'mob', 5, 3, [0, 30], 'Cai de quatro patas e dispara em galope (dá para dirigir): bem mais rápido, desvia no começo e derruba quem estiver no caminho.', [[0, S], [0.1, 'xcGallopB', 'io'], [0.25, 'xcGallopA', 'io'], [0.4, 'xcGallopB', 'io'], [0.55, 'xcGallopA', 'io'], [0.7, 'xcGallopB', 'io'], [0.85, 'xcGallopA', 'io'], [1.0, 'xcGallopB', 'io'], [1.15, 'xcGallopA', 'io'], [1.3, 'xcGallopB', 'io'], [1.5, S, 'sine']],
+          [[0.08, 'xcGallop', { dur: 1.35, spd: 15, dmg: 12 }]], { noLock: true, mob: 2.1 }),
+        mv('ox276', 'Faro do Caçador', 'ctl', 7, 7, [0, 22], 'Fareja a presa: ela fica marcada (+20% de dano recebido e lenta) e o lobo fica 15% mais forte por 5s.', w('xcSniff', 0.6, 0.75),
+          [[0.2, 'xcHunt', { range: 22, dur: 5, power: 0.15, weak: 5, slow: 1.5, dmg: 6 }]]),
         mv('ox277', 'Mordida', 'atk', 9, 3.5, [0, 6], 'Pula no pescoço do alvo e morde com o focinho aberto; sacode e joga longe.', w2('xcBiteLoad', 'xcBite', 0.26, 0.5, 0.66),
           [[0.24, 'xcBite', { range: 7, reach: 1.0, rad: 1.1, dmg: 22, dmg2: 9, kb: 10, up: 3, dist: 5.5, spd: 24, slow: 1.5, say: 'MORDIDA!' }]], { noLock: true }),
         mv('ox278', 'Uivo da Lua Cheia', 'sup', 60, 20, [0, 10], 'SUPREMA: a lua cheia surge atrás do lobo e ele uiva três vezes, cada onda maior; depois fica 25% mais forte e se cura um pouco.', [[0, S], [0.14, 'xcSniff', 'io'], [0.45, 'xcHowl', 'snap'], [1.75, 'xcHowl'], [2.0, S, 'sine']],
@@ -982,7 +1232,7 @@
     const ball = (t) => [[0, S], [0.1, 'tuck', 'io'], [t - 0.15, 'tuck'], [t, S, 'sine']];
     G.OmniReg.add({ key: 'couraca', n: 'COURAÇA', code: '28', icon: '🛡️', s: 1.2, armor: 0.2, spd: 0.95, dur: 25, glow: 0xf2c41a, hideBen: true, stance: S,
       build: buildCouraca, tick: (c, dt) => tickCouraca(c, dt),
-      onEnter: (c) => { c._xcRollUntil = 0; if (c._xcBall) tickCouraca(c, 0); }, onExit: (c) => { c._xcRollUntil = 0; },
+      onEnter: (c) => { c._xcRollUntil = 0; c._xcTopUntil = 0; legScale(c, ALEG); }, onExit: (c) => { c._xcRollUntil = 0; c._xcTopUntil = 0; legScale(c, 1); },
       moves: [
         mv('ox281', 'Rolada', 'mob', 5, 2.5, [0, 14], 'Se fecha numa bola e atravessa o alvo rolando.', ball(0.85),
           [[0.12, 'xcRollOn', { t: 0.7 }], [0.14, 'oDash', { kind: 'ball', to: 'behind', dist: 11, spd: 22, dmg: 18, kb: 10, up: 3, ball: true, r: 1.5, inv: 0.2 }]], { noLock: true }),
@@ -990,15 +1240,15 @@
           [[0.12, 'xcRollOn', { t: 1.75 }], [0.14, 'oBounce', { kind: 'ball', n: 3, dist: 9, spd: 24, dmg: 15, kb: 8, up: 3, r: 1.5 }]], { noLock: true }),
         mv('ox283', 'Casca Blindada', 'def', 5, 5, [0, 30], 'Fecha a casca: recebe só 25% do dano por 1,5s.', ball(1.0),
           [[0.12, 'xcRollOn', { t: 1.5, spin: 0.01 }], [0.12, 'oBuff', { kind: 'ball', dur: 1.5 }], [0.12, 'xcArmor', { val: 0.75, dur: 1.5, text: 'CASCA FECHADA' }]]),
-        mv('ox284', 'Bola Demolidora', 'ctl', 10, 5, [0, 12], 'Pula bem alto fechado na casca e cai como bola de demolição: tremor em volta.', ball(0.95),
-          [[0.12, 'xcRollOn', { t: 0.85 }], [0.14, 'oLeap', { kind: 'ball', ball: true, vy: 13, fwd: 12, slam: { kind: 'quake', r: 4, dmg: 26, kb: 6, up: 9 } }]], { noLock: true }),
+        mv('ox284', 'Pião', 'ctl', 10, 5, [0, 8], 'Fica em pé como um pião e gira tão rápido que o redemoinho puxa todos num raio de 6 m para perto, batendo em quem encosta; no fim arremessa.', ball(1.75),
+          [[0.12, 'xcTop', { dur: 1.4, r: 6, pull: 6, dmg: 4, final: 14 }]]),
         mv('ox285', 'Bumerangue', 'atk', 9, 4, [0, 14], 'Rola através de todos e volta como um bumerangue.', ball(1.7),
           [[0.12, 'xcRollOn', { t: 1.55 }], [0.14, 'oDash', { kind: 'ball', to: 'behind', dist: 11, spd: 22, dmg: 16, kb: 6, up: 2, ball: true, r: 1.5, back: 1 }]], { noLock: true }),
         mv('ox286', 'Casca Rebatedora', 'ctl', 7, 6, [0, 4], 'Gira fechado na casca: empurra quem está perto, rebate tiros e recebe metade do dano por 1,6s.', ball(1.0),
           [[0.12, 'xcRollOn', { t: 1.6, spin: 25 }], [0.12, 'oBuff', { kind: 'ball', reflect: 1.6 }], [0.12, 'xcArmor', { val: 0.5, dur: 1.6 }], [0.16, 'oNova', { kind: 'punch', r: 2.8, dmg: 12, kb: 13, up: 2 }]]),
         mv('ox287', 'Canhonaço', 'atk', 10, 4, [3, 16], 'Gira no lugar acumulando força e sai disparado como bala de canhão; explode no impacto.', ball(1.35),
           [[0.12, 'xcCannon', { wind: 0.4, dist: 14, spd: 34, dmg: 26, kb: 16, up: 5, boom: 12 }]], { noLock: true }),
-        mv('ox288', 'Fliperama', 'sup', 58, 20, [0, 16], 'SUPREMA: quica seis vezes entre os inimigos como bola de fliperama, cada vez mais rápido, e termina com uma pancada no chão.', ball(3.4),
+        mv('ox288', 'Fliperama', 'sup', 58, 20, [0, 16], 'SUPREMA: quica seis vezes entre os inimigos como bola de fliperama e termina com uma última bola que sobe e cai em cheio no alvo.', ball(3.4),
           [[0.12, 'xcPinball', { n: 6, dist: 9, spd: 30, dmg: 10, final: 24, r: 4.5 }]], { noLock: true }),
       ] });
   }
