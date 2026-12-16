@@ -15,7 +15,7 @@
     weather: ['c01', 'c03', 'c11', 'c08', 'c26', 'c25', 'c41', 'c45'],
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
-    omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
+    omni: ['oxd1', 'oxd2', 'oxd3', 'oxd4', 'oxd5', 'oxd6', 'oxd7', 'oxd8'],
     rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'],
     papel: ['pa01', 'pa02', 'pa03', 'pa04', 'pa05', 'pa30', 'pa06', 'pa47'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
@@ -60,7 +60,7 @@
       document.querySelectorAll('.elcard').forEach((b) => (b.onclick = () => { if (this.p2Step) return this.pickP2(b.dataset.el); this.pEl = b.dataset.el; G.SFX.play('ui'); this.openDeck(false); }));
       $('#selBack').onclick = () => this.show('menu');
       document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => { this.filter = b.dataset.f; this.renderCards(); }));
-      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview(G.MOVELIST[this.bookEl][0].id, true); }));
+      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview((G.MOVELIST[this.bookEl].find((m) => !m.hide) || G.MOVELIST[this.bookEl][0]).id, true); }));
       $('#dkRandom').onclick = () => { this.deck = G.AI.deckFor(this.pEl); this.renderCards(); };
       $('#dkRec').onclick = () => { this.deck = REC[this.pEl].slice(); this.renderCards(); };
       $('#dkClear').onclick = () => { this.deck = []; this.renderCards(); };
@@ -152,6 +152,7 @@
       $('#pl1').className = 'pl ' + this.pEl; $('#pl2').className = 'pl r ' + this.eEl;
       G.P1.deck = me.deck.slice();
       G.P2.deck = him.deck.filter((id) => G.MOVES[id]).slice(0, 8);
+      for (const f of [G.P1, G.P2]) if (f.el === 'omni' && G.OmniReg) f.deck = G.OmniReg.DIAL_IDS.slice();
       G.P1.name = 'Você (' + ELN[this.pEl] + ')';
       G.P2.name = 'Amigo (' + ELN[this.eEl] + ')';
       $('#n1').textContent = G.P1.name; $('#n2').textContent = G.P2.name;
@@ -239,25 +240,26 @@
     openDeck(book) {
       this.bookMode = book;
       const el = book ? this.bookEl : this.pEl;
-      if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); }
+      if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); if (el === 'omni' && G.OmniReg) this.deck = G.OmniReg.DIAL_IDS.slice(); }
       this.rebuild(el, el === 'earth' ? 'air' : 'earth', true);
       $('#deck').classList.toggle('book', book);
-      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + `Monte seu deck de ${ELN[el]} (8 dobras)`;
+      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta faça o código de dois toques (setas no teclado, △ ✕ □ ○ no controle) para virar o alien; os 8 golpes dele entram no lugar. R volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
       document.querySelectorAll('.btab').forEach((b) => b.classList.toggle('on', b.dataset.el === el));
       G.mode = 'preview'; G.Cam.mode = 'preview';
       this.show('deck');
       this.previewId = null; this.previewT = 0.5;
       this.renderCards();
-      this.preview(this.deck[0] || G.MOVELIST[el][0].id, true);
+      this.preview((G.MOVES[this.deck[0]] && !G.MOVES[this.deck[0]].hide && this.deck[0]) || (G.MOVELIST[el].find((m) => !m.hide) || G.MOVELIST[el][0]).id, true);
     },
     curEl() { return this.bookMode ? this.bookEl : this.pEl; },
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
+      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS, omni: G.OMNI_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
       document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = (b.dataset.el || 'earth') === el ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {
+        if (m.hide) return;
         if (this.filter !== 'all' && m.type !== this.filter && m.sub !== this.filter) return;
         const c = document.createElement('div');
         const inDeck = this.deck.includes(m.id);
@@ -266,7 +268,7 @@
         c.onmouseenter = () => this.preview(m.id);
         c.onclick = () => {
           this.preview(m.id, true);
-          if (this.bookMode) return;
+          if (this.bookMode || el === 'omni') return;
           const i = this.deck.indexOf(m.id);
           if (i >= 0) this.deck.splice(i, 1);
           else if (this.deck.length < 8) this.deck.push(m.id);
@@ -406,6 +408,7 @@
       $('#pl1').className = 'pl ' + this.pEl; $('#pl2').className = 'pl r ' + this.eEl;
       G.P1.deck = this.deck.slice();
       G.P2.deck = this.local2 && this.p2Deck && this.p2Deck.length === 8 ? this.p2Deck.slice() : G.AI.deckFor(this.eEl);
+      for (const f of [G.P1, G.P2]) if (f.el === 'omni' && G.OmniReg) f.deck = G.OmniReg.DIAL_IDS.slice(); // Relógio: começa no mostrador
       G.P1.name = 'Você (' + ELN[this.pEl] + ')';
       G.P2.name = G.AI.LV[G.AI.diff].name + ' do ' + ELN[this.eEl];
       if (this.local2) { // 2 jogadores no mesmo PC: o lutador 2 é do controle, não da IA
@@ -534,6 +537,7 @@
       }
     },
     frame(rdt) {
+      if (G.OmniReg) G.OmniReg.hud(G.P1);
       if (this.local2 && G.Pad) this.padMenus();
       // aviso do controle (2 jogadores): mostra se o navegador está vendo o controle e quais botões estão apertados
       if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15;

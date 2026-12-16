@@ -115,6 +115,7 @@
       const now = (g.timestamp > 0 ? g.timestamp : performance.now()) / 1000; // hora exata do toque no controle
       for (const i in DIRS) if (down(+i)) {
         const d = DIRS[i];
+        if (G.OmniReg && G.OmniReg.dialing(f)) { if (+i < 4) G.OmniReg.dialDir(f, d); continue; } // Relógio: só △ ✕ □ ○ digitam o código
         G.Gesture.armFx(f, d, fw, r);
         const gs = this.press(d, now, f.deck);
         if (gs) { inp.cast = gs.slot; inp.perfect = gs.perfect; }

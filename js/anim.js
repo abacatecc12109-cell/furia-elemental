@@ -44,7 +44,7 @@
   function loco(A, L, dt) {
     if (A.style === 'web' && G.twLoco) return G.twLoco(A, L, dt); // aranha: guarda viva, corrida com braços para trás, pulos e pousos (teia-anim.js)
     const earth = A.style === 'earth';
-    const p = P.clone(G.getPose({ earth: 'eStance', air: 'aStance', fire: 'fStance', water: 'wStance', smoke: 'sStance', star: 'tStance', stand: 'tStand', web: 'xStance', lapse: 'kStance', umbra: 'uStance', heaven: 'hStance', weather: 'wxStance', causa: 'cxStance', volt: 'vStance', rubber: 'rbStance', arqueiro: 'arStance', papel: 'paStance' }[A.style] || 'aStance'));
+    const p = P.clone(G.getPose(A.oxStance || { earth: 'eStance', air: 'aStance', fire: 'fStance', water: 'wStance', smoke: 'sStance', star: 'tStance', stand: 'tStand', web: 'xStance', lapse: 'kStance', umbra: 'uStance', heaven: 'hStance', weather: 'wxStance', causa: 'cxStance', volt: 'vStance', rubber: 'rbStance', arqueiro: 'arStance', papel: 'paStance' }[A.style] || 'aStance'));
     const t = A.t;
     // respiração
     const br = Math.sin(t * (earth ? 2.0 : 2.6));
