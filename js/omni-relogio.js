@@ -113,6 +113,7 @@
     if (def.hideBen) hideBody(c, true);
     showParts(c, def, true);
     c.deck = def.ids.slice();
+    s.spd = def.spd || 1; if (c.anim) c.anim.oxStance = def.stance && G.POSE[def.stance] ? def.stance : null;
     if (def.onEnter) try { def.onEnter(c); } catch (e) { console.warn(e); }
     if (!c.buffs.oxForm) c.buffs.oxForm = { t: 9999, tick: formTick, end: (f) => revert(f, { quiet: true, noCool: true }) };
     if (!o.quiet) {
@@ -134,7 +135,7 @@
     const def = REG[s.k];
     exitForm(c, false);
     hideBody(c, false);
-    s.k = null; s.t = 0;
+    s.k = null; s.t = 0; s.spd = 1; if (c.anim) c.anim.oxStance = null;
     c.rig.root.scale.setScalar(s.s0 || 1);
     c.deck = s.dial || DIAL_IDS.slice();
     if (!o.noCool) s.cool = o.cool != null ? o.cool : def && def.cool != null ? def.cool : 6;
@@ -153,7 +154,6 @@
     if (s.t <= 0 && c.state !== 'move') { revert(c, {}); return; }
     const want = (s.s0 || 1) * def.s, sc = c.rig.root.scale.x;
     if (Math.abs(sc - want) > 0.002) c.rig.root.scale.setScalar(G.damp(sc, want, 12, dt));
-    if (def.spd && def.spd !== 1) c.buffs.speed = { t: 0.2, mult: def.spd };
     if (def.hideBen && (s.hidT -= dt) <= 0) { s.hidT = 0.3; hideBody(c, true); }
     if (def.tick) try { def.tick(c, dt, c._oxP[def.key]); } catch (e) { if (!def._warned) { def._warned = true; console.warn('tick ' + def.key, e); } }
     // relógio piscando no peito: vai voltar
@@ -201,6 +201,8 @@
     }
     return upd0.apply(this, arguments);
   };
+  const reset0 = F.reset;
+  F.reset = function () { const r = reset0.apply(this, arguments); if (this._ox) { this._ox.cool = 0; this._ox.buf = ''; this._ox.bufT = 0; } return r; };
   const net0 = F.netAct;
   F.netAct = function (k, d) {
     if (k === 'ox') { if (d.k) transform(this, d.k, { net: true }); else revert(this, { manual: true, cool: 3, net: true }); return; }
