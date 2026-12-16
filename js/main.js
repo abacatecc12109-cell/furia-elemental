@@ -211,6 +211,7 @@
     if ((pressed['shift'] && !stK) || pressed['l']) inp.dodge = true;
     inp.block = !!(keys['k'] || keys['mouse2']);
     if (pressed['j'] || pressed['mouse0']) inp.atk = true;
+    if (pressed['r'] && p._ox && p._ox.k) inp.oxRevert = true; // Relógio: R destransforma
     for (let i = 1; i <= 8; i++) if (pressed[String(i)]) { inp.cast = i - 1; inp.perfect = false; }
     p.castHold = false; for (let i = 1; i <= 8; i++) if (keys[String(i)]) p.castHold = true; // segurar o número estica golpes com "hold"
     if (keys['q']) Cam.yawOff += 0.03; if (keys['e']) Cam.yawOff -= 0.03;
@@ -219,6 +220,7 @@
 
   // ---------------- Boot ----------------
   G.boot = () => {
+    if (G.OmniReg) G.OmniReg.aiHook(); // Relógio: IA digita códigos e o deck da IA é o mostrador
     // sem placa de vídeo (renderização por software, ex.: navegador embutido): o antisserrilhado custa ~35% do quadro, então sai
     let soft = false;
     try {
