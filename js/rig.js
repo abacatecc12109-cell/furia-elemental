@@ -185,10 +185,8 @@
       star: () => ({ robe: [shell(torso, (p) => (body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.26)) && !vcut(Y.chest - 0.04, 0.02)(p), 0.017), ...sleeves(true, 0.012),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.knee - 0.14 && p.y < Y.waist, (p) => 0.05 + 0.03 * clamp01((Y.knee - p.y + 0.1) / 0.3)))],
         pants: pants(0.012), trim: [belt(0.028, 0.034)] }),
-      // Teia: macacão inteiro e justo — torso, mangas até o pulso e botas vermelhas, calça azul, faixas azuis nas laterais do tronco
-      web: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.3), 0.012), ...sleeves(true, 0.004),
-        ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'shin' + s, 'foot' + s) && p.y < Y.knee - 0.1, 0.02))],
-        pants: pants(0.006), trim: [shell(torso, (p) => body(p) && Math.abs(p.x) > 0.125 && p.y < Y.chest + 0.08, 0.02)] }),
+      // Teia: o traje é pintado no próprio corpo (webSuit); só a máscara alisada por cima da cabeça
+      web: () => ({ robe: [], pants: [], trim: [], mask: [webMask(geo.head[lv])] }),
       // stand: peito nu, calção justo, faixa na cintura e caneleiras
       stand: () => ({ robe: [], pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.012),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s) && p.y > Y.knee + 0.05, 0.012))], trim: [belt(0.045, 0.03), ...wraps(0.1)] }),
@@ -449,6 +447,220 @@
     const bk = new T.Object3D(); bk.position.set(0, Y.waist - 1.0 - 0.02, -Y.frontZ + 0.02); j.hips.add(bk); bk.add(sh(new T.Mesh(rag('rb', 0.3, 0.66, 3, -1), M.robe))); rig.apronB = bk;
     const ft = new T.Object3D(); ft.position.set(0.055, Y.waist - 1.0 - 0.02, Y.frontZ - 0.012); j.hips.add(ft); ft.add(sh(new T.Mesh(rag('rf', 0.17, 0.42, 2, 1), M.robe))); rig.apronF = ft;
   }
+  // ---------- teia: traje de malha com linhas de teia em relevo ----------
+  // O desenho do traje (painéis, botas, contornos e a teia) é pintado num shader a partir da posição de montagem do corpo,
+  // então as bordas ficam lisas e acompanham o corpo. A teia vem de uma célula desenhada em canvas (fio radial + arco caído),
+  // repetida em coordenadas polares (cabeça e peito) ou cilíndricas (braços e pernas), e vira relevo pela derivada da altura.
+  const WEBC = () => G.BODY._web || (G.BODY._web = {});
+  function webTile() {
+    const C = WEBC(); if (C.tile) return C.tile;
+    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, N, N); x.lineCap = 'round';
+    // relevo arredondado: traços largos e fracos por baixo de traços finos e fortes
+    const ridge = (draw, ch) => { for (const [w, a] of [[22, 0.18], [14, 0.4], [8, 0.75], [4, 1]]) { x.strokeStyle = ch === 'r' ? `rgba(255,0,0,${a})` : `rgba(0,255,0,${a})`; x.lineWidth = w; draw(); } };
+    x.globalCompositeOperation = 'lighter';
+    ridge(() => { for (const ox of [0, N]) { x.beginPath(); x.moveTo(ox, -10); x.lineTo(ox, N + 10); x.stroke(); } }, 'r'); // fio radial
+    ridge(() => { for (const oy of [0, N]) { x.beginPath(); x.moveTo(-4, oy); x.quadraticCurveTo(N / 2, oy + N * 0.62, N + 4, oy); x.stroke(); } }, 'g'); // arco caído
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; t.colorSpace = T.NoColorSpace;
+    return (C.tile = t);
+  }
+  function webSuit(m, rig) {
+    const o = rig.o, red = rig.mats.skin.color, blue = rig.clothMats.trim.color, leg = rig.mats.shorts.color;
+    const lineC = new T.Color(o.line != null ? o.line : new T.Color(o.skin).getHSL({}).l < 0.15 ? 0x5c5c6a : new T.Color(o.skin).multiplyScalar(0.16).getHex());
+    m.roughness = 0.62;
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { uWeb: { value: webTile() }, uRed: { value: red }, uBlue: { value: blue }, uLeg: { value: leg }, uLine: { value: lineC } });
+      sh.vertexShader = 'varying vec3 vBp; varying vec4 vRw;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vBp = position;
+        #ifdef USE_SKINNING
+          vRw = vec4(0.);
+          for (int k = 0; k < 4; k++) { float b = skinIndex[k], w = skinWeight[k];
+            if (b > 2.5 && b < 4.5) vRw.x += w; else if (b < 2.5) vRw.y += w; else if (b < 10.5) vRw.z += w; else vRw.w += w; }
+        #else
+          vRw = vec4(0., 1., 0., 0.);
+        #endif`);
+      sh.fragmentShader = `varying vec3 vBp; varying vec4 vRw; uniform sampler2D uWeb; uniform vec3 uRed, uBlue, uLeg, uLine; float wH = 0.;
+        vec2 webS(float a, float r, float N, float S) { // célula da teia: a ângulo, r distância ao centro
+          vec2 uv = vec2(a * N / 6.28318, r / S), uv2 = vec2(fract(a / 6.28318 + .5) * N, uv.y);
+          vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dFdx(uv2), dy2 = dFdy(uv2);
+          if (abs(dx2.x) < abs(dx.x)) dx.x = dx2.x; if (abs(dy2.x) < abs(dy.x)) dy.x = dy2.x;
+          return textureGrad(uWeb, uv, dx, dy).rg; }
+        float pipe(float f) { return 1. - smoothstep(.0022, .0022 + fwidth(f) * 1.2, abs(f)); }
+        ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec3 p = vBp; float rk = 1., pp = 0.; vec2 w = vec2(0.); vec3 base = uRed;
+          float mr = max(max(vRw.x, vRw.y), max(vRw.z, vRw.w));
+          if (vRw.x >= mr) { // cabeça: teia saindo do meio do rosto
+            vec3 d = p - vec3(0., 1.8, -.02), n = normalize(d); float ph = acos(clamp(n.z, -1., 1.));
+            w = webS(atan(d.y, d.x), ph + .06, 16., .2); w.r *= smoothstep(.1, .32, ph);
+          } else if (vRw.y >= mr) { // tronco: teia do peito e das costas, painéis laterais e calção
+            float s = p.z < 0. ? -1. : 1.; vec3 d = p - vec3(0., 1.36, 0.), n = normalize(d); float ph = acos(clamp(abs(n.z), -1., 1.));
+            w = webS(atan(d.y, d.x * s), ph + .05, 20., .17); w.r *= smoothstep(.1, .3, ph);
+            float th = atan(abs(p.x), p.z), hw = mix(.78, .26, smoothstep(1.1, 1.42, p.y)) - .6 * smoothstep(1.42, 1.5, p.y);
+            float fp = (hw - abs(th - 1.62)) * .13; // > 0 dentro do painel
+            float yb = 1.035 - .055 * (1. - smoothstep(0., .9, th)) - .02 * smoothstep(2.2, 3.1, th), fb = (yb - p.y);
+            float fl = max(fp, fb);
+            rk = 1. - smoothstep(-fwidth(fl), fwidth(fl), fl); pp = max(pipe(fp) * step(fb, 0.), pipe(fb));
+            base = fb > 0. ? uLeg : uBlue;
+          } else if (vRw.z >= mr) { // braços: fios ao longo do braço, faixa interna e contorno da luva
+            float sd = p.x < 0. ? -1. : 1., a = atan(p.z, (p.x - .24 * sd) * sd);
+            w = webS(a, 1.62 - p.y, 10., .075);
+            float hw = .95 * smoothstep(1.16, 1.36, p.y) * (1. - smoothstep(1.5, 1.58, p.y)), fp = (hw - (3.14159 - abs(a))) * .028;
+            rk = 1. - smoothstep(-fwidth(fp), fwidth(fp), fp); pp = pipe(fp) * step(.01, hw);
+            float yg = .985 + .03 * (1. - smoothstep(0., 1.4, abs(a))); pp = max(pp, pipe(p.y - yg)); base = uBlue;
+          } else { // pernas: calça e bota com bico na canela
+            float sd = p.x < 0. ? -1. : 1., a = atan(p.z, (p.x - .1 * sd) * sd);
+            w = webS(a, 1. - p.y, 10., .07);
+            float yk = .4 + .09 * (1. - smoothstep(0., 1.2, abs(a - 1.5708))), fk = p.y - yk;
+            rk = 1. - smoothstep(-fwidth(fk), fwidth(fk), fk); pp = pipe(fk); base = uLeg;
+          }
+          vec3 col = mix(base, uRed, rk);
+          float h = max(w.r, w.g) * rk;
+          col = mix(col, uLine, smoothstep(.25, .85, h));
+          col = mix(col, vec3(.015), pp);
+          diffuseColor.rgb = col; wH = max(h * .7, pp * .9);
+        }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .38, clamp(wH * 1.3, 0., 1.));')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(wH), hy = dFdy(wH);
+          vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2) * .0045); }`);
+    };
+    m.customProgramCacheKey = () => 'teia-traje';
+    return m;
+  }
+  // máscara: a cabeça alisada (Taubin) e empurrada para fora, cobrindo nariz e boca como o tecido cobriria
+  function webMask(src) {
+    const C = WEBC(), ck = 'mask' + src.uuid; if (C[ck]) return C[ck];
+    const P = src.attributes.position, N = src.attributes.normal, n = P.count, I = src.index.array, rep = new Int32Array(n), seen = new Map();
+    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 2e4) + ',' + Math.round(P.getY(i) * 2e4) + ',' + Math.round(P.getZ(i) * 2e4); if (!seen.has(k)) seen.set(k, i); rep[i] = seen.get(k); }
+    const nb = new Map(); const link = (a, b) => { a = rep[a]; b = rep[b]; if (a === b) return; if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(b); };
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { link(I[t + e], I[t + (e + 1) % 3]); link(I[t + (e + 1) % 3], I[t + e]); }
+    let X = Float32Array.from(P.array);
+    for (let it = 0; it < 14; it++) {
+      const k = it % 2 ? -0.53 : 0.5, Y2 = Float32Array.from(X);
+      for (const [a, s] of nb) { let sx = 0, sy = 0, sz = 0; for (const b of s) { sx += X[b * 3]; sy += X[b * 3 + 1]; sz += X[b * 3 + 2]; } const c = s.size; Y2[a * 3] += k * (sx / c - X[a * 3]); Y2[a * 3 + 1] += k * (sy / c - X[a * 3 + 1]); Y2[a * 3 + 2] += k * (sz / c - X[a * 3 + 2]); }
+      X = Y2;
+    }
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const r = rep[i], nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i);
+      const d = (P.getX(i) - X[r * 3]) * nx + (P.getY(i) - X[r * 3 + 1]) * ny + (P.getZ(i) - X[r * 3 + 2]) * nz, o = Math.max(0, d) + 0.0032;
+      pos[i * 3] = X[r * 3] + nx * o; pos[i * 3 + 1] = X[r * 3 + 1] + ny * o; pos[i * 3 + 2] = X[r * 3 + 2] + nz * o;
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setAttribute('skinIndex', src.attributes.skinIndex); g.setAttribute('skinWeight', src.attributes.skinWeight); g.setIndex(Array.from(I));
+    g.computeVertexNormals(); g.computeBoundingSphere(); g.userData.keep = true;
+    return (C[ck] = g);
+  }
+  // relevo colado no corpo: forma 2D extrudada e projetada na superfície (raio na direção z)
+  function webStick(shapes, surf, box, dir, depth, bevel, ml = 0.005) {
+    // mapa de altura da superfície (rasteriza os triângulos numa grade de 1,5 mm, fica o mais saliente)
+    const P = surf.attributes.position, I = surf.index.array, cs = 0.0015, nx = Math.ceil((box[1] - box[0]) / cs) + 1, ny = Math.ceil((box[3] - box[2]) / cs) + 1, H = new Float32Array(nx * ny).fill(-9);
+    for (let t = 0; t < I.length; t += 3) {
+      const ax = P.getX(I[t]) * dir, ay = P.getY(I[t]), az = P.getZ(I[t]) * dir, bx = P.getX(I[t + 1]) * dir, by = P.getY(I[t + 1]), bz = P.getZ(I[t + 1]) * dir, cx = P.getX(I[t + 2]) * dir, cy = P.getY(I[t + 2]), cz = P.getZ(I[t + 2]) * dir;
+      if (az + bz + cz < 0) continue;
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - box[0]) / cs)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx, cx) - box[0]) / cs)), j0 = Math.max(0, Math.floor((Math.min(ay, by, cy) - box[2]) / cs)), j1 = Math.min(ny - 1, Math.ceil((Math.max(ay, by, cy) - box[2]) / cs));
+      const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(d) < 1e-12) continue;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const x = box[0] + i * cs, y = box[2] + j * cs, u = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, v = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, w = 1 - u - v;
+        if (u < -0.02 || v < -0.02 || w < -0.02) continue;
+        const z = u * az + v * bz + w * cz, k = j * nx + i; if (z > H[k]) H[k] = z;
+      }
+    }
+    for (let it = 0; it < 6; it++) for (let k = 0; k < H.length; k++) if (H[k] < -8) { const i = k % nx, j = (k / nx) | 0; let m = -9; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < nx && jj < ny) m = Math.max(m, H[jj * nx + ii]); } H[k] = m; }
+    const hAt = (x, y) => { const fx = Math.min(nx - 1.001, Math.max(0, (x - box[0]) / cs)), fy = Math.min(ny - 1.001, Math.max(0, (y - box[2]) / cs)), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, h = (a, b) => Math.max(H[b * nx + a], 0); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; };
+    const g0 = new T.ExtrudeGeometry(shapes, { depth, bevelEnabled: !!bevel, bevelThickness: bevel || 0, bevelSize: bevel || 0, bevelSegments: 2, curveSegments: 10 });
+    // tampa dividida em triângulos pequenos para dobrar junto com a superfície
+    const A = g0.attributes.position.array, out = [];
+    const tri = (a, b, c, d) => {
+      const l = Math.max(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), Math.hypot(b[0] - c[0], b[1] - c[1], b[2] - c[2]), Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+      if (l < ml || d > 5) { out.push(...a, ...b, ...c); return; }
+      const m = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], ab = m(a, b), bc = m(b, c), ca = m(c, a);
+      tri(a, ab, ca, d + 1); tri(ab, b, bc, d + 1); tri(ca, bc, c, d + 1); tri(ab, bc, ca, d + 1);
+    };
+    for (let i = 0; i < A.length; i += 9) tri([A[i], A[i + 1], A[i + 2]], [A[i + 3], A[i + 4], A[i + 5]], [A[i + 6], A[i + 7], A[i + 8]], 0);
+    g0.dispose();
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(out, 3));
+    const Q = g.attributes.position;
+    for (let i = 0; i < Q.count; i++) { const x = Q.getX(i), y = Q.getY(i); Q.setXYZ(i, x * dir, y, dir * (hAt(x, y) + Q.getZ(i) - 0.0015)); }
+    // solda os vértices iguais (normais suaves)
+    const V = Q.array, km = new Map(), pos = [], idx = [];
+    for (let i = 0; i < Q.count; i++) { const k = Math.round(V[i * 3] * 1e5) + ',' + Math.round(V[i * 3 + 1] * 1e5) + ',' + Math.round(V[i * 3 + 2] * 1e5); let v = km.get(k); if (v === undefined) { v = pos.length / 3; km.set(k, v); pos.push(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); } idx.push(v); }
+    const gi = new T.BufferGeometry(); gi.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); gi.setIndex(idx);
+    gi.computeVertexNormals(); g.dispose(); gi.userData.keep = true;
+    return gi;
+  }
+  // contorno 2D a partir de uma lista de pontos (fecha sozinho) e o mesmo contorno afastado para fora
+  const poly = (pts) => new T.Shape(pts.map((p) => new T.Vector2(p[0], p[1])));
+  function grow(pts, d) {
+    const n = pts.length; let A = 0; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; }
+    const sg = A > 0 ? 1 : -1;
+    return pts.map((p, i) => { const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n]; let nx = b[1] - a[1], ny = -(b[0] - a[0]); const l = Math.hypot(nx, ny) || 1; return [p[0] + (nx / l) * d * sg, p[1] + (ny / l) * d * sg]; });
+  }
+  // traço grosso (perna do emblema) virado polígono, com ponta fina
+  function stroke(pts, w) {
+    const L = [], R = [];
+    pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1, ww = w * (1 - 0.55 * (i / (pts.length - 1))); L.push([p[0] + (nx / l) * ww, p[1] + (ny / l) * ww]); R.push([p[0] - (nx / l) * ww, p[1] - (ny / l) * ww]); });
+    const e = pts[pts.length - 1], f = pts[pts.length - 2], dx = e[0] - f[0], dy = e[1] - f[1], l = Math.hypot(dx, dy);
+    return poly([...L, [e[0] + (dx / l) * w * 1.5, e[1] + (dy / l) * w * 1.5], ...R.reverse()]);
+  }
+  // emblema: aranha estilizada de abdômen em gota, pernas angulosas (as da frente mais longas)
+  function emblemShapes(s, cy) {
+    const S = (p) => [p[0] * s, p[1] * s + cy], sh = [];
+    const oval = (cx, cy, rx, ry, n = 18) => poly(Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.2832; return S([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); }));
+    sh.push(oval(0, 0.031, 0.0085, 0.0085), oval(0, 0.014, 0.012, 0.015));
+    sh.push(poly([[0, 0.004], [0.011, -0.006], [0.0125, -0.02], [0.006, -0.042], [0, -0.056], [-0.006, -0.042], [-0.0125, -0.02], [-0.011, -0.006]].map(S)));
+    const legs = [[[0.006, 0.022], [0.03, 0.05], [0.036, 0.083]], [[0.009, 0.017], [0.046, 0.034], [0.062, 0.062]], [[0.009, 0.01], [0.046, 0.0], [0.064, -0.034]], [[0.007, 0.006], [0.032, -0.022], [0.04, -0.064]]];
+    for (const L of legs) for (const sg of [1, -1]) sh.push(stroke(L.map((p) => S([p[0] * sg, p[1]])), 0.0034 * s));
+    return sh;
+  }
+  function webGear(rig, j, Y, sh) {
+    const M = rig.clothMats, o = rig.o, C = WEBC(), geo = rig.geo;
+    const dark = new T.Color(o.skin).getHSL({}).l < 0.15;
+    webSuit(rig.mats.skin, rig); webSuit(rig.mats.shorts, rig);
+    M.mask = rig.mats.skin;
+    // segura os materiais de painel e calça na árvore (a troca de traje recolore pelo material)
+    const hold = new T.Mesh(new T.BufferGeometry(), [M.trim, M.pants]); hold.visible = false; j.hips.add(hold);
+    const lensM = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.38, roughness: 0.12, metalness: 0 }); lensM.userData.role = 'lens';
+    const rimM = new T.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.3, metalness: 0.2 }); rimM.userData.role = 'rim';
+    const emM = new T.MeshStandardMaterial({ color: dark ? 0xeeeef4 : 0x0c0c10, roughness: 0.4 }); emM.userData.role = 'emblem';
+    const shM = new T.MeshStandardMaterial({ color: 0x8a8a96, roughness: 0.28, metalness: 0.55 }); shM.userData.role = 'shooter';
+    // lentes: gota angulosa com o canto de fora puxado para a têmpora, borda grossa em relevo
+    if (!C.lens) {
+      const mask = webMask(geo.head.hi), Ls = [], Rs = [];
+      const eye = [[0.011, 1.818], [0.016, 1.836], [0.03, 1.849], [0.05, 1.858], [0.071, 1.868], [0.067, 1.848], [0.058, 1.828], [0.042, 1.809], [0.024, 1.806]];
+      const sm = (pts) => { const out = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; for (let k = 0; k < 4; k++) { const u = k / 4; out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); } } for (let it = 0; it < 3; it++) for (let i = 0; i < out.length; i++) { const a = out[(i + out.length - 1) % out.length], b = out[(i + 1) % out.length]; out[i] = [(a[0] + b[0] + out[i][0] * 2) / 4, (a[1] + b[1] + out[i][1] * 2) / 4]; } return out; };
+      for (const s of [1, -1]) {
+        const inn = sm(eye.map((p) => [p[0] * s, p[1]])), out = grow(inn, 0.0065), rim = poly(out); rim.holes.push(new T.Path(inn.map((p) => new T.Vector2(p[0], p[1]))));
+        Rs.push(rim); Ls.push(poly(grow(inn, 0.0005)));
+      }
+      const box = [-0.1, 0.1, 1.76, 1.9];
+      C.lens = webStick(Ls, mask, box, 1, 0.0035); C.rim = webStick(Rs, mask, box, 1, 0.006, 0.0012);
+      C.lens.translate(0, -1.7, 0); C.rim.translate(0, -1.7, 0);
+      C.emF = webStick(emblemShapes(1.05, 1.392), geo.torso.hi, [-0.13, 0.13, 1.28, 1.5], 1, 0.0028, 0.0007, 0.009); C.emF.translate(0, -1.3, 0);
+      C.emB = webStick(emblemShapes(2.0, 1.36), geo.torso.hi, [-0.2, 0.2, 1.12, 1.58], -1, 0.003, 0.0008, 0.016); C.emB.translate(0, -1.3, 0);
+      for (const k of ['lens', 'rim', 'emF', 'emB']) C[k].userData.keep = true;
+    }
+    const lens = new T.Mesh(C.lens, lensM), rim = sh(new T.Mesh(C.rim, rimM)); j.head.add(lens, rim);
+    // emblema na frente (na altura do peito) e um maior nas costas
+    const ef = sh(new T.Mesh(C.emF, emM)); j.chest.add(ef);
+    const eb = sh(new T.Mesh(C.emB, emM)); j.chest.add(eb);
+    // lançadores de teia: pulseira, caixa com bico e gatilho na palma
+    if (!C.sh) {
+      const band = new T.CylinderGeometry(0.031, 0.033, 0.034, 16, 1, true); band.translate(0, -0.222, 0);
+      const ring = new T.TorusGeometry(0.032, 0.0035, 6, 18); ring.rotateX(Math.PI / 2);
+      const r1 = ring.clone().translate(0, -0.206, 0), r2 = ring.clone().translate(0, -0.238, 0);
+      const box = new T.BoxGeometry(0.02, 0.046, 0.03, 1, 1, 1); box.translate(-0.03, -0.222, 0);
+      const noz = new T.CylinderGeometry(0.0055, 0.0075, 0.014, 8); noz.translate(-0.034, -0.251, 0);
+      const cap2 = new T.CylinderGeometry(0.009, 0.009, 0.006, 10); cap2.rotateZ(Math.PI / 2); cap2.translate(-0.041, -0.215, 0);
+      C.shParts = [band, r1, r2, box, noz, cap2].map((g) => { g.deleteAttribute('uv'); g.userData.keep = true; return g; });
+    }
+    for (const s of ['L', 'R']) {
+      const sg = s === 'L' ? 1 : -1, grp = new T.Group(); grp.scale.x = sg; j['fore' + s].add(grp);
+      C.shParts.forEach((g, i) => grp.add(sh(new T.Mesh(g, i === 4 ? rimM : shM))));
+    }
+    rig.sash1.group.visible = false; rig.sash2.group.visible = false; // sem faixa na cintura
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -529,27 +741,7 @@
       for (const s of ['L', 'R']) { const sg = j['arm' + s].position.x > 0 ? 1 : -1; const pad = sh(new T.Mesh(new T.SphereGeometry(0.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark)); pad.position.set(0.02 * sg, 0.02, 0); pad.scale.set(1, 0.6, 1.1); pad.rotation.z = -0.35 * sg; j['arm' + s].add(pad); }
       bracer('L', dark); bracer('R', dark);
     }
-    if (style === 'web') {
-      // máscara: a cabeça já é do traje; lentes brancas grandes por cima dos olhos, aranha no peito e lançadores de teia nos pulsos
-      const dark = new T.Color(rig.o.robe).getHSL({}).l < 0.25;
-      const lensM = new T.MeshBasicMaterial({ color: 0xffffff }); lensM.userData.role = 'lens';
-      const rimM = new T.MeshBasicMaterial({ color: 0x0c0c10 }); rimM.userData.role = 'rim';
-      for (const s of [1, -1]) {
-        const rim = new T.Mesh(new T.SphereGeometry(0.034, 12, 8), rimM); rim.scale.set(1.25, 0.95, 0.42); rim.position.set(0.04 * s, 0.128, 0.094); rim.rotation.set(0.1, 0.25 * s, -0.45 * s); j.head.add(rim);
-        const lens = new T.Mesh(new T.SphereGeometry(0.029, 12, 8), lensM); lens.scale.set(1.25, 0.9, 0.42); lens.position.set(0.04 * s, 0.128, 0.098); lens.rotation.set(0.1, 0.25 * s, -0.45 * s); j.head.add(lens);
-      }
-      const emM = new T.MeshBasicMaterial({ color: dark ? 0xf0f0f6 : 0x0e0e12 }); emM.userData.role = 'emblem';
-      const em = new T.Group(); em.position.set(0, 0.12, 0.155); j.chest.add(em);
-      const bodyE = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), emM); bodyE.scale.set(0.8, 1.5, 0.4); em.add(bodyE);
-      const headE = new T.Mesh(new T.SphereGeometry(0.014, 8, 6), emM); headE.position.y = 0.035; headE.scale.z = 0.4; em.add(headE);
-      for (const s of [1, -1]) for (let k = 0; k < 4; k++) {
-        const leg = new T.Mesh(new T.BoxGeometry(0.06, 0.006, 0.006), emM); const a = (k - 1.5) * 0.45;
-        leg.position.set(s * 0.03 * Math.cos(a), 0.012 - k * 0.012, 0); leg.rotation.z = s * (a + (k < 2 ? 0.5 : -0.5)); em.add(leg);
-      }
-      const shM = new T.MeshStandardMaterial({ color: 0x6a6a74, roughness: 0.35, metalness: 0.7 }); shM.userData.role = 'shooter';
-      for (const s of ['L', 'R']) { const sh2 = sh(new T.Mesh(new T.CylinderGeometry(0.047, 0.045, 0.07, 10), shM)); sh2.position.y = -0.2; j['fore' + s].add(sh2); }
-      rig.sash1.group.visible = false; rig.sash2.group.visible = false; // sem faixa na cintura
-    }
+    if (style === 'web') webGear(rig, j, Y, sh); // traje, máscara com lentes, emblemas e lançadores (ver webGear)
     if (style === 'omni') {
       // o relógio Omnitrix no pulso esquerdo (preto, mostrador verde aceso)
       // materiais fora de clothMats: rig.tint zera o brilho de tudo que está em rig.mats

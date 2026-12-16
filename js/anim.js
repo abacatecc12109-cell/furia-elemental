@@ -42,6 +42,7 @@
 
   // --------- pose de locomoção procedural ---------
   function loco(A, L, dt) {
+    if (A.style === 'web' && G.twLoco) return G.twLoco(A, L, dt); // aranha: guarda viva, corrida com braços para trás, pulos e pousos (teia-anim.js)
     const earth = A.style === 'earth';
     const p = P.clone(G.getPose({ earth: 'eStance', air: 'aStance', fire: 'fStance', water: 'wStance', smoke: 'sStance', star: 'tStance', stand: 'tStand', web: 'xStance', lapse: 'kStance', umbra: 'uStance', heaven: 'hStance', weather: 'wxStance', causa: 'cxStance', volt: 'vStance', rubber: 'rbStance', arqueiro: 'arStance', papel: 'paStance' }[A.style] || 'aStance'));
     const t = A.t;
@@ -52,11 +53,6 @@
     P.add(p, 'armL', br * 0.04, 0, br * 0.03);
     P.add(p, 'armR', br * 0.04, 0, -br * 0.03);
     if (A.style === 'stand') P.add(p, 'root', 0, Math.sin(t * 2.4) * 0.05, 0); // o stand flutua
-    if (A.style === 'web') { // aranha: agachado, quicando de leve, mão da frente mexendo os dedos
-      P.add(p, 'root', 0, Math.sin(t * 4.2) * 0.02, 0);
-      P.add(p, 'handL', Math.sin(t * 2.3) * 0.25, 0, 0);
-      P.add(p, 'head', 0, Math.sin(t * 0.9) * 0.15, 0);
-    }
     if (A.style === 'air' || A.style === 'water' || A.style === 'smoke') { // balanço leve, quase dançando
       P.add(p, 'root', 0, Math.sin(t * 3.2) * 0.015, 0);
       P.add(p, 'handL', Math.sin(t * 1.7) * 0.2, 0, 0);

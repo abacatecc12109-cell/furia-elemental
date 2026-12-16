@@ -1199,4 +1199,6 @@
     FX.temp(ball, 0.3, (e, k) => { const a = G.lerp(-ang * 1.3, ang * 1.3, Math.min(1, k * 1.6)); ball.position.copy(c.pos).add(c.fwdV.applyAxisAngle(Y, a).multiplyScalar(reach)).setY(c.pos.y + 1.1); });
     strand(() => handP(c, hand), () => ball.position, 0.3, { w: 0.02 });
   };
+  // peças internas usadas pelo rework (teia-golpes.js)
+  G.WebK = { foes, flatD, dirTo, coneFoes, nearFoes, handP, bodyP, ok, wStrike, zap, applyWeb, nearestFoe, faceTo, strand, pullTo, travel, pathMove, landHit, webBurst, groundWeb, thwip, shockFx, inArena, low, MAT };
 })();

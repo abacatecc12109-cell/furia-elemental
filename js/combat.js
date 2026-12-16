@@ -527,9 +527,10 @@
     smoke2: { skin: 0xb98a64, robe: 0x5a5560, trim: 0xd8c8a0, pants: 0x2e2a30, hair: 0x6a6a70, style: 'smoke' },
     star: { skin: 0xd8a882, robe: 0x1d2333, trim: 0xd9a83a, pants: 0x191c26, hair: 0x101014, style: 'star' },
     star2: { skin: 0xc49470, robe: 0x3b2c4a, trim: 0xb8bccb, pants: 0x241c2c, hair: 0x2a1a10, style: 'star' },
-    // teia: traje inteiro (a "pele" é o próprio traje: rosto e mãos cobertos)
-    web: { skin: 0xb81c24, robe: 0xb81c24, trim: 0x1c2f78, pants: 0x1c2f78, hair: 0x141414, style: 'web' },
-    web2: { skin: 0x1a1a22, robe: 0x1a1a22, trim: 0xe8e8f0, pants: 0x22222c, hair: 0x101010, style: 'web' },
+    // teia: traje inteiro pintado no corpo (rig.js webSuit): skin = cor principal com a teia em relevo, trim = painéis laterais,
+    // pants = calça, line = cor das linhas da teia (2: traje preto de painéis brancos e linhas cinza)
+    web: { skin: 0xb81c24, robe: 0xb81c24, trim: 0x1c2f78, pants: 0x1c2f78, hair: 0x141414, line: 0x2a0508, style: 'web' },
+    web2: { skin: 0x1a1a22, robe: 0x1a1a22, trim: 0xe8e8f0, pants: 0x22222c, hair: 0x101010, line: 0x5a5a68, style: 'web' },
     // lapso: casaco escuro aberto, detalhes verdes e cabelo rosado comprido (2: casaco carmesim e cabelo prateado)
     lapse: { skin: 0xe0b090, robe: 0x2c2433, trim: 0x8ac43a, pants: 0x4a2a3a, hair: 0xe890b8, style: 'lapse' },
     lapse2: { skin: 0xc89a72, robe: 0x6a1424, trim: 0xd9c070, pants: 0x2a1a1a, hair: 0xd8d0c8, style: 'lapse' },
