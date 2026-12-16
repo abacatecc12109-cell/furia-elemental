@@ -113,7 +113,7 @@
     });
   }
   const tmpM = (color, opacity = 0.7, add = true) => { const m = new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending, side: T.DoubleSide }); m.userData.tmp = true; return m; };
-  const UNIT = { sph: keep(S(1, 16, 10)), beam: keep((() => { const g = new T.CylinderGeometry(1, 1, 1, 10, 1, true); g.rotateX(Math.PI / 2); return g; })()), ring: keep(TR(1, 0.06, 6, 36)), disc: keep(new T.CircleGeometry(1, 32)) };
+  const UNIT = { sph: keep(S(1, 16, 10)), beam: keep((() => { const g = new T.CylinderGeometry(1, 1, 1, 10, 1, true); g.rotateX(Math.PI / 2); return g; })()), ring: keep(TR(1, 0.06, 6, 36)), disc: keep(new T.CircleGeometry(1, 32)), oct: keep(O(1)) };
   // arco horizontal virado para onde o lutador olha (centro = frente)
   function arcFx(c, r, ang, y, o = {}) {
     const g = new T.Group(); g.position.set(c.pos.x, y, c.pos.z); g.rotation.y = c.yaw;
@@ -173,30 +173,63 @@
   // ======================================================================
   // MODELOS
   // ======================================================================
+  // mão presa no osso da mão (pulso em y=0, dedos para baixo, frente = +z, palma virada para o corpo)
+  // o: { s: lado (+1 esq / -1 dir), k: tamanho, col, n: dedos, curl, fl: comprimento do dedo, tip: cor da garra, tipL, thumb }
+  function handItems(o) {
+    const s = o.s || 1, k = o.k || 1, col = o.col, n = o.n || 4, fl = (o.fl || 0.075) * k, curl = o.curl == null ? 0.35 : o.curl, out = [];
+    out.push([S(1, 10, 8), M(0, -0.045 * k, 0.006 * k, 0, 0, 0, (o.pw || 0.032) * k, 0.052 * k, 0.046 * k), col]);
+    for (let i = 0; i < n; i++) {
+      const z = n === 1 ? 0.01 * k : (-0.024 + (i / (n - 1)) * 0.054) * k, len = fl * (i === 0 || i === n - 1 ? 0.86 : 1);
+      const fg = limb(len, 0.012 * k * (o.fr || 1), 0.0095 * k * (o.fr || 1), 6, 0.05);
+      const m = M(-0.004 * k * s, -0.088 * k, z, 0, 0, -curl * s);
+      out.push([fg, m, col]);
+      if (o.tip != null) { const t = K(0.011 * k, (o.tipL || 0.05) * k, 4); t.rotateX(Math.PI); t.translate(0, -len - 0.004 * k, 0); out.push([t, m, o.tip]); }
+    }
+    if (o.thumb !== false) out.push([limb(0.05 * k, 0.013 * k, 0.01 * k, 6, 0.05), M(-0.016 * k * s, -0.035 * k, 0.03 * k, -0.75, 0, -0.45 * s), col]);
+    return out;
+  }
+  // pé preso no osso do pé (tornozelo em y=0, sola em y≈-0.08, frente = +z)
+  function footItems(o) {
+    const k = o.k || 1, col = o.col, out = [];
+    out.push([S(1, 12, 8), M(0, -0.035, 0.045 * k, 0, 0, 0, 0.068 * k, 0.05, 0.12 * k), col]);
+    if (o.sole != null) out.push([B(0.12 * k, 0.022, 0.25 * k), M(0, -0.07, 0.05 * k), o.sole]);
+    const n = o.toes || 0;
+    for (let i = 0; i < n; i++) {
+      const x = (n === 1 ? 0 : (-0.04 + (i / (n - 1)) * 0.08)) * k;
+      out.push([S(1, 8, 6), M(x, -0.05, 0.155 * k, 0, 0, 0, 0.024 * k, 0.026, 0.04 * k), o.toeCol != null ? o.toeCol : col]);
+      if (o.claw != null) out.push([K(0.012 * k, 0.05 * k, 4), M(x, -0.055, 0.185 * k, Math.PI / 2, 0, 0), o.claw]);
+    }
+    return out;
+  }
+
   // ---------- COLOSSO: gigante cósmico carmesim e marfim, crista e barbatanas cobalto ----------
   const CO = { R: 0xb3262a, Rd: 0x7e1820, W: 0xece4d2, Bl: 0x2a58d0, D: 0x1c1c28 };
   const gCol = () => geoOf('col', () => {
     const { R, Rd, W, Bl, D } = CO, g = {};
     g.chest = vmerge([
       [S(1, 14, 10), M(0, 0.1, 0, 0, 0, 0, 0.28, 0.27, 0.17), R],
-      [S(1, 12, 8), M(0, 0.12, 0.07, 0, 0, 0, 0.2, 0.22, 0.12), W],
+      [S(1, 12, 8), M(0, 0.13, 0.072, 0, 0, 0, 0.2, 0.2, 0.11), W],
+      [S(1, 10, 8), M(0.085, 0.13, 0.1, 0, 0, 0, 0.1, 0.085, 0.07), W], [S(1, 10, 8), M(-0.085, 0.13, 0.1, 0, 0, 0, 0.1, 0.085, 0.07), W],
       [C(0.16, 0.2, 0.24, 10), M(0, -0.1, 0), R],
-      [B(0.05, 0.2, 0.02), M(0, -0.05, 0.16, 0.15), W],
+      [B(0.09, 0.05, 0.03), M(0, -0.02, 0.165, 0.12), W], [B(0.085, 0.045, 0.03), M(0, -0.08, 0.168, 0.05), W], [B(0.08, 0.045, 0.03), M(0, -0.135, 0.165, -0.05), W],
       [C(0.085, 0.105, 0.17, 8), M(0, 0.33, 0), Rd],
-      [finG(0.28, 0.32, 0.03, 0.55), M(0.29, 0.27, -0.04, 0, 0, -0.38), Bl],
-      [finG(0.28, 0.32, 0.03, 0.55), M(-0.29, 0.27, -0.04, 0, 0, 0.38), Bl],
-      [finG(0.3, 0.16, 0.03, 0.55), M(0, 0.04, -0.16, -0.35, 0, 0), Bl],
+      [finG(0.3, 0.36, 0.03, 0.6), M(0.29, 0.27, -0.04, 0, 0, -0.38), Bl],
+      [finG(0.3, 0.36, 0.03, 0.6), M(-0.29, 0.27, -0.04, 0, 0, 0.38), Bl],
+      [finG(0.32, 0.18, 0.03, 0.55), M(0, 0.04, -0.16, -0.35, 0, 0), Bl],
       [S(1, 10, 6), M(0.19, 0.26, 0, 0, 0, 0, 0.11, 0.07, 0.12), W], [S(1, 10, 6), M(-0.19, 0.26, 0, 0, 0, 0, 0.11, 0.07, 0.12), W],
     ]);
     g.emb = vmerge([[O(0.06), M(0, 0.15, 0.188, 0, 0, 0, 1, 1.35, 0.35), 0x9af4ff], [TR(0.075, 0.012, 4, 16), M(0, 0.15, 0.185), 0x3ab8ff]]);
+    // crista curva da testa até a nuca
+    const crest = sweep([[0, 0.17, 0.1], [0, 0.26, 0.06], [0, 0.3, -0.04], [0, 0.26, -0.15], [0, 0.17, -0.2]], (u) => 0.03 + 0.02 * Math.sin(u * Math.PI), 14, 6);
     g.head = vmerge([
       [S(0.13, 14, 10), M(0, 0.12, -0.01, 0, 0, 0, 0.96, 1.12, 1.05), R],
       [S(0.12, 12, 8), M(0, 0.085, 0.055, 0, 0, 0, 0.8, 0.9, 0.62), W],
-      [B(0.17, 0.03, 0.04), M(0, 0.145, 0.105, 0.1), D],
-      [finG(0.34, 0.2, 0.035, 0.5), M(0, 0.2, -0.03, 0.1, 0, 0), Bl],
+      [B(0.17, 0.03, 0.04), M(0, 0.165, 0.1, 0.25), R],
+      [B(0.05, 0.008, 0.01), M(0, 0.052, 0.118), D],
+      [crest, M(0, 0, 0, 0, 0, 0, 1, 1, 1), Bl], [finG(0.28, 0.12, 0.03, 0.5), M(0, 0.27, -0.06, 0.1, 0, 0), Bl],
       [K(0.045, 0.17, 4), M(0.12, 0.12, -0.02, 0, 0, -1.25), Bl], [K(0.045, 0.17, 4), M(-0.12, 0.12, -0.02, 0, 0, 1.25), Bl],
     ]);
-    g.eyes = vmerge([[S(0.024, 8, 6), M(0.045, 0.145, 0.124, 0, 0, -0.2, 1.7, 0.6, 0.5), 0xfff27a], [S(0.024, 8, 6), M(-0.045, 0.145, 0.124, 0, 0, 0.2, 1.7, 0.6, 0.5), 0xfff27a]]);
+    g.eyes = vmerge([[S(0.024, 8, 6), M(0.045, 0.135, 0.124, 0, 0, -0.2, 1.7, 0.6, 0.5), 0xfff27a], [S(0.024, 8, 6), M(-0.045, 0.135, 0.124, 0, 0, 0.2, 1.7, 0.6, 0.5), 0xfff27a]]);
     g.hips = vmerge([
       [S(1, 12, 8), M(0, -0.02, 0, 0, 0, 0, 0.2, 0.15, 0.15), R],
       [TR(0.17, 0.03, 6, 18), M(0, 0.06, 0, Math.PI / 2, 0, 0, 1.12, 0.88, 1), D],
@@ -205,17 +238,19 @@
     ]);
     const arm = (s) => vmerge([[S(0.105, 10, 8), M(0, 0.01, 0), R], [limb(0.3, 0.085, 0.07), null, R], [C(0.074, 0.074, 0.05, 10), M(0, -0.25, 0), W], [finG(0.14, 0.1, 0.025, 0.5), M(0.07 * s, -0.12, -0.01, 0, 0, -1.3 * s), Bl]]);
     g.armL = arm(1); g.armR = arm(-1);
-    const fore = (s) => vmerge([[limb(0.25, 0.07, 0.062), null, W], [C(0.078, 0.074, 0.05, 10), M(0, -0.21, 0), Bl], [S(0.072, 10, 8), M(0, -0.32, 0.01, 0, 0, 0, 0.95, 1.15, 0.85), R], [S(0.03, 6, 5), M(-0.055 * s, -0.3, 0.035), R]]);
-    g.foreL = fore(1); g.foreR = fore(-1);
+    g.fore = vmerge([[limb(0.25, 0.07, 0.06), null, W], [C(0.08, 0.076, 0.06, 10), M(0, -0.2, 0), Bl], [TR(0.074, 0.01, 4, 14), M(0, -0.17, 0, Math.PI / 2), W]]);
+    g.handL = vmerge(handItems({ s: 1, k: 1.3, col: R, n: 3, fr: 1.3, pw: 0.038, curl: 0.45 }));
+    g.handR = vmerge(handItems({ s: -1, k: 1.3, col: R, n: 3, fr: 1.3, pw: 0.038, curl: 0.45 }));
     g.leg = vmerge([[limb(0.45, 0.1, 0.082), null, R], [S(0.072, 10, 8), M(0, -0.45, 0.045, 0, 0, 0, 1, 0.9, 0.7), W]]);
-    g.shin = vmerge([[limb(0.4, 0.078, 0.068), null, W], [C(0.088, 0.082, 0.07, 10), M(0, -0.33, 0), R], [S(1, 10, 6), M(0, -0.44, 0.06, 0, 0, 0, 0.075, 0.055, 0.15), R], [B(0.13, 0.04, 0.27), M(0, -0.475, 0.06), D]]);
+    g.shin = vmerge([[limb(0.4, 0.078, 0.068), null, W], [C(0.088, 0.082, 0.07, 10), M(0, -0.33, 0), R], [finG(0.12, 0.09, 0.022, 0.6), M(0, -0.2, -0.065, -0.4, 0, 0), Bl]]);
+    g.foot = vmerge(footItems({ k: 1.1, col: R, sole: D, toes: 3, toeCol: W }));
     return g;
   });
   function buildColosso(c) {
     const j = c.rig.j, g = gCol(), m = MAT.colBody, out = [];
     out.push(put(j.chest, g.chest, m), put(j.chest, g.emb, MAT.glowC, 'emb'), put(j.head, g.head, m), put(j.head, g.eyes, MAT.glowY), put(j.hips, g.hips, m));
-    out.push(put(j.armL, g.armL, m), put(j.armR, g.armR, m), put(j.foreL, g.foreL, m), put(j.foreR, g.foreR, m));
-    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m));
+    out.push(put(j.armL, g.armL, m), put(j.armR, g.armR, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m), put(j.handL, g.handL, m), put(j.handR, g.handR, m));
+    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m), put(j.footL, g.foot, m), put(j.footR, g.foot, m));
     return out;
   }
 
@@ -225,20 +260,25 @@
     g.chest = vmerge([[S(1, 14, 10), M(0, 0.1, 0, 0, 0, 0, 0.24, 0.27, 0.15)], [C(0.14, 0.17, 0.24, 10), M(0, -0.1, 0)], [C(0.065, 0.08, 0.17, 8), M(0, 0.33, 0)], [S(0.09, 10, 8), M(0.2, 0.25, 0)], [S(0.09, 10, 8), M(-0.2, 0.25, 0)]]);
     g.head = vmerge([[S(0.125, 14, 10), M(0, 0.12, 0, 0, 0, 0, 0.88, 1.15, 1.0)], [S(0.07, 10, 6), M(0, 0.04, 0.05, 0, 0, 0, 1, 0.8, 1)]]);
     const horn = (s) => sweep([[0.07 * s, 0.17, 0.0], [0.15 * s, 0.26, 0.02], [0.2 * s, 0.38, 0.07], [0.19 * s, 0.5, 0.15], [0.14 * s, 0.57, 0.22]], (u) => 0.038 * (1 - u) + 0.003, 14, 7);
-    g.horns = vmerge([[horn(1), null, 0xf6f6ff], [horn(-1), null, 0xf6f6ff], [B(0.16, 0.018, 0.02), M(0, 0.2, 0.105, -0.2), 0xf0f0ff]]);
+    g.horns = vmerge([[horn(1), null, 0xf6f6ff], [horn(-1), null, 0xf6f6ff], [B(0.16, 0.018, 0.02), M(0, 0.2, 0.105, -0.2), 0xf0f0ff], [TR(0.072, 0.008, 4, 16), M(0, 0.18, 0, Math.PI / 2 - 0.25, 0, 0, 1.15, 1.25, 1), 0xf0f0ff]]);
+    // gola e ombreiras brancas finas (contorno do corpo cósmico)
+    g.trim = vmerge([[TR(0.085, 0.012, 4, 18), M(0, 0.3, 0, Math.PI / 2), 0xf0f0ff], [K(0.022, 0.12, 4), M(0.21, 0.3, 0, 0, 0, -0.5), 0xf0f0ff], [K(0.022, 0.12, 4), M(-0.21, 0.3, 0, 0, 0, 0.5), 0xf0f0ff], [O(0.03), M(0, 0.15, 0.15, 0, 0, 0, 1, 1.6, 0.4), 0xdff8ff]]);
     g.eyes = vmerge([[S(0.028, 8, 6), M(0.045, 0.14, 0.118, 0, 0, -0.35, 1.6, 0.6, 0.6), 0xdff8ff], [S(0.028, 8, 6), M(-0.045, 0.14, 0.118, 0, 0, 0.35, 1.6, 0.6, 0.6), 0xdff8ff]]);
     g.hips = vmerge([[S(1, 12, 8), M(0, -0.02, 0, 0, 0, 0, 0.17, 0.13, 0.13)], [C(0.13, 0.15, 0.16, 10), M(0, 0.12, 0)]]);
     g.arm = vmerge([[S(0.085, 10, 8)], [limb(0.3, 0.065, 0.055)]]);
-    g.fore = vmerge([[limb(0.25, 0.055, 0.045)], [S(0.058, 10, 8), M(0, -0.31, 0.005, 0, 0, 0, 0.85, 1.25, 0.7)]]);
+    g.fore = vmerge([[limb(0.25, 0.055, 0.042)]]);
+    g.handL = vmerge(handItems({ s: 1, k: 1.05, n: 4, fl: 0.1, fr: 0.85, pw: 0.026, curl: 0.2 }));
+    g.handR = vmerge(handItems({ s: -1, k: 1.05, n: 4, fl: 0.1, fr: 0.85, pw: 0.026, curl: 0.2 }));
     g.leg = vmerge([[limb(0.45, 0.085, 0.064)]]);
-    g.shin = vmerge([[limb(0.41, 0.064, 0.048)], [S(1, 10, 6), M(0, -0.45, 0.06, 0, 0, 0, 0.06, 0.05, 0.15)]]);
+    g.shin = vmerge([[limb(0.41, 0.064, 0.044)]]);
+    g.foot = vmerge([[S(1, 10, 8), M(0, -0.04, 0.05, 0, 0, 0, 0.05, 0.045, 0.12)], [K(0.03, 0.12, 6), M(0, -0.05, 0.13, Math.PI / 2, 0, 0)]]);
     return g;
   });
   function buildInfinito(c) {
     const j = c.rig.j, g = gInf(), m = MAT.star, out = [];
-    out.push(put(j.chest, g.chest, m), put(j.head, g.head, m), put(j.head, g.horns, MAT.horn), put(j.head, g.eyes, MAT.glowC, 'eyes'), put(j.hips, g.hips, m));
-    out.push(put(j.armL, g.arm, m), put(j.armR, g.arm, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m));
-    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m));
+    out.push(put(j.chest, g.chest, m), put(j.chest, g.trim, MAT.horn), put(j.head, g.head, m), put(j.head, g.horns, MAT.horn), put(j.head, g.eyes, MAT.glowC, 'eyes'), put(j.hips, g.hips, m));
+    out.push(put(j.armL, g.arm, m), put(j.armR, g.arm, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m), put(j.handL, g.handL, m), put(j.handR, g.handR, m));
+    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m), put(j.footL, g.foot, m), put(j.footR, g.foot, m));
     return out;
   }
 
@@ -254,6 +294,7 @@
       [C(0.16, 0.19, 0.24, 10), M(0, -0.1, 0), Gr],
       [B(0.3, 0.3, 0.12), M(0, 0.14, -0.15), W], [C(0.04, 0.04, 0.3, 8), M(0.1, 0.17, -0.22), D], [C(0.04, 0.04, 0.3, 8), M(-0.1, 0.17, -0.22), D],
       [C(0.085, 0.1, 0.17, 8), M(0, 0.33, 0), D],
+      [TR(0.11, 0.025, 6, 18), M(0, 0.3, 0, Math.PI / 2, 0, 0, 1.1, 1, 1), W],
     ]);
     g.core = vmerge([[S(0.058, 10, 8), M(0, 0.14, 0.18, 0, 0, 0, 1, 1, 0.6), NU.Y], [B(0.02, 0.12, 0.015), M(0.13, 0.12, 0.172, 0, 0, 0.25), 0x8aff6a], [B(0.02, 0.12, 0.015), M(-0.13, 0.12, 0.172, 0, 0, -0.25), 0x8aff6a], [S(0.028, 8, 6), M(0.1, 0.24, -0.215), NU.Y], [S(0.028, 8, 6), M(-0.1, 0.24, -0.215), NU.Y]]);
     g.halo = keep(TR(0.42, 0.026, 6, 40));
@@ -263,27 +304,32 @@
       [S(0.12, 12, 8), M(0, 0.08, 0.05, 0, 0, 0, 0.85, 0.85, 0.75), D],
       [B(0.035, 0.07, 0.3), M(0, 0.255, -0.01), Gr],
       [K(0.035, 0.16, 5), M(0.11, 0.2, -0.02, 0, 0, -0.9), Gr], [K(0.035, 0.16, 5), M(-0.11, 0.2, -0.02, 0, 0, 0.9), Gr],
+      [B(0.13, 0.05, 0.03), M(0, 0.035, 0.125, -0.2), W], [C(0.03, 0.03, 0.06, 8), M(0.135, 0.1, 0.0, 0, 0, Math.PI / 2), Gr], [C(0.03, 0.03, 0.06, 8), M(-0.135, 0.1, 0.0, 0, 0, Math.PI / 2), Gr],
     ]);
     g.visor = vmerge([[B(0.17, 0.028, 0.02), M(0, 0.135, 0.14), NU.Y], [B(0.028, 0.08, 0.02), M(0, 0.09, 0.142), NU.Y]]);
-    g.hips = vmerge([[S(1, 12, 8), M(0, -0.02, 0, 0, 0, 0, 0.2, 0.15, 0.15), Gr], [TR(0.17, 0.035, 6, 18), M(0, 0.06, 0, Math.PI / 2, 0, 0, 1.12, 0.88, 1), D], [C(0.15, 0.17, 0.16, 10), M(0, 0.13, 0), Gr]]);
-    const arm = (s) => vmerge([[new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M(0, 0.0, 0, 0, 0, 0, 0.15, 0.15, 0.15), W], [K(0.045, 0.16, 5), M(0.11 * s, 0.07, 0, 0, 0, -1.0 * s), Gr], [limb(0.3, 0.075, 0.066), null, Gr], [C(0.08, 0.08, 0.05, 10), M(0, -0.12, 0), W]]);
+    g.hips = vmerge([[S(1, 12, 8), M(0, -0.02, 0, 0, 0, 0, 0.2, 0.15, 0.15), Gr], [TR(0.17, 0.035, 6, 18), M(0, 0.06, 0, Math.PI / 2, 0, 0, 1.12, 0.88, 1), D], [C(0.15, 0.17, 0.16, 10), M(0, 0.13, 0), Gr], [B(0.09, 0.06, 0.03), M(0, 0.06, 0.15), W]]);
+    g.buckle = vmerge([[S(0.024, 8, 6), M(0, 0.06, 0.168, 0, 0, 0, 1, 1, 0.5), NU.Y]]);
+    const arm = (s) => vmerge([[new T.SphereGeometry(1, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M(0, 0.0, 0, 0, 0, 0, 0.15, 0.15, 0.15), W], [TR(0.12, 0.014, 4, 16, Math.PI), M(0.03 * s, 0.02, 0, 0, Math.PI / 2, 0, 1, 1, 1), Gr], [K(0.045, 0.16, 5), M(0.11 * s, 0.07, 0, 0, 0, -1.0 * s), Gr], [limb(0.3, 0.075, 0.066), null, Gr], [C(0.08, 0.08, 0.05, 10), M(0, -0.12, 0), W]]);
     g.armL = arm(1); g.armR = arm(-1);
-    g.fore = vmerge([[limb(0.25, 0.078, 0.07), null, W], [C(0.09, 0.08, 0.07, 10), M(0, -0.21, 0), Gr], [S(0.07, 10, 8), M(0, -0.32, 0.01, 0, 0, 0, 0.95, 1.1, 0.85), D]]);
-    g.leg = vmerge([[limb(0.45, 0.1, 0.082), null, Gr], [new T.CylinderGeometry(0.11, 0.1, 0.24, 10, 1, true, -Math.PI * 0.45, Math.PI * 0.9), M(0, -0.14, 0.005), W], [S(0.08, 10, 8), M(0, -0.45, 0.05, 0, 0, 0, 1, 1, 0.7), W]]);
-    g.shin = vmerge([[limb(0.4, 0.085, 0.075), null, W], [C(0.092, 0.088, 0.06, 10), M(0, -0.32, 0), Gr], [B(0.13, 0.08, 0.26), M(0, -0.455, 0.055), D], [B(0.13, 0.03, 0.1), M(0, -0.42, 0.13), W]]);
+    g.fore = vmerge([[limb(0.25, 0.078, 0.07), null, W], [C(0.092, 0.082, 0.09, 10), M(0, -0.2, 0), Gr], [TR(0.088, 0.012, 4, 14), M(0, -0.245, 0, Math.PI / 2), NU.Y]]);
+    const gaunt = (s) => { const l = [[B(0.065, 0.085, 0.1), M(0, -0.05, 0.005), D]]; for (let i = 0; i < 4; i++) l.push([B(0.02, 0.06, 0.02), M(-0.006 * s, -0.115, -0.033 + i * 0.022, 0, 0, -0.25 * s), D]); l.push([B(0.02, 0.05, 0.02), M(-0.03 * s, -0.04, 0.05, -0.6, 0, -0.3 * s), D]); l.push([B(0.07, 0.025, 0.105), M(0.002 * s, -0.01, 0.005), W]); return l; };
+    g.handL = vmerge(gaunt(1)); g.handR = vmerge(gaunt(-1));
+    g.leg = vmerge([[limb(0.45, 0.1, 0.082), null, Gr], [new T.CylinderGeometry(0.11, 0.1, 0.24, 10, 1, true, -Math.PI * 0.45, Math.PI * 0.9), M(0, -0.14, 0.005), W], [S(0.08, 10, 8), M(0, -0.45, 0.05, 0, 0, 0, 1, 1, 0.7), W], [K(0.03, 0.06, 4), M(0, -0.45, 0.1, Math.PI / 2, 0, 0), Gr]]);
+    g.shin = vmerge([[limb(0.4, 0.085, 0.075), null, W], [C(0.092, 0.088, 0.06, 10), M(0, -0.32, 0), Gr]]);
+    g.foot = vmerge([[B(0.13, 0.08, 0.26), M(0, -0.035, 0.055), D], [B(0.13, 0.035, 0.1), M(0, 0.0, 0.13), W], [B(0.135, 0.02, 0.27), M(0, -0.07, 0.055), Gr]]);
     return g;
   });
   function buildNucleo(c) {
     const j = c.rig.j, g = gNuc(), m = MAT.nucBody, out = [];
-    out.push(put(j.chest, g.chest, m), put(j.chest, g.core, MAT.nucGlow, 'core'), put(j.head, g.head, m), put(j.head, g.visor, MAT.nucGlow), put(j.hips, g.hips, m));
+    out.push(put(j.chest, g.chest, m), put(j.chest, g.core, MAT.nucGlow, 'core'), put(j.head, g.head, m), put(j.head, g.visor, MAT.nucGlow), put(j.hips, g.hips, m), put(j.hips, g.buckle, MAT.nucGlow));
     const hp = pivot(j.chest, 0, 0.26, -0.34, 'halo'); put(hp, g.halo, MAT.halo); put(hp, g.haloIn, MAT.haloIn); out.push(hp);
-    out.push(put(j.armL, g.armL, m), put(j.armR, g.armR, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m));
-    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m));
+    out.push(put(j.armL, g.armL, m), put(j.armR, g.armR, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m), put(j.handL, g.handL, m), put(j.handR, g.handR, m));
+    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m), put(j.footL, g.foot, m), put(j.footR, g.foot, m));
     return out;
   }
 
   // ---------- DÍNAMO: grafite com listras laranja, antenas e cauda com plugue, dedos de plugue ----------
-  const DI = { Gp: 0x3a3e4a, O: 0xff7a1a, W: 0xc8ccd2, C: 0x46e8ff };
+  const DI = { Gp: 0x4c5366, O: 0xff7a1a, W: 0xc8ccd2, C: 0x46e8ff };
   const gDin = () => geoOf('din', () => {
     const { Gp, O: Or, W } = DI, g = {};
     g.chest = vmerge([
@@ -293,8 +339,13 @@
       [C(0.14, 0.17, 0.24, 10), M(0, -0.1, 0), Gp], [TR(0.15, 0.015, 4, 18), M(0, -0.05, 0, Math.PI / 2), Or],
       [C(0.06, 0.075, 0.17, 8), M(0, 0.33, 0), Gp],
       [S(0.085, 10, 8), M(0.2, 0.25, 0), Gp], [S(0.085, 10, 8), M(-0.2, 0.25, 0), Gp],
+      [B(0.1, 0.07, 0.03), M(0, 0.2, 0.15, -0.15), Gp],
+      [K(0.03, 0.1, 4), M(0.07, 0.24, -0.13, -0.8, 0, -0.3), Or], [K(0.03, 0.1, 4), M(-0.07, 0.24, -0.13, -0.8, 0, 0.3), Or], [K(0.026, 0.09, 4), M(0, 0.12, -0.15, -1.0, 0, 0), Or],
     ]);
-    g.head = vmerge([[S(0.12, 14, 10), M(0, 0.12, 0, 0, 0, 0, 0.92, 1.15, 1.08), Gp], [S(0.1, 12, 8), M(0, 0.1, 0.045, 0, 0, 0, 0.85, 0.75, 0.75), W], [B(0.03, 0.12, 0.2), M(0, 0.23, -0.02), Or]]);
+    // tomada no peito (duas fendas que brilham)
+    g.sock = vmerge([[B(0.014, 0.04, 0.01), M(0.022, 0.2, 0.168, -0.15), DI.C], [B(0.014, 0.04, 0.01), M(-0.022, 0.2, 0.168, -0.15), DI.C]]);
+    g.head = vmerge([[S(0.12, 14, 10), M(0, 0.12, 0, 0, 0, 0, 0.92, 1.15, 1.08), Gp], [S(0.1, 12, 8), M(0, 0.1, 0.045, 0, 0, 0, 0.85, 0.75, 0.75), W], [B(0.03, 0.12, 0.2), M(0, 0.23, -0.02), Or],
+      [B(0.06, 0.008, 0.01), M(0, 0.05, 0.12), 0x15161c], [B(0.012, 0.05, 0.01), M(0.07, 0.09, 0.11, 0, 0, 0.4), Or], [B(0.012, 0.05, 0.01), M(-0.07, 0.09, 0.11, 0, 0, -0.4), Or]]);
     g.eyes = vmerge([[S(0.03, 8, 6), M(0.048, 0.13, 0.115, 0, 0, -0.45, 1.6, 0.55, 0.45), DI.C], [S(0.03, 8, 6), M(-0.048, 0.13, 0.115, 0, 0, 0.45, 1.6, 0.55, 0.45), DI.C]]);
     const ant = (s) => sweep([[0.05 * s, 0.0, 0], [0.09 * s, 0.15, -0.05], [0.16 * s, 0.32, -0.16], [0.22 * s, 0.45, -0.33], [0.26 * s, 0.5, -0.5]], (u) => 0.022 * (1 - u * 0.6), 12, 6);
     const plug = (s) => [[B(0.06, 0.05, 0.08), M(0.265 * s, 0.505, -0.53), W]];
@@ -306,21 +357,23 @@
     const tail = sweep([[0, 0, 0], [0, -0.12, -0.18], [0, -0.38, -0.36], [0, -0.62, -0.5], [0, -0.78, -0.74], [0, -0.82, -0.98]], (u) => 0.055 * (1 - u * 0.65), 18, 7);
     g.tail = vmerge([[tail, null, Gp], [TR(0.042, 0.01, 4, 10), M(0, -0.38, -0.36, 1.0, 0, 0), Or], [TR(0.033, 0.01, 4, 10), M(0, -0.7, -0.6, 1.3, 0, 0), Or], [B(0.09, 0.07, 0.1), M(0, -0.82, -1.02), W]]);
     g.tailTip = vmerge([[C(0.01, 0.01, 0.07, 5), M(0.025, -0.82, -1.1, Math.PI / 2), DI.C], [C(0.01, 0.01, 0.07, 5), M(-0.025, -0.82, -1.1, Math.PI / 2), DI.C], [C(0.012, 0.012, 0.05, 5), M(0, -0.85, -1.09, Math.PI / 2), DI.C]]);
-    g.arm = vmerge([[S(0.08, 10, 8), null, Gp], [limb(0.3, 0.062, 0.052), null, Gp], [TR(0.058, 0.012, 4, 14), M(0, -0.22, 0, Math.PI / 2), Or]]);
-    // mão com dedos de plugue
-    const fing = []; for (let i = 0; i < 3; i++) fing.push([C(0.011, 0.011, 0.08, 5), M(-0.025 + i * 0.025, -0.39, 0.012), DI.W]);
-    g.fore = vmerge([[limb(0.25, 0.052, 0.045), null, Gp], [C(0.058, 0.055, 0.04, 10), M(0, -0.2, 0), Or], [S(0.055, 10, 8), M(0, -0.31, 0.005, 0, 0, 0, 0.95, 1.05, 0.75), Gp], ...fing]);
+    g.arm = vmerge([[S(0.08, 10, 8), null, Gp], [limb(0.3, 0.062, 0.052), null, Gp], [TR(0.058, 0.012, 4, 14), M(0, -0.22, 0, Math.PI / 2), Or], [S(1, 10, 6), M(0, 0.03, 0, 0, 0, 0, 0.095, 0.06, 0.09), Or]]);
+    g.fore = vmerge([[limb(0.25, 0.052, 0.045), null, Gp], [C(0.058, 0.055, 0.04, 10), M(0, -0.2, 0), Or]]);
+    // mão com três dedos de plugue (pinos metálicos nas pontas)
+    g.handL = vmerge(handItems({ s: 1, k: 1.05, col: Gp, n: 3, fl: 0.06, pw: 0.03, curl: 0.25, tip: W, tipL: 0.035 }));
+    g.handR = vmerge(handItems({ s: -1, k: 1.05, col: Gp, n: 3, fl: 0.06, pw: 0.03, curl: 0.25, tip: W, tipL: 0.035 }));
     g.leg = vmerge([[limb(0.45, 0.082, 0.062), null, Gp], [TR(0.065, 0.012, 4, 14), M(0, -0.4, 0, Math.PI / 2), Or]]);
-    g.shin = vmerge([[limb(0.41, 0.062, 0.046), null, Gp], [S(1, 10, 6), M(0, -0.45, 0.065, 0, 0, 0, 0.065, 0.05, 0.16), W]]);
+    g.shin = vmerge([[limb(0.41, 0.062, 0.046), null, Gp]]);
+    g.foot = vmerge(footItems({ k: 0.95, col: Gp, toes: 2, claw: W }));
     return g;
   });
   function buildDinamo(c) {
     const j = c.rig.j, g = gDin(), m = MAT.dinBody, out = [];
-    out.push(put(j.chest, g.chest, m), put(j.head, g.head, m), put(j.head, g.eyes, MAT.dinGlow), put(j.hips, g.hips, m));
+    out.push(put(j.chest, g.chest, m), put(j.chest, g.sock, MAT.dinGlow, 'tip'), put(j.head, g.head, m), put(j.head, g.eyes, MAT.dinGlow), put(j.hips, g.hips, m));
     const ap = pivot(j.head, 0, 0.2, -0.02, 'ant'); put(ap, g.ant, m); put(ap, g.antTip, MAT.dinGlow, 'tip'); out.push(ap);
     const tp = pivot(j.hips, 0, 0.02, -0.12, 'tail'); put(tp, g.tail, m); put(tp, g.tailTip, MAT.dinGlow, 'tip'); out.push(tp);
-    out.push(put(j.armL, g.arm, m), put(j.armR, g.arm, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m));
-    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m));
+    out.push(put(j.armL, g.arm, m), put(j.armR, g.arm, m), put(j.foreL, g.fore, m), put(j.foreR, g.fore, m), put(j.handL, g.handL, m), put(j.handR, g.handR, m));
+    out.push(put(j.legL, g.leg, m), put(j.legR, g.leg, m), put(j.shinL, g.shin, m), put(j.shinR, g.shin, m), put(j.footL, g.foot, m), put(j.footR, g.foot, m));
     return out;
   }
 
@@ -332,6 +385,7 @@
       [S(1, 14, 10), M(0, 0.1, 0, 0, 0, 0, 0.23, 0.26, 0.15), P],
       [TR(0.2, 0.018, 4, 20), M(0, 0.02, 0, Math.PI / 2 + 0.25, 0, 0, 1.05, 0.72, 1), D], [TR(0.2, 0.018, 4, 20), M(0, 0.17, 0, Math.PI / 2 - 0.2, 0, 0, 1.15, 0.78, 1), D],
       [C(0.13, 0.17, 0.26, 10), M(0, -0.11, 0), P],
+      [TR(0.15, 0.016, 4, 20), M(0, -0.12, 0, Math.PI / 2 + 0.1, 0, 0, 1, 0.85, 1), D],
       [C(0.06, 0.075, 0.17, 8), M(0, 0.33, 0), P],
       [S(0.085, 10, 8), M(0.2, 0.25, 0), P], [S(0.085, 10, 8), M(-0.2, 0.25, 0), P],
       [K(0.03, 0.14, 4), M(0.06, 0.28, -0.12, -0.9, 0, -0.2), D], [K(0.03, 0.14, 4), M(-0.06, 0.28, -0.12, -0.9, 0, 0.2), D],
@@ -345,6 +399,7 @@
       [B(0.12, 0.012, 0.02), M(0, 0.04, 0.11, 0.2), D],
       [TR(0.128, 0.011, 4, 20, Math.PI * 1.1), M(0.0, 0.14, -0.04, 0, Math.PI / 2, 0.5, 1, 1.2, 1.2), D], [TR(0.128, 0.011, 4, 20, Math.PI * 1.1), M(0.0, 0.14, -0.04, 0, -Math.PI / 2, 0.5, 1, 1.2, 1.2), D],
       [K(0.022, 0.09, 4), M(0.03, 0.035, 0.105, Math.PI, 0, 0), 0xe8e8f0], [K(0.022, 0.09, 4), M(-0.03, 0.035, 0.105, Math.PI, 0, 0), 0xe8e8f0],
+      [K(0.014, 0.05, 4), M(0.0, 0.035, 0.112, Math.PI, 0, 0), 0xe8e8f0],
     ]);
     g.eye = vmerge([[S(0.06, 12, 8), M(0, 0.13, 0.095, 0, 0, 0, 1, 1, 0.62), 0xe8ff4a]]);
     // correntes em diagonal no peito e na cintura (elos alternados)
@@ -356,14 +411,16 @@
     around(-0.17, 0.165, 0.14, 22, 0.04);
     g.chains = vmerge(links);
     g.hips = vmerge([[S(1, 12, 8), M(0, 0.02, 0, 0, 0, 0, 0.17, 0.15, 0.14), P], [C(0.13, 0.15, 0.16, 10), M(0, 0.13, 0), P]]);
-    // cauda: corpo que afina até virar névoa encostando no chão
-    g.tail = vmerge([[sweep([[0, 0.02, 0], [0, -0.25, -0.02], [0, -0.5, -0.1], [0.02, -0.72, -0.24], [-0.02, -0.86, -0.42]], (u) => 0.16 * (1 - u * 0.85), 16, 9), null, P]]);
+    // cauda: corpo que afina até virar névoa encostando no chão, com listras escuras
+    const tpts = [[0, 0.02, 0], [0, -0.25, -0.02], [0, -0.5, -0.1], [0.02, -0.72, -0.24], [-0.02, -0.86, -0.42]];
+    g.tail = vmerge([[sweep(tpts, (u) => 0.16 * (1 - u * 0.85), 16, 9), null, P], [TR(0.145, 0.014, 4, 18), M(0, -0.2, -0.015, Math.PI / 2 + 0.1, 0, 0), D], [TR(0.11, 0.013, 4, 16), M(0.005, -0.48, -0.09, Math.PI / 2 + 0.3, 0, 0), D], [TR(0.07, 0.011, 4, 14), M(0.015, -0.68, -0.21, Math.PI / 2 + 0.6, 0, 0), D]]);
     g.mist = keep(sweep([[0, 0.0, 0], [0.03, -0.3, -0.04], [-0.04, -0.6, -0.16], [0.04, -0.86, -0.36], [0, -0.95, -0.6]], (u) => 0.22 * (1 - u * 0.75) + 0.02, 14, 8));
     g.mist2 = keep(sweep([[0, -0.2, 0.02], [-0.05, -0.5, 0], [0.05, -0.78, -0.18], [0, -0.92, -0.4]], (u) => 0.27 * (1 - u * 0.6), 12, 8));
-    g.arm = vmerge([[S(0.075, 10, 8), null, P], [limb(0.3, 0.058, 0.048), null, P], [TR(0.055, 0.01, 4, 12), M(0, -0.18, 0, Math.PI / 2), D]]);
-    const claws = (s) => { const l = []; for (let i = 0; i < 3; i++) l.push([K(0.012, 0.13, 4), M((-0.03 + i * 0.03) * s, -0.35, 0.02, Math.PI - 0.25, 0, 0), 0x1a1826]); return l; };
-    g.foreL = vmerge([[limb(0.25, 0.048, 0.042), null, P], [TR(0.052, 0.014, 4, 12), M(0, -0.2, 0, Math.PI / 2), AS.Cl], [S(0.05, 10, 8), M(0, -0.31, 0.005, 0, 0, 0, 0.95, 1.1, 0.7), P], ...claws(1)]);
-    g.foreR = vmerge([[limb(0.25, 0.048, 0.042), null, P], [TR(0.052, 0.014, 4, 12), M(0, -0.2, 0, Math.PI / 2), AS.Cl], [S(0.05, 10, 8), M(0, -0.31, 0.005, 0, 0, 0, 0.95, 1.1, 0.7), P], ...claws(-1)]);
+    g.arm = vmerge([[S(0.075, 10, 8), null, P], [limb(0.3, 0.058, 0.048), null, P], [TR(0.055, 0.01, 4, 12), M(0, -0.18, 0, Math.PI / 2), D], [TR(0.052, 0.009, 4, 12), M(0, -0.24, 0, Math.PI / 2), D]]);
+    g.fore = vmerge([[limb(0.25, 0.048, 0.04), null, P], [TR(0.052, 0.014, 4, 12), M(0, -0.2, 0, Math.PI / 2), AS.Cl], [TR(0.046, 0.009, 4, 12), M(0, -0.1, 0, Math.PI / 2), D]]);
+    // mãos magras com garras longas escuras
+    g.handL = vmerge(handItems({ s: 1, k: 1.0, col: P, n: 3, fl: 0.07, fr: 0.8, pw: 0.028, curl: 0.5, tip: 0x1a1826, tipL: 0.07 }));
+    g.handR = vmerge(handItems({ s: -1, k: 1.0, col: P, n: 3, fl: 0.07, fr: 0.8, pw: 0.028, curl: 0.5, tip: 0x1a1826, tipL: 0.07 }));
     return g;
   });
   function buildAssombro(c) {
@@ -372,7 +429,7 @@
     out.push(ghost(put(j.chest, g.chest, m)), put(j.chest, g.chains, MAT.ghChain), ghost(put(j.head, g.head, m)), put(j.head, g.eye, MAT.ghEye, 'eye'), ghost(put(j.hips, g.hips, m)));
     // a cauda fica presa ao quadril mas não acompanha as pernas (as pernas do boneco ficam escondidas)
     const tp = pivot(j.hips, 0, -0.02, 0, 'tail'); ghost(put(tp, g.tail, m)); put(tp, g.mist, MAT.ghMist, 'mist'); put(tp, g.mist2, MAT.ghMist2, 'mist2'); out.push(tp);
-    out.push(ghost(put(j.armL, g.arm, m)), ghost(put(j.armR, g.arm, m)), ghost(put(j.foreL, g.foreL, m)), ghost(put(j.foreR, g.foreR, m)));
+    out.push(ghost(put(j.armL, g.arm, m)), ghost(put(j.armR, g.arm, m)), ghost(put(j.foreL, g.fore, m)), ghost(put(j.foreR, g.fore, m)), ghost(put(j.handL, g.handL, m)), ghost(put(j.handR, g.handR, m)));
     c._xbGhost = out;
     return out;
   }
@@ -388,6 +445,8 @@
   function tickColosso(c, dt, parts) {
     const e = tagged(parts, 'emb'); if (e) { const k = 1 + Math.sin(G.W.time * 4) * 0.08; e.scale.set(k, k, 1); }
     // passos pesados: poeira quando o gigante anda
+    // Mudar de Tamanho: enquanto encolhido, segura a escala perto do tamanho normal (o relógio volta a crescer sozinho depois)
+    if (c.buffs.xbShrink && c._xbSc != null) { const want = (c._ox && c._ox.s0) || 1; c._xbSc = G.damp(c._xbSc, want, 14, dt); c.rig.root.scale.setScalar(c._xbSc); return; }
     if (c.grounded && Math.hypot(c.vel.x, c.vel.z) > 2 && (c._xbStep = (c._xbStep || 0) - dt) <= 0) { c._xbStep = 0.42; FX.dust(c.pos.clone().setY(0.05), low() ? 3 : 6, { spread: 1.2, size: 0.9 }); FX.shake(0.06); }
   }
   function tickInfinito(c, dt, parts) {
@@ -415,8 +474,11 @@
     const tp = tagged(parts, 'tail');
     if (tp) { // a cauda balança; no Toque de Plugue ela passa por cima do ombro e espeta à frente
       let rx = Math.sin(t * 2.1) * 0.12, ry = Math.sin(t * 1.4) * 0.35;
-      if (moving(c, 'ox214')) { const u = G.clamp((c.mt - 0.12) / 0.3, 0, 1), back = G.clamp((c.mt - 0.6) / 0.3, 0, 1); rx = -2.4 * G.E.snap(u) * (1 - back); ry = 0; }
-      tp.rotation.x = G.damp(tp.rotation.x, rx, 12, dt); tp.rotation.y = G.damp(tp.rotation.y, ry, 8, dt);
+      let st = 1;
+      if (moving(c, 'ox214')) { const u = G.clamp((c.mt - 0.2) / 0.22, 0, 1), back = G.clamp((c.mt - 0.62) / 0.3, 0, 1); rx = 3.3 * G.E.snap(u) * (1 - back); ry = 0; st = 1 + 0.5 * G.E.snap(u) * (1 - back); }
+      else if (moving(c, 'ox216')) { const u = G.clamp((c.mt - 0.05) / 0.15, 0, 1), back = G.clamp((c.mt - 0.75) / 0.25, 0, 1); rx = 3.1 * G.E.snap(u) * (1 - back); ry = 0; st = 1 + 0.5 * u * (1 - back); }
+      tp.rotation.x = G.damp(tp.rotation.x, rx, 14, dt); tp.rotation.y = G.damp(tp.rotation.y, ry, 8, dt);
+      const sz = G.damp(tp.scale.y, st, 16, dt); tp.scale.set(1, sz, sz);
     }
     for (const p of parts) p.traverse((o) => { if (o.userData.tag === 'tip') { const s = 1 + k * 0.9 + Math.sin(t * (8 + k * 20)) * 0.12 * (0.3 + k); o.scale.setScalar(s); } });
     if (ch > 10 && Math.random() < (low() ? 0.04 : 0.1) * (0.4 + k)) { const a = c.rig.jointPos('head').add(G.v3(G.rand(-0.4, 0.4), G.rand(0.3, 0.8), G.rand(-0.4, 0.1)).multiplyScalar(scl(c))); bolt(a, a.clone().add(G.v3(G.rand(-0.3, 0.3), G.rand(-0.3, 0.3), G.rand(-0.3, 0.3))), { w: 0.02, life: 0.08 }); }
@@ -494,7 +556,7 @@
   };
 
   // brilho rápido num osso (olho, mão, emblema)
-  A.xbFlash = (c, p) => { const pos = origin(c, p.from || 'chest'); FX.flash(pos, p.col || 0xffffff, (p.size || 1.4) * scl(c), p.dur || 0.2); if (p.glow) FX.glow(pos, p.glow, { color: p.col || 0xffffff, speed: 3 }); if (p.text) FX.text(c.pos.clone().setY(c.pos.y + 2.4 * scl(c)), p.text, 'omni'); if (p.sfx) G.SFX.play(p.sfx, 0.6); };
+  A.xbFlash = (c, p) => { const pos = origin(c, p.from || 'chest'); FX.flash(pos, p.col || 0xffffff, (p.size || 1.4) * 0.45 * scl(c), p.dur || 0.2); if (p.glow) FX.glow(pos, p.glow, { color: p.col || 0xffffff, speed: 3 }); if (p.text) FX.text(c.pos.clone().setY(c.pos.y + 2.4 * scl(c)), p.text, 'omni'); if (p.sfx) G.SFX.play(p.sfx, 0.6); };
   // energia sendo puxada para um ponto (carregar)
   A.xbGather = (c, p) => {
     const dur = p.dur || 0.6, col = p.col || 0xffffff, sc = scl(c), r = (p.r || 2) * sc;
@@ -760,9 +822,11 @@
     }
   });
   // toque de plugue: a cauda espeta o alvo, rouba chi e paralisa — tudo vira carga
+  // ponta da cauda do Dínamo no mundo (para os raios saírem do plugue)
+  function tailTip(c) { const P = c._oxP && c._oxP.dinamo, tp = P && tagged(P, 'tail'); if (!tp) return c.front(-0.4, 0.8); tp.updateWorldMatrix(true, false); return tp.localToWorld(new T.Vector3(0, -0.84, -1.1)); }
   A.xbPlug = (c, p) => {
     const reach = p.reach || 2.8, f = target(c, reach + 1.5);
-    const tip = c.front(1.0, 1.8);
+    const tip = tailTip(c);
     if (!f || flatD(f.pos, c.pos) > reach) { bolt(tip, c.front(reach, 1.1), { life: 0.12 }); FX.text(c.pos.clone().setY(c.pos.y + 2.2), 'longe', 'miss'); return; }
     faceTo(c, f.pos);
     const at = f.pos.clone().setY(f.pos.y + 1.2);
@@ -844,6 +908,163 @@
     }
   };
 
+  // ======================================================================
+  // ARQUÉTIPOS NOVOS DA RODADA 2
+  // ======================================================================
+  // ---------- COLOSSO ----------
+  // Peteleco Cósmico: um peteleco com dois dedos que arremessa o alvo longe
+  A.xbFlick = (c, p) => {
+    const sc = scl(c), range = (p.range || 2.4) * sc * 0.75, f = target(c, range + 1.5), hp = c.handPos('R');
+    FX.flash(hp, 0xffffff, 0.5 * sc, 0.12); FX.glow(hp, low() ? 4 : 10, { color: 0xffe8d0, speed: 4 }); G.SFX.play('whoosh', 0.7);
+    if (!f || flatD(f.pos, c.pos) > range) { FX.wind(c.front(range, 0.6), 4, { dir: c.fwdV.multiplyScalar(10), size: 0.5 }); return; }
+    faceTo(c, f.pos);
+    const at = f.pos.clone().setY(f.pos.y + 1);
+    const res = hitOne(c, f, { dmg: p.dmg || 24, kb: p.kb || 22, up: p.up || 8, stun: 0.6, heavy: true }, c.fwdV);
+    if (landed(res)) { FX.text(at.clone().setY(at.y + 1.4), 'PETELECO!', 'omni'); FX.streak(at, c.fwdV.setY(0.35).normalize(), 4, { color: 0xffffff, speed: 14, life: 0.35 }); }
+    ringFx(at, 0.2, 1.4, 0.25, 0xfff4e0, 0.8, c.fwdV); FX.shake(0.3); G.SFX.play('heavy', 0.8);
+  };
+  // Mudar de Tamanho: encolhe até o tamanho de uma pessoa, corre muito; ao crescer de volta empurra quem está perto
+  A.xbShrink = (c, p) => {
+    const dur = p.dur || 2.4;
+    c._xbSc = scl(c);
+    FX.flash(c.pos.clone().setY(c.pos.y + 1.4 * scl(c)), 0x7ae0ff, 1.2, 0.2); sphereFx(c.pos.clone().setY(c.pos.y + 1.6 * scl(c)), 2.4, 0.4, 0.3, 0xbfe8ff, 0.4, 'in');
+    FX.text(c.pos.clone().setY(c.pos.y + 2.2), 'ENCOLHEU', 'omni'); G.SFX.play('chosen', 0.6);
+    c.addBuff('speed', dur, { mult: p.spd || 2.4 });
+    c.addBuff('xbShrink', dur, {
+      tick: (q) => { if (Math.random() < (low() ? 0.15 : 0.4)) FX.streak(q.pos.clone().setY(q.pos.y + G.rand(0.3, 1.5)), q.fwdV.multiplyScalar(-1), 1.2, { color: 0x7ae0ff, speed: 2 }); },
+      end: (q) => {
+        q._xbSc = null;
+        if (!alive(q) || G.OmniReg.formOf(q) !== 'colosso') return;
+        // cresce de repente: empurrão em volta (não é tremor de chão)
+        const o = q.pos.clone().setY(1.2), r = p.r || 3.4;
+        sphereFx(o, 0.4, r, 0.35, 0xbfe8ff, 0.45); ringFx(q.pos.clone().setY(0.1), 0.4, r * 1.2, 0.35, 0x7ae0ff, 0.7); FX.shake(0.4); G.SFX.play('heavy', 0.8);
+        FX.text(o.clone().setY(o.y + 2.2), 'CRESCEU', 'omni');
+        for (const f of foes(q)) if (flatD(f.pos, q.pos) < r + 0.4) hitOne(q, f, { dmg: p.dmg || 16, kb: 13, up: 6, dir: dirTo(q.pos, f.pos) });
+      } });
+  };
+
+  // ---------- INFINITO ----------
+  // Constelação: estrelas aparecem em volta do alvo, se ligam por linhas (prende) e se fecham nele
+  A.xbConstellation = (c, p) => {
+    const f = target(c, p.range || 20); if (!f) { FX.text(c.pos.clone().setY(c.pos.y + 2.2), 'longe', 'miss'); return; }
+    const n = p.n || 6, r = p.r || 2.3, ctr = f.pos.clone(), hold = p.hold || 0.75, close = 0.22, life = hold + close + 0.1;
+    const pts = []; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.3; pts.push(G.v3(Math.sin(a) * r, 0.5 + ((i * 7) % 5) * 0.32, Math.cos(a) * r)); }
+    const g = new T.Group(); g.position.copy(ctr);
+    const stars = pts.map((q) => { const m = new T.Mesh(UNIT.oct, tmpM(0xffffff, 0.95)); m.position.copy(q); g.add(m); return m; });
+    const lg = new T.BufferGeometry(); const arr = new Float32Array(n * 2 * 3); lg.setAttribute('position', new T.BufferAttribute(arr, 3));
+    const lm = new T.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending }); lm.userData.tmp = true;
+    const line = new T.LineSegments(lg, lm); g.add(line);
+    FX.marker(ctr.clone().setY(0), r, hold, 0x1a1a50);
+    tempG(g, life, (k) => {
+      const u = k * life, sh = u < hold ? 1 : Math.max(0, 1 - (u - hold) / close);
+      stars.forEach((m, i) => { m.position.copy(pts[i]).multiplyScalar(sh).setY(G.lerp(1.1, pts[i].y, sh)); m.rotation.y += 0.2; m.scale.setScalar(0.13 * (u < 0.1 ? u / 0.1 : 1) * (1 + Math.sin(u * 30 + i) * 0.2)); });
+      const vis = Math.min(n, Math.floor(u / (hold * 0.6) * n));
+      for (let i = 0; i < n; i++) { const a = stars[i].position, b = stars[(i + 1) % n].position, on = i < vis; arr.set([a.x, a.y, a.z, on ? b.x : a.x, on ? b.y : a.y, on ? b.z : a.z], i * 6); }
+      lg.attributes.position.needsUpdate = true; lm.opacity = 0.9 * (k > 0.9 ? (1 - k) / 0.1 : 1);
+    });
+    G.SFX.play('chosen', 0.6);
+    // prende quem estiver dentro
+    for (const e of foes(c)) if (flatD(e.pos, ctr) < r) hitOne(c, e, { dmg: 4, kb: 0, up: 0, stun: hold + close + 0.15, root: hold + close + 0.15, minor: true });
+    G.W.later(hold + close, () => {
+      if (!alive(c)) return; const o = ctr.clone().setY(1.1);
+      FX.flash(o, 0xffffff, 1.6, 0.2); FX.glow(o, low() ? 10 : 24, { color: 0xbfe0ff, speed: 6, size: 0.16 }); ringFx(o, 0.2, 2.2, 0.3, 0xffffff, 0.7, G.v3(0, 1, 0)); FX.shake(0.3); G.SFX.play('boom', 0.5);
+      for (const e of foes(c)) if (flatD(e.pos, ctr) < r + 0.4) hitOne(c, e, { dmg: p.dmg || 26, kb: 5, up: 7, dir: UP.clone() });
+    }, c);
+  };
+
+  // ---------- NÚCLEO ----------
+  // Recuo Atômico: dispara uma rajada à frente e o coice o lança para trás em arco
+  A.xbRecoil = (c, p) => {
+    const f0 = target(c, 20); if (f0) faceTo(c, f0.pos);
+    const fw = c.fwdV, o = origin(c, 'hands');
+    A.oNova(c, { kind: 'atom', at: 'front', dist: 1.6, r: p.r || 2.4, dmg: p.dmg || 14, kb: 12, up: 4 });
+    FX.flash(o, 0xd8ff7a, 1.2, 0.2); for (let i = 0; i < (low() ? 3 : 7); i++) FX.streak(o.clone().add(G.v3(G.rand(-0.3, 0.3), G.rand(-0.3, 0.3), G.rand(-0.3, 0.3))), fw, 2.5, { color: 0xb8ff3a, speed: 12, life: 0.3 });
+    const dist = p.dist || 9, spd = p.spd || 17, T0 = dist / spd, y0 = c.pos.y, back = fw.clone().multiplyScalar(-1);
+    c.dash = { vel: back.multiplyScalar(spd), t: T0, noGrav: true, hit: null,
+      trail: (q) => { const k = 1 - Math.max(0, q.dash ? q.dash.t : 0) / T0; q.pos.y = y0 + Math.sin(Math.min(1, k) * Math.PI) * (p.lift || 1.8); if (Math.random() < 0.7) FX.glow(origin(q, 'chest'), 2, { color: 0xb8ff3a, speed: 1, dir: fw.clone().multiplyScalar(4) }); },
+      end: (q) => { q.pos.y = Math.max(0, y0); FX.dust(q.pos.clone().setY(0.05), 8, { spread: 1 }); ringFx(q.pos.clone().setY(0.08), 0.3, 1.6, 0.3, 0xb8ff3a, 0.6); } };
+    FX.shake(0.25); G.SFX.play('boom', 0.5); G.SFX.play('whoosh', 0.6);
+  };
+
+  // ---------- DÍNAMO ----------
+  // Cabo Magnético: o plugue da cauda voa até um ponto, prende e o Dínamo se puxa pelo cabo elétrico
+  A.xbGrapple = (c, p) => {
+    const f0 = target(c, (p.range || 13) + 2), fw = c.fwdV;
+    let to;
+    if (f0 && flatD(f0.pos, c.pos) < (p.range || 13) + 1) { faceTo(c, f0.pos); to = f0.pos.clone().addScaledVector(dirTo(f0.pos, c.pos), 1.6).setY(0); }
+    else to = c.pos.clone().addScaledVector(fw, p.range || 13).setY(0);
+    to = inArena(to);
+    const id = c.move && c.move.id, anchor = to.clone().setY(1.0), from = () => tailTip(c);
+    // o plugue voa e prende
+    bolt(from(), anchor, { w: 0.06, life: 0.2 }); FX.flash(anchor, DI.C, 0.9, 0.2); FX.glow(anchor, 8, { color: DI.C, speed: 3 });
+    const pl = new T.Mesh(UNIT.oct, tmpM(0xffffff, 0.95)); pl.position.copy(anchor); pl.scale.setScalar(0.12);
+    const dist = flatD(to, c.pos), spd = p.spd || 22, T0 = Math.max(0.12, dist / spd), y0 = c.pos.y, dir = dirTo(c.pos, to);
+    tempG(pl, T0 + 0.2, () => { pl.rotation.y += 0.3; });
+    G.SFX.play('zap', 0.8); G.SFX.play('thwip', 0.6);
+    G.W.later(0.08, () => {
+      if (!alive(c) || !moving(c, id)) return;
+      c.dash = { vel: dir.clone().multiplyScalar(spd), t: T0, noGrav: true, hit: null,
+        trail: (q) => { const k = 1 - Math.max(0, q.dash ? q.dash.t : 0) / T0; q.pos.y = y0 + Math.sin(Math.min(1, k) * Math.PI) * 0.7; if (Math.random() < 0.8) bolt(from(), anchor, { w: 0.035, life: 0.06 }); },
+        end: (q) => { q.pos.y = Math.max(0, y0); FX.flash(q.pos.clone().setY(1), DI.C, 1.2, 0.15); ringFx(q.pos.clone().setY(0.08), 0.3, p.r || 2.2, 0.3, DI.C, 0.8);
+          for (const e of foes(q)) if (flatD(e.pos, q.pos) < (p.r || 2.2) + 0.4) { bolt(q.pos.clone().setY(1), e.pos.clone().setY(e.pos.y + 1), { w: 0.05 }); hitOne(q, e, { dmg: p.dmg || 9, kb: 5, up: 2, para: p.para || 0.35 }); }
+          G.SFX.play('zap', 0.6); } };
+    }, c);
+  };
+
+  // ---------- ASSOMBRO ----------
+  // Susto: a cara fantasma cresce para fora do corpo e avança — quem estiver à frente congela de medo
+  A.xbScare = (c, p) => {
+    const fw = c.fwdV, o = origin(c, 'eye');
+    const g = new T.Group(); const face = new T.Mesh(UNIT.sph, tmpM(0xb8b4e0, 0.38, false)); face.scale.set(0.8, 1, 0.55); const eye = new T.Mesh(UNIT.sph, tmpM(0xe8ff4a, 0.95)); eye.scale.set(0.34, 0.34, 0.12); eye.position.z = 0.5;
+    const pup = new T.Mesh(UNIT.sph, tmpM(0x101010, 0.9, false)); pup.scale.set(0.05, 0.25, 0.04); pup.position.z = 0.58;
+    const jaw = new T.Mesh(UNIT.ring, tmpM(0x2a2640, 0.8, false)); jaw.scale.set(0.5, 0.22, 0.5); jaw.position.set(0, -0.55, 0.42);
+    g.add(face, eye, pup, jaw); g.position.copy(o); g.lookAt(o.clone().add(fw));
+    const len = p.len || 6.5;
+    tempG(g, 0.5, (k) => { const s = 0.3 + G.E.out(k) * 0.9; g.scale.setScalar(s); g.position.copy(o).addScaledVector(fw, 0.4 + k * len * 0.5); face.material.opacity = 0.38 * (1 - k); eye.material.opacity = 0.95 * (1 - k * k); pup.material.opacity = 0.9 * (1 - k); jaw.material.opacity = 0.8 * (1 - k); });
+    for (let i = 0; i < 2; i++) G.W.later(i * 0.08, () => ringFx(c.front(1.5 + i * 1.8, 1.3), 0.4 + i * 0.4, 1.6 + i * 0.8, 0.3, 0xcfd8ff, 0.5, fw), c);
+    FX.flash(o, 0xe8ff4a, 0.5, 0.15);
+  };
+  // Mergulho Sombrio: afunda no chão, desliza por baixo como uma sombra e sai debaixo do alvo
+  A.xbSink = (c, p) => {
+    const f0 = target(c, (p.range || 12) + 2);
+    let to = f0 && flatD(f0.pos, c.pos) < (p.range || 12) + 1 ? f0.pos.clone() : c.pos.clone().addScaledVector(c.fwdV, p.range || 12);
+    to = inArena(to.setY(0));
+    const dist = flatD(to, c.pos), dir = dist > 0.1 ? dirTo(c.pos, to) : c.fwdV, T0 = p.travel || 0.45, spd = dist / T0;
+    c.inv = Math.max(c.inv, T0 + 0.5);
+    const disc = new T.Mesh(UNIT.disc, tmpM(0x120a22, 0.7, false)); disc.rotation.x = -Math.PI / 2;
+    tempG(disc, T0 + 0.35, (k) => { disc.position.copy(c.pos).setY(0.03); const s = 0.9 * Math.min(1, k * 5) * (k > 0.8 ? (1 - k) / 0.2 : 1); disc.scale.setScalar(Math.max(0.01, s)); });
+    c.dash = { vel: dir.clone().multiplyScalar(spd), t: T0, hit: null,
+      trail: (q) => { if (Math.random() < 0.6) FX.glow(q.pos.clone().setY(0.15), 1, { color: 0x6a5ab8, speed: 0.6, size: 0.3 }); },
+      end: (q) => { if (f0) faceTo(q, f0.pos); } };
+    FX.glow(c.pos.clone().setY(0.2), 10, { color: 0xcfd8ff, speed: 2 }); G.SFX.play('umhowl', 0.4);
+  };
+  A.xbEmerge = (c, p) => {
+    const o = c.pos.clone().setY(0.1);
+    FX.glow(o.clone().setY(1), low() ? 8 : 18, { color: 0xcfd8ff, speed: 5, dir: UP.clone().multiplyScalar(4) }); ringFx(o, 0.2, 2, 0.3, 0x6a5ab8, 0.7); FX.dust(o, 6, { spread: 1 });
+    G.SFX.play('umhowl', 0.6);
+    for (const f of foes(c)) if (flatD(f.pos, c.pos) < (p.r || 1.9)) hitOne(c, f, { dmg: p.dmg || 16, kb: 3, up: p.up || 9, stun: 0.5, slow: 1.5, dir: UP.clone() });
+  };
+  // Tentáculos do Peito: tentáculos fantasmas saem do peito e chicoteiam em leque à frente
+  const TENTG = keep(sweep([[0, 0, 0], [0.04, 0.03, 0.25], [-0.05, 0.05, 0.5], [0.04, 0.02, 0.75], [0, 0, 1]], (u) => 0.07 * (1 - u * 0.85), 18, 6));
+  A.xbTentacles = (c, p) => rep(c, p, (i) => {
+    const len = p.len || 5.5, ang = p.ang || 0.55, f0 = target(c, len + 2); if (f0) faceTo(c, f0.pos);
+    const o = origin(c, 'chest'), fw = c.fwdV, n = low() ? 3 : 5;
+    for (let k = 0; k < n; k++) {
+      const a = c.yaw + (k - (n - 1) / 2) * (ang * 2 / (n - 1)) * (i % 2 ? -1 : 1), dy = G.rand(-0.35, 0.15);
+      const m = new T.Mesh(TENTG, tmpM(k % 2 ? 0xbab4e8 : 0x7a70c0, 0.8, false)); m.position.copy(o);
+      m.lookAt(o.clone().add(G.v3(Math.sin(a), dy, Math.cos(a))));
+      const L = len * G.rand(0.8, 1), sw = G.rand(-0.6, 0.6);
+      tempG(m, 0.42, (u) => { const s = u < 0.35 ? G.E.out(u / 0.35) : 1 - (u - 0.35) / 0.65; m.scale.set(1 + s * 0.5, 1 + s * 0.5, Math.max(0.02, s * L)); m.rotateOnAxis(UP, sw * 0.05); m.material.opacity = 0.8 * (u > 0.7 ? (1 - u) / 0.3 : 1); });
+    }
+    G.SFX.play('umslash', 0.6); G.SFX.play('umhowl', 0.3);
+    for (const f of foes(c)) {
+      const d = flatD(f.pos, c.pos); if (d > len + 0.4) continue;
+      const to = dirTo(c.pos, f.pos); if (d > 0.8 && to.dot(fw) < Math.cos(ang)) continue;
+      const last = i === (p.n || 1) - 1;
+      if (landed(hitOne(c, f, last ? { dmg: p.lastDmg || p.dmg, kb: 0, up: 3, stun: 0.6, slow: 1.5 } : { dmg: p.dmg || 10, kb: 1, up: 0, stun: 0.4 }, to)) && last && !f.boss) pullTo(c, f, 1.6);
+    }
+  });
+
   // ---------- Dínamo: o dano recebido durante o Absorver vira carga (antes do corte de 75%) ----------
   const prevHit = G.hit;
   G.hit = (tgt, o) => {
@@ -874,6 +1095,9 @@
   PO.xbCoDive = { spine: [0.55], chest: [0.35], head: [-0.5], armL: [-2.6, 0, 0.75], foreL: [-0.25], armR: [-2.6, 0, -0.75], foreR: [-0.25], legL: [0.35, 0, 0.15], shinL: [0.6], legR: [0.25, 0, -0.15], shinR: [0.5] };
   PO.xbCoCharge = { spine: [-0.15], chest: [-0.25, 0, 0], head: [-0.3], armL: [0.55, 0, 0.6], foreL: [-1.0], armR: [0.55, 0, -0.6], foreR: [-1.0], legL: [-0.35, 0, 0.3], shinL: [0.5], legR: [0.25, 0, -0.3], shinR: [0.45] };
   PO.xbCoCross = { spine: [0.05], chest: [0.08, 0, 0], head: [0.05], armL: [-1.45, 0, -0.55], foreL: [-1.05], handL: [0], armR: [-1.45, 0, 0.5], foreR: [-0.95], handR: [0], legL: [-0.45, 0, 0.28], shinL: [0.55], footL: [-0.1], legR: [0.35, 0, -0.28], shinR: [0.45] };
+
+  PO.xbCoFlickPrep = { root: [0, -0.08, 0], spine: [0.4, -0.15, 0], chest: [0.25, -0.2, 0], head: [-0.2, 0.15, 0], armR: [-1.0, 0, 0.2], foreR: [-0.9], handR: [0.9], armL: [-0.4, 0, 0.6], foreL: [-0.9], legL: [-0.6, 0, 0.22], shinL: [0.8], footL: [-0.2], legR: [0.2, 0, -0.22], shinR: [0.5] };
+  PO.xbCoFlick = { root: [0, -0.04, 0], spine: [0.3, -0.3, 0], chest: [0.2, -0.45, 0], head: [-0.1, 0.3, 0], armR: [-1.5, 0, 0.15], foreR: [-0.1], handR: [-0.9], armL: [-0.4, 0, 0.7], foreL: [-1.0], legL: [-0.6, 0, 0.22], shinL: [0.75], legR: [0.3, 0, -0.22], shinR: [0.4] };
 
   // ---------- Infinito: quase imóvel, gestos lentos e amplos ----------
   PO.xbInStance = { spine: [-0.05], chest: [-0.06, 0, 0], head: [0.02], armL: [-0.12, 0, 0.28], foreL: [-0.35], handL: [0.1], armR: [-0.12, 0, -0.28], foreR: [-0.35], handR: [0.1], legL: [-0.04, 0, 0.07], shinL: [0.06], legR: [0.04, 0, -0.07], shinR: [0.06] };
@@ -915,7 +1139,10 @@
   PO.xbAsStance = { spine: [0.28], chest: [0.22, 0, 0], head: [-0.25], armL: [-0.65, 0, 0.45], foreL: [-1.05], handL: [0.55], armR: [-0.65, 0, -0.45], foreR: [-1.05], handR: [0.55], legL: [0.05, 0, 0.04], shinL: [0.05], legR: [0.05, 0, -0.04], shinR: [0.05] };
   PO.xbAsLunge = { spine: [0.6], chest: [0.3, 0, 0], head: [-0.55], armL: [-2.5, 0, 0.25], foreL: [-0.1], handL: [0.4], armR: [-2.5, 0, -0.25], foreR: [-0.1], handR: [0.4] };
   PO.xbAsCloak = { spine: [0.35], chest: [0.3, 0, 0], head: [0.35], armL: [-1.0, 0, -0.85], foreL: [-1.8], handL: [0.4], armR: [-1.0, 0, 0.85], foreR: [-1.8], handR: [0.4] };
-  PO.xbAsScare = { spine: [-0.1], chest: [-0.3, 0, 0], head: [0.2], armL: [-2.3, 0, 0.95], foreL: [-0.6], handL: [0.9], armR: [-2.3, 0, -0.95], foreR: [-0.6], handR: [0.9] };
+  // susto: inclina para a frente, cabeça esticada e garras abertas para os lados (nada passa por cima da cabeça)
+  PO.xbAsScare = { spine: [0.4], chest: [0.15, 0, 0], head: [-0.25], armL: [-1.5, 0, 1.0], foreL: [-0.45], handL: [0.7], armR: [-1.5, 0, -1.0], foreR: [-0.45], handR: [0.7] };
+  PO.xbAsSink = { root: [0, -2.1, 0], spine: [0.2], chest: [0.1, 0, 0], head: [-0.3], armL: [-2.9, 0, 0.3], foreL: [-0.2], armR: [-2.9, 0, -0.3], foreR: [-0.2] };
+  PO.xbAsOpen = { spine: [-0.1], chest: [-0.3, 0, 0], head: [0.1], armL: [-0.2, 0, 1.25], foreL: [-0.4], handL: [0.4], armR: [-0.2, 0, -1.25], foreR: [-0.4], handR: [0.4] };
   PO.xbAsClawR = { spine: [0.3, -0.3, 0], chest: [0.2, -0.65, 0], head: [-0.2, 0.4, 0], armR: [-1.45, 0, 0.35], foreR: [-0.2], handR: [0.6], armL: [-0.6, 0, 0.7], foreL: [-1.0] };
   PO.xbAsThrow = { spine: [0.15, -0.2, 0], chest: [0.1, -0.35, 0], head: [-0.15], armR: [-1.6, 0, -0.15], foreR: [-0.05], handR: [-0.3], armL: [-0.6, 0, 0.5], foreL: [-1.1] };
   PO.xbAsPull = { spine: [-0.15, 0.25, 0], chest: [-0.15, 0.45, 0], head: [-0.2, -0.3, 0], armR: [-0.35, 0, -0.35], foreR: [-1.8], handR: [0.4], armL: [-0.9, 0, 0.6], foreL: [-0.6] };
@@ -940,9 +1167,9 @@
     mv('ox162', 'Tapa Colossal', 'atk', 8, 3, [0, 6], 'Um tapa de mão aberta que varre tudo à frente e arremessa longe.',
       K3(cS, [[0.32, 'xbCoSlapBack', 'io'], [0.5, 'xbCoSlapFwd', 'snap'], [0.8, 'xbCoSlapFwd']], 0.8),
       [[0.5, 'xbSwipe', { len: 6.2, ang: 1.05, y: 1.15, dmg: 26, kb: 14, up: 4, side: 1, col: 0xffe8d0 }]], { mob: 0.15 }),
-    mv('ox163', 'Arremesso de Pedregulho', 'atk', 10, 4, [4, 22], 'Arranca um pedregulho do chão, ergue sobre a cabeça e arremessa em arco: explode na queda.',
-      K3(cS, [[0.3, 'xbCoReach', 'io'], [0.55, 'xbCoLift', 'io'], [0.85, 'xbCoLift'], [1.0, 'xbCoThrow', 'snap'], [1.25, 'xbCoThrow']], 1.25),
-      [[0.32, 'xbHeld', { size: 0.85, dur: 0.68 }], [1.0, 'oShot', { kind: 'rock', from: 'hands', size: 1.2, spd: 15, arc: 14, dmg: 30, kb: 10, up: 5, boom: 3.2, boomDmg: 18 }]], { mob: 0 }),
+    mv('ox163', 'Peteleco Cósmico', 'atk', 8, 3, [0, 5], 'Abaixa e dá um peteleco com dois dedos: o alvo voa longe pela arena.',
+      K3(cS, [[0.3, 'xbCoFlickPrep', 'io'], [0.55, 'xbCoFlickPrep'], [0.62, 'xbCoFlick', 'snap'], [0.9, 'xbCoFlick']], 0.9),
+      [[0.62, 'xbFlick', { range: 2.6, dmg: 24, kb: 22, up: 8 }]], { mob: 0 }),
     mv('ox164', 'Agarrão Gigante', 'ctl', 11, 5.5, [0, 5], 'Agarra o alvo com uma mão só, aperta e o esmaga contra o chão.',
       K3(cS, [[0.28, 'xbCoReach', 'snap'], [0.55, 'xbCoSqueeze', 'io'], [1.2, 'xbCoSqueeze'], [1.38, 'xbCoSlam', 'snap'], [1.65, 'xbCoSlam']], 1.65),
       [[0.3, 'xbGrab', { range: 2.6, dmg: 8, hold: 1.05, tick: 4, slamDmg: 30 }]], { mob: 0 }),
@@ -952,9 +1179,9 @@
     mv('ox166', 'Rugido do Colosso', 'def', 8, 8, [0, 30], 'Ruge tão alto que empurra todos para longe; fica com a pele dura (metade do dano) e mais forte por 4s.',
       K3(cS, [[0.3, 'xbCoCharge', 'io'], [0.45, 'xbCoRoar', 'snap'], [1.05, 'xbCoRoar']], 1.05),
       [[0.45, 'oNova', { kind: 'sonic', r: 6, dmg: 8, kb: 16 }], [0.47, 'oBuff', { kind: 'cosmic', armor: 0.5, dur: 4, power: 0.15, text: 'RUGIDO' }], [0.47, 'xbBubble', { dur: 4, col: 0xff6a4a, r: 0.95, alpha: 0.12 }]], { mob: 0 }),
-    mv('ox167', 'Queda de Corpo', 'mob', 9, 4, [0, 16], 'Salta alto e despenca de barriga em cima do alvo: tremor enorme na queda.',
-      K3(cS, [[0.25, 'xbCoCrouch', 'io'], [0.35, 'xbCoDive', 'snap'], [1.05, 'xbCoDive'], [1.2, 'xbCoSlam', 'snap'], [1.45, 'xbCoSlam']], 1.45),
-      [[0.35, 'oLeap', { kind: 'quake', vy: 15, fwd: 13, slam: { kind: 'quake', r: 5.2, dmg: 30, kb: 8, up: 9 } }]], { noLock: true }),
+    mv('ox167', 'Mudar de Tamanho', 'mob', 6, 4, [0, 30], 'Encolhe até o tamanho de uma pessoa e corre muito rápido por 2,6s; quando volta a crescer de repente, empurra e machuca quem estiver perto.',
+      K3(cS, [[0.2, 'xbCoCrouch', 'io'], [0.45, 'xbCoCrouch']], 0.45, 0.2),
+      [[0.22, 'xbShrink', { dur: 2.6, spd: 2.4, r: 3.4, dmg: 16 }]], { noLock: true }),
     mv('ox168', 'Raio Cósmico', 'sup', 60, 20, [0, 30], 'SUPREMA: cruza os braços e dispara o raio cósmico — um feixe enorme e contínuo que segue o alvo.',
       K3(cS, [[0.35, 'xbCoCharge', 'io'], [0.75, 'xbCoCross', 'snap'], [2.2, 'xbCoCross']], 2.2, 0.3),
       [[0.1, 'xbGather', { from: 'chest', col: 0x7ae0ff, core: 0xeaffff, dur: 0.65, r: 1.6, size: 0.4 }], [0.75, 'xbBeam', { from: 'chest', col: 0x5ad8ff, core: 0xf0ffff, dur: 1.45, tick: 0.12, len: 30, w: 2.2, dmg: 6, kb: 1.5, lastDmg: 26, lastKb: 16, lastUp: 5, turn: 1.4, shake: 0.25 }]], { mob: 0 }),
@@ -981,9 +1208,9 @@
     mv('ox176', 'Portal Estelar', 'mob', 5, 3, [0, 30], 'Abre um portal estrelado e sai logo atrás do alvo.',
       K3(iS, [[0.2, 'xbInPoint', 'io'], [0.45, 'xbInPoint']], 0.45),
       [[0.22, 'xbPortal', { behind: 1.8 }]], { noLock: true }),
-    mv('ox177', 'Chuva de Estrelas', 'atk', 10, 4, [0, 22], 'Ergue os braços e estrelas cadentes caem em volta do alvo.',
-      K3(iS, [[0.35, 'xbInRaise', 'io'], [1.15, 'xbInRaise']], 1.15),
-      [[0.35, 'xbRain', { n: 9, gap: 0.09, r: 2.2, dmg: 9 }]]),
+    mv('ox177', 'Constelação', 'atk', 10, 4, [0, 20], 'Desenha uma constelação em volta do alvo: as estrelas se ligam, prendem quem está dentro e se fecham nele.',
+      K3(iS, [[0.3, 'xbInOpen', 'io'], [0.85, 'xbInOpen'], [1.05, 'xbInGrasp', 'snap'], [1.3, 'xbInGrasp']], 1.3),
+      [[0.3, 'xbConstellation', { n: 6, r: 2.3, hold: 0.65, dmg: 26 }]]),
     mv('ox178', 'Big Bang', 'sup', 60, 20, [0, 30], 'SUPREMA: comprime o universo num ponto e o deixa explodir — acerta todos os inimigos onde estiverem, sem bloqueio.',
       K3(iS, [[0.4, 'xbInImplode', 'io'], [1.1, 'xbInImplode'], [1.2, 'xbInOpen', 'snap'], [1.6, 'xbInOpen']], 1.6),
       [[0.15, 'xbGather', { from: 'chest', col: 0xffffff, core: 0x000000, dur: 1.0, r: 3, size: 0.5, sfx: 'umdark' }], [1.2, 'xbBigBang', { dmg: 72 }]], { mob: 0 }),
@@ -1001,15 +1228,15 @@
     mv('ox183', 'Aura Radioativa', 'ctl', 9, 7, [0, 4], 'Libera radiação por 4s: quem fica perto leva dano o tempo todo e anda devagar.',
       K3(nS, [[0.25, 'xbNuCurl', 'io'], [0.4, 'xbNuArmsOut', 'snap'], [0.75, 'xbNuArmsOut']], 0.75),
       [[0.4, 'xbAura', { dur: 4, r: 3.4, tick: 0.4, dmg: 4.5, slow: 0.6 }], [0.4, 'xbFlash', { from: 'chest', col: 0xb8ff3a, size: 2.2, glow: 16 }]]),
-    mv('ox184', 'Punho de Plutônio', 'atk', 8, 3, [0, 9], 'Avança e dá um soco carregado de plutônio que explode no impacto.',
-      K3(nS, [[0.18, 'xbNuWind', 'io'], [0.42, 'xbNuPunch', 'snap'], [0.7, 'xbNuPunch']], 0.7),
-      [[0.18, 'oDash', { kind: 'atom', to: 'target', dist: 7, spd: 28 }], [0.44, 'oNova', { kind: 'atom', at: 'front', dist: 1.3, r: 1.9, dmg: 26, kb: 12, up: 5 }]], { noLock: true }),
+    mv('ox184', 'Punho de Plutônio', 'atk', 8, 3, [0, 5], 'Carrega o punho com plutônio e soca: explode no impacto e a onda segue em cone à frente.',
+      K3(nS, [[0.3, 'xbNuWind', 'io'], [0.5, 'xbNuPunch', 'snap'], [0.8, 'xbNuPunch']], 0.8),
+      [[0.08, 'xbGather', { from: 'R', col: 0xb8ff3a, dur: 0.4, r: 0.8, size: 0.18 }], [0.5, 'oNova', { kind: 'atom', at: 'front', dist: 1.4, r: 2.0, dmg: 26, kb: 12, up: 5 }], [0.52, 'oCone', { kind: 'atom', len: 5, ang: 0.35, dmg: 8, kb: 6 }]], { mob: 0.15 }),
     mv('ox185', 'Bomba de Nêutrons', 'ctl', 10, 5.5, [3, 16], 'Lança uma bomba que pousa, pisca e explode: atordoa e deixa lento todos na área.',
       K3(nS, [[0.25, 'xbNuCurl', 'io'], [0.45, 'xbNuLob', 'snap'], [0.7, 'xbNuLob']], 0.7),
       [[0.45, 'xbNeutron', { r: 3.6, fuse: 0.8, dmg: 20, stun: 1.2 }]]),
-    mv('ox186', 'Voo Atômico', 'mob', 6, 3, [0, 16], 'Voa como um cometa verde até o alvo e cai soltando uma pequena explosão.',
-      K3(nS, [[0.15, 'xbNuCurl', 'io'], [0.25, 'xbNuFly', 'snap'], [0.75, 'xbNuFly'], [0.9, 'xbNuPunch', 'snap']], 0.9),
-      [[0.25, 'oDash', { kind: 'atom', to: 'target', dist: 12, spd: 20, lift: 2.6, dmg: 10, kb: 5, endNova: { r: 2.6, dmg: 14, kb: 8, up: 4 } }]], { noLock: true }),
+    mv('ox186', 'Recuo Atômico', 'mob', 6, 3, [0, 8], 'Dispara uma rajada atômica à frente e o coice o lança para trás num arco — ataca e foge ao mesmo tempo.',
+      K3(nS, [[0.15, 'xbNuOrb', 'io'], [0.25, 'xbNuPush', 'snap'], [0.8, 'xbNuPush'], [0.92, 'xbNuGuard', 'io']], 0.92, 0.25),
+      [[0.25, 'xbRecoil', { dist: 9, spd: 17, lift: 1.8, dmg: 14 }]], { noLock: true }),
     mv('ox187', 'Reator Blindado', 'def', 7, 8, [0, 30], 'Cruza os braços e sobrecarrega a armadura: metade do dano por 3s, escudo de 60 e um pulso que afasta quem está perto.',
       K3(nS, [[0.2, 'xbNuGuard', 'snap'], [0.8, 'xbNuGuard']], 0.8),
       [[0.22, 'oBuff', { kind: 'atom', armor: 0.5, dur: 3, shield: 60, text: 'REATOR BLINDADO' }], [0.22, 'xbBubble', { dur: 3, col: 0x8aff3a, r: 1.15, alpha: 0.2 }], [0.24, 'oNova', { kind: 'atom', r: 2.6, dmg: 6, kb: 12 }]]),
@@ -1030,15 +1257,15 @@
     mv('ox213', 'Chicote de Antena', 'atk', 7, 2.5, [0, 5], 'Chicoteia com as antenas duas vezes à frente; cada acerto carrega energia.',
       K3(dS, [[0.15, 'xbDiWhipA', 'snap'], [0.32, 'xbDiWhipB', 'snap'], [0.55, 'xbDiWhipB']], 0.55),
       [[0.15, 'xbWhip', { n: 2, gap: 0.17, len: 4.8, ang: 0.55, dmg: 11, kb: 2, lastKb: 8, gain: 6, para: 0.15 }]]),
-    mv('ox214', 'Toque de Plugue', 'ctl', 9, 5, [0, 8], 'Avança e espeta o plugue da cauda no alvo: paralisa, rouba chi e vira carga.',
-      K3(dS, [[0.15, 'xbDiCrouch', 'io'], [0.42, 'xbDiSting', 'snap'], [0.8, 'xbDiSting']], 0.8),
-      [[0.12, 'oDash', { kind: 'bolt', to: 'target', dist: 6, spd: 26 }], [0.42, 'xbPlug', { reach: 2.8, dmg: 12, drain: 22, para: 0.9 }]], { noLock: true }),
+    mv('ox214', 'Toque de Plugue', 'ctl', 9, 5, [0, 5], 'Estica a cauda por cima do ombro e espeta o plugue no alvo: paralisa, rouba chi e vira carga.',
+      K3(dS, [[0.18, 'xbDiCrouch', 'io'], [0.42, 'xbDiSting', 'snap'], [0.8, 'xbDiSting']], 0.8),
+      [[0.42, 'xbPlug', { reach: 5, dmg: 12, drain: 22, para: 0.9 }]], { mob: 0 }),
     mv('ox215', 'Rajada Dupla', 'atk', 8, 3, [2, 18], 'Dispara dois raios dos dedos de plugue que atravessam os inimigos.',
       K3(dS, [[0.15, 'xbDiShoot', 'snap'], [0.32, 'xbDiShoot']], 0.32),
       [[0.15, 'oShot', { kind: 'bolt', n: 2, spread: 0.1, spd: 34, size: 0.28, dmg: 12, kb: 4, pierce: true, para: 0.15 }], [0.3, 'oShot', { kind: 'bolt', n: 2, spread: 0.1, spd: 34, size: 0.28, dmg: 8, kb: 5, pierce: true }]]),
-    mv('ox216', 'Salto Magnético', 'mob', 5, 3, [0, 14], 'Se repele do chão num salto magnético e cai no alvo com um choque.',
-      K3(dS, [[0.15, 'xbDiCrouch', 'io'], [0.25, 'xbDiLeap', 'snap'], [0.75, 'xbDiLeap'], [0.85, 'xbDiGround', 'snap'], [1.0, 'xbDiGround']], 1.0),
-      [[0.25, 'oLeap', { kind: 'bolt', vy: 11, fwd: 11, slam: { kind: 'bolt', r: 2.6, dmg: 14, kb: 6, up: 5, para: 0.3 } }]], { noLock: true }),
+    mv('ox216', 'Cabo Magnético', 'mob', 5, 3, [0, 13], 'Lança o plugue da cauda até um ponto, prende e se puxa pelo cabo elétrico; chega dando um choque em volta.',
+      K3(dS, [[0.08, 'xbDiSting', 'snap'], [0.2, 'xbDiLeap', 'io'], [0.75, 'xbDiLeap'], [0.85, 'xbDiCrouch', 'io']], 0.85),
+      [[0.06, 'xbGrapple', { range: 13, spd: 22, dmg: 9, para: 0.35 }]], { noLock: true }),
     mv('ox217', 'Sobrecarga', 'ctl', 10, 6, [0, 6], 'Crava a mão no chão e sobrecarrega a área: arcos elétricos saltam três vezes em todos por perto e paralisam (a carga deixa mais forte).',
       K3(dS, [[0.25, 'xbDiGround', 'snap'], [1.05, 'xbDiGround']], 1.05),
       [[0.28, 'xbOverload', { n: 3, gap: 0.3, r: 6, dmg: 7, para: 0.4 }]], { mob: 0 }),
@@ -1056,21 +1283,21 @@
     mv('ox222', 'Intangível', 'def', 5, 5, [0, 30], 'Fica quase invisível e intocável por 1,5s, deslizando mais rápido.',
       K3(aS, [[0.2, 'xbAsCloak', 'io'], [0.55, 'xbAsCloak']], 0.55),
       [[0.18, 'xbPhase', { dur: 1.5, spd: 1.35 }]]),
-    mv('ox223', 'Susto', 'ctl', 8, 4.5, [0, 7], 'Abre o olho e mostra a cara verdadeira: quem está à frente fica paralisado de medo e lento.',
-      K3(aS, [[0.25, 'xbAsCloak', 'io'], [0.4, 'xbAsScare', 'snap'], [0.85, 'xbAsScare']], 0.85),
-      [[0.4, 'oCone', { kind: 'ghost', len: 7, ang: 0.65, dmg: 10, kb: 8, stun: 1.0, slow: 2 }], [0.4, 'xbFlash', { from: 'eye', col: 0xe8ff4a, size: 1.6, glow: 10 }]]),
+    mv('ox223', 'Susto', 'ctl', 8, 4.5, [0, 7], 'Mostra a cara verdadeira: um rosto fantasma enorme avança e quem está à frente fica paralisado de medo e lento.',
+      K3(aS, [[0.22, 'xbAsCloak', 'io'], [0.38, 'xbAsScare', 'snap'], [0.85, 'xbAsScare']], 0.85),
+      [[0.38, 'xbScare', { len: 6.5 }], [0.4, 'oCone', { kind: 'ghost', len: 7, ang: 0.65, dmg: 10, kb: 8, stun: 1.0, slow: 2 }]], { mob: 0 }),
     mv('ox224', 'Garras Espectrais', 'atk', 7, 2.5, [0, 10], 'Some e reaparece em volta do alvo arranhando três vezes.',
       K3(aS, [[0.15, 'xbAsClawR', 'snap'], [0.32, '~xbAsClawR', 'snap'], [0.5, 'xbAsClawR', 'snap'], [0.7, 'xbAsClawR']], 0.7),
       [[0.15, 'oMelee', { kind: 'ghost', blink: true, n: 3, gap: 0.17, dmg: 8, kb: 1, lastDmg: 14, lastKb: 9, rad: 1.2 }]], { noLock: true }),
     mv('ox225', 'Correntes Fantasmas', 'atk', 9, 4, [2, 12], 'Arremessa as correntes, laça o alvo, puxa para perto e dá um tranco que o joga para cima.',
       K3(aS, [[0.18, 'xbAsThrow', 'snap'], [0.4, 'xbAsThrow'], [0.55, 'xbAsPull', 'snap'], [0.85, 'xbAsPull']], 0.85),
       [[0.2, 'xbChain', { range: 12, dmg: 12, dmg2: 12, root: 0.8 }]]),
-    mv('ox226', 'Atravessar', 'mob', 5, 3, [0, 14], 'Fica intangível e passa voando através do alvo, gelando quem atravessa.',
-      K3(aS, [[0.15, 'xbAsDive', 'snap'], [0.6, 'xbAsDive']], 0.6),
-      [[0.12, 'xbPhase', { dur: 0.6, text: false }], [0.15, 'oDash', { kind: 'ghost', to: 'behind', dist: 9, spd: 24, dmg: 12, kb: 2, slow: 1.5 }]], { noLock: true }),
-    mv('ox227', 'Grito do Além', 'atk', 9, 4, [0, 15], 'Um lamento fantasma em linha reta que atravessa todos e atordoa.',
-      K3(aS, [[0.25, 'xbAsWailUp', 'io'], [0.42, 'xbAsWail', 'snap'], [0.8, 'xbAsWail']], 0.8),
-      [[0.42, 'oBeam', { kind: 'sonic', hand: 'C', len: 15, w: 0.8, dmg: 24, kb: 9, stun: 0.6 }], [0.42, 'xbFlash', { from: 'eye', col: 0xe8ff4a, size: 1.2 }]]),
+    mv('ox226', 'Mergulho Sombrio', 'mob', 5, 3, [0, 12], 'Afunda no chão, desliza por baixo como uma sombra e sai debaixo do alvo, jogando-o para cima.',
+      K3(aS, [[0.25, 'xbAsSink', 'io'], [0.75, 'xbAsSink'], [0.95, 'xbAsRise', 'snap'], [1.15, 'xbAsRise']], 1.15),
+      [[0.25, 'xbSink', { range: 12, travel: 0.45 }], [0.85, 'xbEmerge', { r: 1.9, dmg: 16, up: 9 }]], { noLock: true }),
+    mv('ox227', 'Tentáculos do Peito', 'atk', 9, 3.5, [0, 6], 'Abre o peito e solta tentáculos fantasmas que chicoteiam em leque duas vezes e puxam o alvo.',
+      K3(aS, [[0.2, 'xbAsCloak', 'io'], [0.35, 'xbAsOpen', 'snap'], [0.9, 'xbAsOpen']], 0.9),
+      [[0.35, 'xbTentacles', { n: 2, gap: 0.28, len: 5.5, ang: 0.5, dmg: 11, lastDmg: 13 }]], { mob: 0 }),
     mv('ox228', 'Pesadelo', 'sup', 60, 20, [0, 24], 'SUPREMA: prende todos os inimigos num pesadelo — ficam presos no escuro, cercados por espectros, até levarem um último golpe.',
       K3(aS, [[0.35, 'xbAsRise', 'io'], [1.0, 'xbAsRise'], [1.15, 'xbAsScare', 'snap'], [1.45, 'xbAsScare']], 1.45),
       [[0.4, 'xbNightmare', { dur: 2.2, tick: 0.3, dmg: 5, endDmg: 32, range: 24 }], [0.4, 'xbFlash', { from: 'eye', col: 0xe8ff4a, size: 2.4, glow: 14 }]]),
@@ -1082,7 +1309,9 @@
   G.OmniReg.add({
     key: 'colosso', n: 'COLOSSO', code: '16', icon: '🗿', s: 2.6, armor: 0.3, spd: 0.75, dur: 15, glow: 0x7ae0ff, hideBen: true, stance: cS,
     build: buildColosso, tick: tickColosso,
-    onEnter: (c) => { FX.shake(0.6); FX.dust(c.pos.clone().setY(0.05), low() ? 10 : 24, { spread: 3, size: 1.2 }); G.SFX.play('rumble', 0.8); },
+    onEnter: (c) => { c._xbSc = null; FX.shake(0.6); FX.dust(c.pos.clone().setY(0.05), low() ? 10 : 24, { spread: 3, size: 1.2 }); G.SFX.play('rumble', 0.8); },
+    // ao sair do gigante nada pode ficar com o tamanho dele (o relógio também força isso)
+    onExit: (c) => { c._xbSc = null; delete c.buffs.xbShrink; if (c.rig) c.rig.root.scale.setScalar((c._ox && c._ox.s0) || 1); },
     moves: COL_MOVES,
   });
   G.OmniReg.add({

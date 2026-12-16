@@ -230,7 +230,7 @@
 
   // formas grandes (Colosso, Saurox): corpo maior também é mais fácil de acertar
   const bd0 = G.bodyDist;
-  if (bd0) G.bodyDist = (f, p) => { const d = bd0(f, p); const def = f && f._ox && REG[f._ox.k]; if (!def || def.s <= 1.2) return d; const y = G.clamp(p.y, f.pos.y + 0.25, f.pos.y + 1.7 * def.s); return Math.max(0, Math.hypot(p.x - f.pos.x, p.y - y, p.z - f.pos.z) - (def.s - 1) * 0.35); };
+  if (bd0) G.bodyDist = (f, p) => { const d = bd0(f, p); const def = f && f._ox && REG[f._ox.k]; if (!def || def.s <= 1.2 || (f.buffs && f.buffs.xbShrink)) return d; const y = G.clamp(p.y, f.pos.y + 0.25, f.pos.y + 1.7 * def.s); return Math.max(0, Math.hypot(p.x - f.pos.x, p.y - y, p.z - f.pos.z) - (def.s - 1) * 0.35); };
 
   // ---------- IA ----------
   function aiHook() {
