@@ -138,7 +138,7 @@
     s.k = null; s.t = 0; s.spd = 1; if (c.anim) c.anim.oxStance = null;
     c.rig.root.scale.setScalar(s.s0 || 1);
     c.deck = s.dial || DIAL_IDS.slice();
-    if (!o.noCool) s.cool = o.cool != null ? o.cool : def && def.cool != null ? def.cool : 6;
+    s.cool = 0; // sem recarga: pode digitar outro código logo depois
     delete c.buffs.oxForm;
     if (!o.quiet) {
       flashAt(c, RED, true); G.SFX.play('ui', 0.6);
@@ -206,7 +206,8 @@
     if (s) {
       if (s.bufT > 0 && (s.bufT -= dt) <= 0) s.buf = '';
       if (s.cool > 0) s.cool -= dt;
-      if (this.inp && this.inp.oxRevert) { this.inp.oxRevert = false; if (s.k && this.state !== 'dead') revert(this, { manual: true, cool: 3 }); }
+      if (!s.k && this.el === 'omni' && Math.abs(this.rig.root.scale.x - (s.s0 || 1)) > 0.001) this.rig.root.scale.setScalar(s.s0 || 1); // nunca fica gigante fora da forma
+      if (this.inp && this.inp.oxRevert) { this.inp.oxRevert = false; if (s.k && this.state !== 'dead') revert(this, { manual: true }); }
     }
     return upd0.apply(this, arguments);
   };
@@ -214,7 +215,7 @@
   F.reset = function () { const r = reset0.apply(this, arguments); if (this._ox) { this._ox.cool = 0; this._ox.buf = ''; this._ox.bufT = 0; } return r; };
   const net0 = F.netAct;
   F.netAct = function (k, d) {
-    if (k === 'ox') { if (d.k) transform(this, d.k, { net: true }); else revert(this, { manual: true, cool: 3, net: true }); return; }
+    if (k === 'ox') { if (d.k) transform(this, d.k, { net: true }); else revert(this, { manual: true, net: true }); return; }
     return net0.call(this, k, d);
   };
   // armadura e outras propriedades da forma
@@ -259,6 +260,7 @@
     if (!hudEl) return;
     const on = G.mode === 'fight' && p && (p.el === 'omni' || p._ox);
     document.body.classList.toggle('omdialing', !!on && dialing(p));
+    document.body.classList.toggle('omhud', !!on); // Relógio: só o HUD da transformação (sem a linha de comandos)
     if (!on) { if (hudKey !== '') { hudKey = ''; hudEl.classList.add('hidden'); } return; }
     const s = st(p);
     let key, html;
