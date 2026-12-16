@@ -161,20 +161,29 @@
   }
 
   // ---------- mostrador ----------
-  function press(c, digit) {
+  // código = dois toques de direção (teclado: setas; controle: △ ✕ □ ○). Cada toque é um símbolo só.
+  const DIR4 = ['U', 'R', 'D', 'L'];
+  const BY_SEQ = {}; let seqN = -1;
+  function seqs() { if (seqN === ORDER.length) return; seqN = ORDER.length; for (const k in BY_SEQ) delete BY_SEQ[k]; ORDER.forEach((d, i) => { d.seq = DIR4[(i >> 2) & 3] + DIR4[i & 3]; BY_SEQ[d.seq] = d; }); }
+  const KEYSYM = { U: '↑', D: '↓', L: '←', R: '→' }, PADSYM = { U: '△', D: '✕', L: '□', R: '○' };
+  const symOf = (seq, pad) => seq.split('').map((c) => (pad ? PADSYM : KEYSYM)[c]).join(' ');
+  function dialDir(c, d) {
     const s = st(c);
-    if (s.k) return false;
-    if (s.cool > 0) { if (c.isP) FX.text(c.pos.clone().setY(c.pos.y + 2.3), 'relógio recarregando', 'miss'); return false; }
-    s.buf += String(digit); s.bufT = WINDOW;
+    if (s.k || c.state === 'dead') return false;
+    if (s.cool > 0) { if (c.isP) FX.text(c.pos.clone().setY(c.pos.y + 2.3), 'relógio recarregando', 'miss'); return true; }
+    seqs();
+    s.buf += d; s.bufT = WINDOW;
     G.SFX.play('ui', 0.35);
     if (c.rig.j.foreL) FX.flash(c.rig.jointPos('handL'), GREEN, 0.7, 0.12);
     if (s.buf.length < 2) return true;
     const code = s.buf; s.buf = '';
-    const def = BY_CODE[code];
-    if (!def) { flashAt(c, RED, false); if (c.isP) FX.text(c.pos.clone().setY(c.pos.y + 2.3), 'código ' + code[0] + '·' + code[1] + ' inválido', 'miss'); return true; }
+    const def = BY_SEQ[code];
+    if (!def) { flashAt(c, RED, false); return true; }
     transform(c, def.key);
     return true;
   }
+  // o mostrador só vale para o Relógio na forma humana
+  const dialing = (c) => !!c && (c.el === 'omni' || !!c._ox) && !(c._ox && c._ox.k);
 
   // ---------- ganchos no lutador ----------
   const F = G.Fighter.prototype;
@@ -182,7 +191,7 @@
   F.cast = function (slot, perfect) {
     if (this.el === 'omni' || this._ox) {
       const m = G.MOVES[this.deck[slot]];
-      if (m && m.dial) { if (!this.canAct()) return false; this.bufCast = null; return press(this, m.dial); }
+      if (m && m.dial) { this.bufCast = null; return false; } // números não digitam mais: o código é pelas setas
     }
     return cast0.call(this, slot, perfect);
   };
@@ -237,7 +246,7 @@
       s.aiT = G.rand(0.4, 1.3);
       if (!ORDER.length) return;
       const def = G.pick(ORDER);
-      press(f, +def.code[0]); press(f, +def.code[1]);
+      seqs(); dialDir(f, def.seq[0]); dialDir(f, def.seq[1]);
     };
     const dk0 = G.AI.deckFor.bind(G.AI);
     G.AI.deckFor = (el) => (el === 'omni' ? DIAL_IDS.slice() : dk0(el));
@@ -249,6 +258,7 @@
     if (!hudEl) hudEl = document.getElementById('omDial');
     if (!hudEl) return;
     const on = G.mode === 'fight' && p && (p.el === 'omni' || p._ox);
+    document.body.classList.toggle('omdialing', !!on && dialing(p));
     if (!on) { if (hudKey !== '') { hudKey = ''; hudEl.classList.add('hidden'); } return; }
     const s = st(p);
     let key, html;
@@ -260,16 +270,17 @@
       key = 'c' + Math.ceil(s.cool);
       html = `<div class="odHead red">Relógio recarregando… ${Math.ceil(s.cool)}s</div>`;
     } else {
-      key = 'd' + s.buf;
-      const rows = ORDER.map((d) => `<span class="odA${s.buf && d.code[0] !== s.buf ? ' dim' : ''}"><b>${d.code[0]}·${d.code[1]}</b> ${d.icon || ''} ${d.n}</span>`).join('');
-      html = `<div class="odHead">Código: <b>${s.buf ? s.buf + ' · _' : '_ · _'}</b></div><div class="odGrid">${rows}</div>`;
+      key = 'd' + s.buf + (G.UI && G.UI.ctlView);
+      seqs(); const pad = G.UI && G.UI.ctlView === 'pad';
+      const rows = ORDER.map((d) => `<span class="odA${s.buf && d.seq[0] !== s.buf ? ' dim' : ''}"><b>${symOf(d.seq, pad)}</b> ${d.icon || ''} ${d.n}</span>`).join('');
+      html = `<div class="odHead">Código (${pad ? '△ ✕ □ ○' : 'setas'}): <b>${s.buf ? symOf(s.buf, pad) + ' _' : '_ _'}</b></div><div class="odGrid">${rows}</div>`;
     }
     if (key !== hudKey) { hudKey = key; hudEl.innerHTML = html; hudEl.classList.remove('hidden'); }
   }
 
   G.OmniReg = {
     add: addAlien, get: (k) => REG[k], all: () => ORDER.slice(), byCode: (c) => BY_CODE[c], formOf,
-    transform, revert, press, hud, aiHook, DIAL_IDS,
+    transform, revert, dialDir, dialing, hud, aiHook, DIAL_IDS,
     debug: (c, k) => { const s = st(c); s.cool = 0; return transform(c, k); },
   };
 })();

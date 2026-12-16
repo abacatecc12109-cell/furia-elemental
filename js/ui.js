@@ -243,7 +243,7 @@
       if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); if (el === 'omni' && G.OmniReg) this.deck = G.OmniReg.DIAL_IDS.slice(); }
       this.rebuild(el, el === 'earth' ? 'air' : 'earth', true);
       $('#deck').classList.toggle('book', book);
-      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta digite o código de dois números para virar o alien (os 8 golpes dele entram no lugar). R volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
+      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta faça o código de dois toques (setas no teclado, △ ✕ □ ○ no controle) para virar o alien; os 8 golpes dele entram no lugar. R volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
       document.querySelectorAll('.btab').forEach((b) => b.classList.toggle('on', b.dataset.el === el));
       G.mode = 'preview'; G.Cam.mode = 'preview';
       this.show('deck');

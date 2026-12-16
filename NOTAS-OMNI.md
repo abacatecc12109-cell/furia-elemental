@@ -1,10 +1,10 @@
 # Rework do Relógio Alien (antigo Omnitrix, key `omni`)
 
 ## Como funciona
-- Na forma humana os números 1–8 (e os gestos das setas) são o **mostrador**: dois dígitos em até 1,2s = código do alien.
+- Na forma humana o código é feito com **dois toques de direção** em até 1,2s: setas no teclado, △ ✕ □ ○ no controle (o direcional e os números não digitam). 16 códigos = 16 aliens (ordem: Brasa ↑↑, Disparo ↑→ ... Couraça ←←; △=↑ ✕=↓ □=← ○=→).
 - Transformado, as teclas 1–8 soltam os 8 golpes daquele alien. A forma dura 25s (Colosso, Ressoa Supremo e Saurox 15s).
 - Fim do tempo: apito vermelho, volta à forma humana e o relógio recarrega 6s. `R` volta na hora (recarga 3s).
-- HUD `#omDial` (index.html) mostra a tabela de códigos, o código digitado, o tempo da forma e a recarga.
+- HUD `#omDial` (index.html) mostra a tabela de códigos (símbolos do teclado ou do controle conforme `G.UI.ctlView`; os slots somem enquanto digita), o código digitado, o tempo da forma e a recarga.
 - Deck do Relógio é sempre o mostrador (`oxd1`..`oxd8`, golpes escondidos `hide: true`). No livro, uma aba por alien.
 
 ## Arquivos

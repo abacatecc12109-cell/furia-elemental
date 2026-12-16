@@ -196,6 +196,7 @@
     // setas = mãos do dobrador: gestos lançam, segurar guia o elemento
     while (arrowQ.length) {
       const a = arrowQ.shift();
+      if (G.OmniReg && G.OmniReg.dialing(p)) { G.OmniReg.dialDir(p, a.d); continue; } // Relógio: as setas digitam o código
       G.Gesture.armFx(p, a.d, f, r);
       const g = G.Gesture.press(a.d, a.t, p.deck);
       if (g) { inp.cast = g.slot; inp.perfect = g.perfect; }
