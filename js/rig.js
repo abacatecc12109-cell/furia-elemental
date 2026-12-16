@@ -202,7 +202,7 @@
       // stand do Céu: corpo liso, coxas largas (patas de centauro) e cascos escuros
       hstand: () => ({ robe: [], pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.012),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s) && p.y > Y.knee - 0.02, 0.022))], trim: [belt(0.03, 0.03), ...wraps(0.14)] }),
-      // Omnitrix (Ben): camiseta de manga curta com a listra preta no meio do peito e calça cargo larga
+      // Relógio Alien (herói humano): camiseta de manga curta com a listra preta no meio do peito e calça cargo larga
       // Papel (usuário): sobretudo preto comprido e fechado, de gola alta, mangas compridas
       papel: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.24), 0.017), ...sleeves(true, 0.014),
         ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.knee - 0.2 && p.y < Y.waist, (p) => 0.05 + 0.04 * clamp01((Y.knee - p.y + 0.1) / 0.35)))],
@@ -233,9 +233,14 @@
           pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.028), ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.knee - 0.14, (p) => 0.028 + 0.045 * Math.sin(Math.PI * clamp01((Y.knee + 0.3 - p.y) / 0.46))))],
           trim, band, band2 };
       },
-      omni: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.16), 0.014),
-        ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'chest', 'arm' + s) && p.y > Y.elbow + 0.08, 0.018))],
-        pants: pants(0.04), trim: [shell(torso, (p) => body(p) && p.z > 0 && Math.abs(p.x) < 0.04 && p.y > Y.waist + 0.02, 0.024), belt(0.02, 0.05)] }),
+      // camiseta branca de manga curta com gola redonda (a listra preta do peito vem em addGear, presa nos ossos),
+      // calça cargo de pernas retas com barra dobrada e cinto; os bolsos laterais e o tênis também vêm em addGear
+      omni: () => ({ robe: [shell(torso, (p) => body(p) || (is(p.b, 'neck') && p.y < Y.chest + 0.15), 0.014),
+        ...LR.map((s) => shell(geo['arm' + s][lv], (p) => is(p.b, 'chest', 'arm' + s) && p.y > Y.elbow + 0.1, (p) => 0.016 + 0.01 * clamp01((Y.elbow + 0.2 - p.y) / 0.1)))],
+        pants: [shell(torso, (p) => is(p.b, 'hips') && p.y < Y.waist + 0.01, 0.024),
+          ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'hips', 'leg' + s, 'shin' + s) && p.y > Y.foot + 0.03, (p) => 0.024 + 0.012 * clamp01((Y.knee + 0.1 - p.y) / 0.3))),
+          ...LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'shin' + s, 'foot' + s) && p.y > Y.foot + 0.03 && p.y < Y.foot + 0.1, 0.046))],
+        trim: [belt(0.018, 0.045)] }),
     };
     return (D[style] || D.earth)();
   }
@@ -661,6 +666,68 @@
     }
     rig.sash1.group.visible = false; rig.sash2.group.visible = false; // sem faixa na cintura
   }
+  // Relógio (estilo 'omni'): listra preta no meio do peito, bolsos da calça cargo, tênis, cabelo castanho repicado
+  // com franja de lado e o relógio grande no pulso esquerdo. Cores vêm do visual (robe/trim/pants/hair) para as variações.
+  function omniGear(rig, j, Y, sh) {
+    const M = rig.clothMats, GC = G.BODY._ogeo || (G.BODY._ogeo = {});
+    rig.sash1.group.visible = false; rig.sash2.group.visible = false; // sem pontas de faixa na cintura
+    // listra do peito: fita que acompanha a frente do tronco (medida na malha do corpo), um pedaço por osso
+    if (!GC.stripe) {
+      const P = rig.geo.torso.lo.attributes.position, y0 = Y.waist + 0.03, y1 = Y.chest + 0.13, n = 12, prof = [];
+      for (let i = 0; i <= n; i++) { const y = y0 + (y1 - y0) * i / n; let z = 0.08; for (let k = 0; k < P.count; k++) if (Math.abs(P.getY(k) - y) < 0.025 && Math.abs(P.getX(k)) < 0.05) z = Math.max(z, P.getZ(k)); prof.push([y, z + 0.024]); }
+      GC.stripe = prof;
+    }
+    const wy = (n) => j[n].getWorldPosition(new T.Vector3()).y - rig.root.position.y;
+    const cuts = [['hips', -9, wy('spine')], ['spine', wy('spine'), wy('chest')], ['chest', wy('chest'), 9]];
+    for (const [bone, a, b] of cuts) {
+      const pts = GC.stripe.filter(([y]) => y >= a - 0.03 && y <= b + 0.03); if (pts.length < 2) continue;
+      const base = wy(bone), pos = [], idx = [], w = 0.05;
+      pts.forEach(([y, z], i) => { pos.push(-w, y - base, z, w, y - base, z); if (i) { const q = i * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); } });
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = sh(new T.Mesh(g, M.trim)); j[bone].add(m);
+    }
+    // bolsos laterais da calça cargo (com lapela) e barra dobrada
+    for (const s of ['L', 'R']) {
+      const sg = j['leg' + s].position.x > 0 ? 1 : -1;
+      const pk = sh(new T.Mesh(GC.pocket || (GC.pocket = new T.BoxGeometry(0.035, 0.11, 0.1)), M.pants)); pk.position.set(0.105 * sg, -0.25, 0.0); pk.rotation.z = 0.06 * sg; j['leg' + s].add(pk);
+      const fl = sh(new T.Mesh(GC.flap || (GC.flap = new T.BoxGeometry(0.04, 0.03, 0.105)), M.pants)); fl.position.set(0.11 * sg, -0.19, 0.0); fl.rotation.z = 0.06 * sg; j['leg' + s].add(fl);
+    }
+    // tênis: cano baixo escuro, sola e biqueira brancas, cadarço
+    const shoeM = (M.shoe = M.shoe || new T.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.7 }));
+    const soleM = (M.sole = M.sole || new T.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.8 }));
+    for (const s of ['L', 'R']) {
+      const f = j['foot' + s];
+      const up = sh(new T.Mesh(GC.shoe || (GC.shoe = new T.CapsuleGeometry(0.05, 0.12, 4, 10).rotateX(Math.PI / 2)), shoeM)); up.position.set(0, -0.035, 0.045); up.scale.set(1.08, 0.85, 1); f.add(up);
+      const so = sh(new T.Mesh(GC.sole || (GC.sole = new T.BoxGeometry(0.105, 0.03, 0.235)), soleM)); so.position.set(0, -0.07, 0.045); f.add(so);
+      const toe = sh(new T.Mesh(GC.toe || (GC.toe = new T.SphereGeometry(0.048, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), soleM)); toe.position.set(0, -0.06, 0.125); toe.scale.set(1.05, 0.55, 0.9); f.add(toe);
+      const lace = sh(new T.Mesh(GC.lace || (GC.lace = new T.BoxGeometry(0.04, 0.012, 0.08)), soleM)); lace.position.set(0, 0.005, 0.07); lace.rotation.x = 0.35; f.add(lace);
+    }
+    // cabelo castanho: touca alta (deixa a testa livre), franja varrida para o lado e mechas repicadas
+    const hm = (M.hair = M.hair || new T.MeshStandardMaterial({ color: rig.o.hair, roughness: 0.85, side: T.DoubleSide }));
+    const cap = sh(new T.Mesh(GC.cap || (GC.cap = new T.SphereGeometry(0.146, 16, 9, 0, Math.PI * 2, 0, Math.PI * 0.5)), hm)); cap.position.set(0, 0.125, -0.014); cap.scale.set(1.0, 0.95, 1.08); cap.rotation.x = -0.2; j.head.add(cap);
+    const back = sh(new T.Mesh(GC.back || (GC.back = new T.SphereGeometry(0.142, 14, 8, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.35, Math.PI * 0.3)), hm)); back.position.set(0, 0.1, -0.02); back.rotation.y = Math.PI; back.scale.set(1.02, 1.05, 1.08); j.head.add(back);
+    // mechas: cone com a base presa na cabeça e a ponta apontando para d
+    const lock = (len, r) => GC['lk' + len + r] || (GC['lk' + len + r] = new T.ConeGeometry(r, len, 5).translate(0, len / 2, 0));
+    const put = (x, y, z, d, len, r) => { const m = sh(new T.Mesh(lock(len, r), hm)); m.position.set(x, y, z); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(...d).normalize()); j.head.add(m); };
+    // franja grossa varrida para a direita da testa
+    put(0.07, 0.215, 0.085, [-0.5, -0.35, 0.8], 0.11, 0.042); put(0.025, 0.225, 0.095, [-0.55, -0.45, 0.7], 0.12, 0.045); put(-0.025, 0.215, 0.095, [-0.6, -0.55, 0.55], 0.11, 0.042); put(-0.07, 0.2, 0.08, [-0.5, -0.8, 0.3], 0.09, 0.036);
+    // laterais curtas sobre as orelhas e pontas repicadas para trás
+    for (const sg of [1, -1]) { put(0.12 * sg, 0.16, 0.02, [sg, -0.9, 0.1], 0.08, 0.035); put(0.12 * sg, 0.17, -0.05, [sg * 0.8, -0.7, -0.5], 0.09, 0.036); }
+    for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.42; put(Math.sin(a) * 0.09, 0.22 - Math.abs(i - 2) * 0.025, -0.06 - Math.cos(a) * 0.04, [Math.sin(a) * 0.6, 0.15 - Math.abs(i - 2) * 0.25, -1], 0.11, 0.04); }
+    put(0.0, 0.255, 0.02, [0.1, 1, -0.6], 0.08, 0.04); put(0.05, 0.25, -0.02, [0.4, 1, -0.8], 0.07, 0.035);
+    // relógio no pulso esquerdo: pulseira, caixa grande, mostrador verde aceso e dois botões
+    // materiais fora de clothMats: rig.tint zera o brilho de tudo que está em rig.mats
+    const wm = (addGear.omW = addGear.omW || new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.4, metalness: 0.4 }));
+    const gr = (addGear.omGr = addGear.omGr || new T.MeshStandardMaterial({ color: 0x8a9096, roughness: 0.35, metalness: 0.6 }));
+    const gm = (addGear.omG = addGear.omG || new T.MeshStandardMaterial({ color: 0x101010, emissive: 0x3aff6a, emissiveIntensity: 1.2, roughness: 0.3 }));
+    const band = sh(new T.Mesh(GC.band || (GC.band = new T.CylinderGeometry(0.052, 0.054, 0.075, 14)), wm)); band.position.y = -0.21; j.foreL.add(band);
+    const body = sh(new T.Mesh(GC.wbody || (GC.wbody = new T.CylinderGeometry(0.046, 0.05, 0.035, 16)), gr)); body.rotation.z = Math.PI / 2; body.position.set(0.058, -0.21, 0); j.foreL.add(body);
+    const face = new T.Mesh(GC.wface || (GC.wface = new T.CylinderGeometry(0.034, 0.034, 0.012, 16)), gm); face.rotation.z = Math.PI / 2; face.position.set(0.078, -0.21, 0); j.foreL.add(face);
+    const ring = sh(new T.Mesh(GC.wring || (GC.wring = new T.TorusGeometry(0.038, 0.007, 6, 16)), wm)); ring.rotation.y = Math.PI / 2; ring.position.set(0.079, -0.21, 0); j.foreL.add(ring);
+    for (const z of [0.04, -0.04]) { const b = sh(new T.Mesh(GC.wbtn || (GC.wbtn = new T.BoxGeometry(0.018, 0.014, 0.014)), gr)); b.position.set(0.058, -0.21, z * 1.2); j.foreL.add(b); }
+    for (const k in GC) if (GC[k] && GC[k].isBufferGeometry) GC[k].userData.keep = true;
+    rig.omWatch = true;
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -742,16 +809,7 @@
       bracer('L', dark); bracer('R', dark);
     }
     if (style === 'web') webGear(rig, j, Y, sh); // traje, máscara com lentes, emblemas e lançadores (ver webGear)
-    if (style === 'omni') {
-      // o relógio Omnitrix no pulso esquerdo (preto, mostrador verde aceso)
-      // materiais fora de clothMats: rig.tint zera o brilho de tudo que está em rig.mats
-      const wm = (addGear.omW = addGear.omW || new T.MeshStandardMaterial({ color: 0x111111, roughness: 0.4, metalness: 0.4 }));
-      const gm = (addGear.omG = addGear.omG || new T.MeshStandardMaterial({ color: 0x101010, emissive: 0x3aff6a, emissiveIntensity: 1.2, roughness: 0.3 }));
-      const w = sh(new T.Mesh(new T.CylinderGeometry(0.058, 0.058, 0.08, 12), wm)); w.position.y = -0.2; j.foreL.add(w);
-      const f = new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.02, 12), gm); f.rotation.z = Math.PI / 2; f.position.set(0.062, -0.2, 0); j.foreL.add(f);
-      rig.omWatch = true;
-      hairOn(rig, j, 'short');
-    }
+    if (style === 'omni') omniGear(rig, j, Y, sh);
     if (style === 'smoke') {
       // retalhos rasgados atrás (dois, de tamanhos diferentes) e um curto na frente
       apron(false, 0.55, M.robe); apron(true, 0.22, M.trim);
