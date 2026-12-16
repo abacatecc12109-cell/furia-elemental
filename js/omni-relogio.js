@@ -88,7 +88,7 @@
       if (r.fxGroup) { r.fxGroup.visible = s.fxVis == null ? r.root.visible : s.fxVis; s.fxVis = null; }
     }
   }
-  function showParts(c, def, v) { for (const o of partsOf(c, def)) o.visible = v; }
+  function showParts(c, def, v) { for (const o of partsOf(c, def)) o.visible = v && !o.userData.oxHidden; } // oxHidden: peça que começa escondida (ex.: bola da Couraça)
 
   function flashAt(c, col, big) {
     const p = c.pos.clone();
