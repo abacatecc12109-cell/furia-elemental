@@ -60,7 +60,7 @@
       document.querySelectorAll('.elcard').forEach((b) => (b.onclick = () => { if (this.p2Step) return this.pickP2(b.dataset.el); this.pEl = b.dataset.el; G.SFX.play('ui'); this.openDeck(false); }));
       $('#selBack').onclick = () => this.show('menu');
       document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => { this.filter = b.dataset.f; this.renderCards(); }));
-      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview(G.MOVELIST[this.bookEl][0].id, true); }));
+      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview((G.MOVELIST[this.bookEl].find((m) => !m.hide) || G.MOVELIST[this.bookEl][0]).id, true); }));
       $('#dkRandom').onclick = () => { this.deck = G.AI.deckFor(this.pEl); this.renderCards(); };
       $('#dkRec').onclick = () => { this.deck = REC[this.pEl].slice(); this.renderCards(); };
       $('#dkClear').onclick = () => { this.deck = []; this.renderCards(); };
@@ -249,7 +249,7 @@
       this.show('deck');
       this.previewId = null; this.previewT = 0.5;
       this.renderCards();
-      this.preview(this.deck[0] || G.MOVELIST[el][0].id, true);
+      this.preview((G.MOVES[this.deck[0]] && !G.MOVES[this.deck[0]].hide && this.deck[0]) || (G.MOVELIST[el].find((m) => !m.hide) || G.MOVELIST[el][0]).id, true);
     },
     curEl() { return this.bookMode ? this.bookEl : this.pEl; },
     renderCards() {
