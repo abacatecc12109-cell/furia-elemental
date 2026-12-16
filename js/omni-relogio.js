@@ -218,6 +218,10 @@
     return hit0(tgt, o);
   };
 
+  // formas grandes (Colosso, Saurox): corpo maior também é mais fácil de acertar
+  const bd0 = G.bodyDist;
+  if (bd0) G.bodyDist = (f, p) => { const d = bd0(f, p); const def = f && f._ox && REG[f._ox.k]; return def && def.s > 1.2 ? d - (def.s - 1) * 0.45 : d; };
+
   // ---------- IA ----------
   function aiHook() {
     if (!G.AI || G.AI._ox) return; G.AI._ox = true;
