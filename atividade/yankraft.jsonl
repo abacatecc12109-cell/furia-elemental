@@ -99,3 +99,7 @@
 {"ts":"2026-12-17T19:32:36.266Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"docs/superpowers/specs/2026-12-17-dobra-portoes.md"}
 {"ts":"2026-12-17T19:32:55.670Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
 {"ts":"2026-12-17T19:33:06.370Z","de":"yankraft","tipo":"pedido","sessao":"611d65","texto":"nao estou vendo modelando nada"}
+{"ts":"2026-12-17T19:33:09.882Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:33:10.969Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"escreveu","caminho":"js/portoes-modelos.js"}
+{"ts":"2026-12-17T19:34:10.237Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"docs/superpowers/specs/2026-12-17-dobra-portoes.md"}
+{"ts":"2026-12-17T19:34:43.108Z","de":"yankraft","tipo":"resposta","sessao":"611d65","texto":"A modelagem já começou no seu Blender. Antes ele não aparecia porque o agente de modelos ainda estava no visual do personagem, no `rig.js`. Pedi para ele parar num ponto estável e ir direto para o Blender, mostrando cada passo, e ele já trocou. O que está na sua cena agora: - Um…"}
