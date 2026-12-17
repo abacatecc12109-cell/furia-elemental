@@ -103,3 +103,18 @@
 {"ts":"2026-12-17T19:33:10.969Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"escreveu","caminho":"js/portoes-modelos.js"}
 {"ts":"2026-12-17T19:34:10.237Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"docs/superpowers/specs/2026-12-17-dobra-portoes.md"}
 {"ts":"2026-12-17T19:34:43.108Z","de":"yankraft","tipo":"resposta","sessao":"611d65","texto":"A modelagem já começou no seu Blender. Antes ele não aparecia porque o agente de modelos ainda estava no visual do personagem, no `rig.js`. Pedi para ele parar num ponto estável e ir direto para o Blender, mostrando cada passo, e ele já trocou. O que está na sua cena agora: - Um…"}
+{"ts":"2026-12-17T19:35:15.031Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"escreveu","caminho":"js/portoes-base.js"}
+{"ts":"2026-12-17T19:35:50.875Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"escreveu","caminho":"js/portoes-anim.js"}
+{"ts":"2026-12-17T19:36:21.522Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/portoes-anim.js"}
+{"ts":"2026-12-17T19:36:22.432Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/anim.js"}
+{"ts":"2026-12-17T19:36:23.010Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/anim.js"}
+{"ts":"2026-12-17T19:39:24.288Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/portoes-anim.js"}
+{"ts":"2026-12-17T19:39:41.317Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:39:54.195Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:16.898Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:29.693Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"escreveu","caminho":"js/portoes-golpes.js"}
+{"ts":"2026-12-17T19:40:33.438Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:34.052Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:34.641Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:35.237Z","de":"yankraft","tipo":"arquivo","sessao":"611d65","acao":"editou","caminho":"js/rig.js"}
+{"ts":"2026-12-17T19:40:40.068Z","de":"yankraft","tipo":"pedido","sessao":"611d65","texto":"os modelos são para as técnicas de might guy? não esta tendo nada a ver com o anime"}
