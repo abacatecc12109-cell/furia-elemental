@@ -641,6 +641,7 @@
       const sw = this.guest ? -1 : 1; // online: o convidado nasce do lado direito (as posições são as mesmas nos dois PCs)
       G.P1.reset(G.v3(-2.2 * sw, 0, -5), 0); G.P2.reset(G.v3(2.2 * sw, 0, -5), 0);
       if (keep) players().forEach((p, i) => { p.hp = Math.max(1, Math.min(p.maxHp, hp[i])); p.chi = chi[i]; });
+      if (G.Portoes) players().forEach((p) => G.Portoes.stage(p, keep)); // portões: a fase seguinte guarda metade do embalo
       if (G.coopSolo) this.hideP2();
       this.cfg = cfgFor(e.s);
       G.fightLive = false;

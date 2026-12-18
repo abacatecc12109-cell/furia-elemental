@@ -95,6 +95,29 @@
     g.setIndex(out); g.computeBoundingSphere(); g.userData.keep = true;
     return g;
   }
+  // casca alisada: como shell, mas os vértices vêm de uma versão alisada (Taubin) da malha, nunca por dentro da pele.
+  // Some com o relevo dos músculos (colete grosso por cima do peito, não "pintado" nele).
+  function smoothShell(src, keep, off, it = 16) {
+    const P = src.attributes.position, N = src.attributes.normal, n = P.count, I = src.index.array, rep = new Int32Array(n), seen = new Map();
+    for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 2e4) + ',' + Math.round(P.getY(i) * 2e4) + ',' + Math.round(P.getZ(i) * 2e4); if (!seen.has(k)) seen.set(k, i); rep[i] = seen.get(k); }
+    const nb = new Map(), link = (a, b) => { a = rep[a]; b = rep[b]; if (a === b) return; if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(b); };
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) link(I[t + e], I[t + ((e + 1) % 3)]), link(I[t + ((e + 1) % 3)], I[t + e]);
+    const ck = src.uuid + '_' + it; let X = smoothShell.C[ck];
+    if (!X) { X = Float32Array.from(P.array); for (let k = 0; k < it; k++) { const k2 = k % 2 ? -0.53 : 0.5, Y2 = Float32Array.from(X); for (const [a, s] of nb) { let sx = 0, sy = 0, sz = 0; for (const b of s) { sx += X[b * 3]; sy += X[b * 3 + 1]; sz += X[b * 3 + 2]; } const c = s.size; Y2[a * 3] += k2 * (sx / c - X[a * 3]); Y2[a * 3 + 1] += k2 * (sy / c - X[a * 3 + 1]); Y2[a * 3 + 2] += k2 * (sz / c - X[a * 3 + 2]); } X = Y2; } smoothShell.C[ck] = X; }
+    const g = shell(src, keep, 0), pos = g.attributes.position;
+    for (let i = 0; i < n; i++) {
+      const r = rep[i], nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), d = (P.getX(i) - X[r * 3]) * nx + (P.getY(i) - X[r * 3 + 1]) * ny + (P.getZ(i) - X[r * 3 + 2]) * nz;
+      const o = Math.max(d + 0.009, typeof off === 'function' ? off({ x: P.getX(i), y: P.getY(i), z: P.getZ(i) }) : off);
+      pos.setXYZ(i, X[r * 3] + nx * o, X[r * 3 + 1] + ny * o, X[r * 3 + 2] + nz * o);
+    }
+    // normais da superfície nova, iguais nos vértices repetidos (costuras)
+    g.setAttribute('normal', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.computeVertexNormals();
+    const G2 = g.attributes.normal, acc = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const r = rep[i]; acc[r * 3] += G2.getX(i); acc[r * 3 + 1] += G2.getY(i); acc[r * 3 + 2] += G2.getZ(i); }
+    for (let i = 0; i < n; i++) { const r = rep[i], l = Math.hypot(acc[r * 3], acc[r * 3 + 1], acc[r * 3 + 2]) || 1; G2.setXYZ(i, acc[r * 3] / l, acc[r * 3 + 1] / l, acc[r * 3 + 2] / l); }
+    return g;
+  }
+  smoothShell.C = {};
   // ---------- bandagens ----------
   // Tira de pano enrolada de verdade no corpo: para cada ponto do caminho (ângulo, altura) acha a pele com um raio saindo do
   // centro do membro, estica o pano por cima dos vãos e copia os pesos dos ossos da pele (dobra junto com o corpo).
@@ -209,6 +232,31 @@
         pants: pants(0.014), trim: [belt(0.026, 0.036), ...wraps(0.22)] }),
       // stand de papel: corpo liso (as peças de papel vêm em js/papel-base.js)
       pstand: () => ({ robe: [], pants: [], trim: [] }),
+      // Oito Portões: macacão verde-escuro inteiriço e justo (mangas até o punho, calça até as polainas), colete tático
+      // verde-claro grosso por cima (barra, zíper, costura das costas, ombros acolchoados), polainas laranja franzidas,
+      // faixa vermelha na cintura, ataduras nas mãos e sandália ninja. Gola, bolsos, cabelo tigela e sobrancelhas: portoesGear.
+      portoes: () => {
+        const band = [], n = lv === 'lo' ? 10 : 20;
+        for (const s of LR) { const A = new Skin(geo['arm' + s][lv], 'y'); band.push(...A.coil(Y.wrist - 0.085, Y.wrist + 0.05, 0.027, { n: Math.round(n * 0.8), a: s === 'R' ? 0.4 : 2.2, grow: 1 })); }
+        const vestOn = (p) => (body(p) || (is(p.b, 'armL', 'armR') && Math.abs(p.x) < 0.2)) && p.y > Y.waist - 0.012, SM = (p) => 0.03 + 0.006 * clamp01((p.y - Y.waist) / 0.25);
+        const legs = (f, off) => LR.map((s) => shell(geo['leg' + s][lv], (p) => is(p.b, 'shin' + s, 'foot' + s) && f(p), off));
+        return {
+          robe: [shell(torso, (p) => body(p) || is(p.b, 'armL', 'armR') || (is(p.b, 'neck') && p.y < Y.chest + 0.2), 0.011), ...sleeves(true, 0.004)],
+          pants: pants(0.006),
+          vest: [smoothShell(torso, vestOn, SM, 30)],
+          vestd: [smoothShell(torso, (p) => vestOn(p) && p.y < Y.waist + 0.03, (p) => SM(p) + 0.009, 30), // barra grossa
+            smoothShell(torso, (p) => vestOn(p) && p.z < -0.02 && Math.abs(p.y - Y.chest - 0.03) < 0.011, (p) => SM(p) + 0.005, 30), // costura das costas
+            smoothShell(torso, (p) => vestOn(p) && p.z > 0.02 && Math.abs(Math.abs(p.x) - 0.085) < 0.011 && p.y < Y.chest + 0.02, (p) => SM(p) + 0.004, 30)], // recortes da frente
+          zip: [smoothShell(torso, (p) => vestOn(p) && p.z > 0 && Math.abs(p.x) < 0.0125, (p) => SM(p) + 0.006, 30)],
+          belt: [shell(torso, (p) => Math.abs(p.y - (Y.waist - 0.05)) < 0.027 && !is(p.b, 'chest', 'neck', 'head'), 0.034)],
+          // polainas: franzidas (ondas na casca) com um punho dobrado em cima
+          trim: [...legs((p) => p.y > Y.foot - 0.02 && p.y < Y.foot + 0.255, (p) => 0.027 + 0.008 * (0.5 + 0.5 * Math.sin(p.y * 105)) + 0.006 * clamp01((p.y - Y.foot) / 0.2)),
+            ...legs((p) => p.y > Y.foot + 0.225 && p.y < Y.foot + 0.29, 0.045)],
+          sole: [...legs((p) => is(p.b, 'foot' + 'L', 'foot' + 'R') && p.y < 0.03, 0.008), ...legs((p) => is(p.b, 'footL', 'footR') && p.y < 0.075 && Math.abs(p.z - 0.075) < 0.017, 0.011),
+            ...legs((p) => is(p.b, 'footL', 'footR') && p.y < 0.06 && p.z < -0.015, 0.011)],
+          band,
+        };
+      },
       umbra: () => {
         const n = lv === 'lo' ? 12 : 26, tS = new Skin(torso, 'y'), hS = new Skin(geo.head[lv], 'y'), band = [], band2 = [], trim = [];
         const line = (x) => 1.345 + x * 1.15; // borda da túnica: do ombro esquerdo até as costelas direitas
@@ -661,6 +709,148 @@
     }
     rig.sash1.group.visible = false; rig.sash2.group.visible = false; // sem faixa na cintura
   }
+  // ---------- oito portões: cabelo tigela, sobrancelhas grossas, gola do colete, bolsos, placa do cinto e pele dos portões ----------
+  // maior z (ou menor, dir = -1) da superfície perto de (x, y), em coordenadas de montagem
+  function surfZ(src, x, y, dir = 1, w = 0.008) { const P = src.attributes.position; let b = -9; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i) - x) < w && Math.abs(P.getY(i) - y) < w) b = Math.max(b, P.getZ(i) * dir); return b < -8 ? 0.1 : b * dir; }
+  const smS = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+  // cabelo tigela: casca que segue o crânio (raio medido da malha da cabeça por ângulo), cai reto pelas laterais
+  // (parede vertical depois do ponto mais largo) e é cortada numa linha: franja reta logo acima das sobrancelhas,
+  // degrau na têmpora, laterais na altura da orelha e nuca reta. Tem espessura (lábio para dentro) e fios em relevo.
+  function bowlHair(src, hj, lo) {
+    const P = src.attributes.position, NA = 72, NP = 40, Rb = new Float32Array(NA * NP), C = [0, 0.13, -0.008], TAU = Math.PI * 2;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i) - hj.x - C[0], y = P.getY(i) - hj.y - C[1], z = P.getZ(i) - hj.z - C[2], r = Math.hypot(x, y, z); if (r < 1e-4) continue;
+      let a = Math.atan2(x, z); if (a < 0) a += TAU;
+      const ia = Math.floor((a / TAU) * NA) % NA, ip = Math.min(NP - 1, Math.floor((Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI) * NP)), k = ip * NA + ia;
+      if (r > Rb[k]) Rb[k] = r;
+    }
+    for (let it = 0; it < 6; it++) for (let p = 0; p < NP; p++) for (let a = 0; a < NA; a++) { const k = p * NA + a; if (Rb[k]) continue; let m = 0; for (const [dp, da] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pp = p + dp; if (pp < 0 || pp >= NP) continue; m = Math.max(m, Rb[pp * NA + ((a + da + NA) % NA)]); } Rb[k] = m; }
+    for (let it = 0; it < 2; it++) { const S = Rb.slice(); for (let p = 0; p < NP; p++) for (let a = 0; a < NA; a++) { let s = S[p * NA + a] * 2, c = 2; for (const [dp, da] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const pp = p + dp; if (pp < 0 || pp >= NP) continue; s += S[pp * NA + ((a + da + NA) % NA)]; c++; } Rb[p * NA + a] = Math.max(S[p * NA + a] * 0.985, s / c); } }
+    for (let a = 0; a < NA; a++) Rb[a] = Rb[NA + a] = Math.max(...Array.from({ length: NA }, (_, k) => Rb[NA + k])) * 0.995; // topo liso
+    const R = (a, ph) => { const fa = ((a / TAU) * NA - 0.5 + NA) % NA, fp = Math.min(NP - 1.001, Math.max(0, (ph / Math.PI) * NP - 0.5)), a0 = Math.floor(fa), p0 = Math.floor(fp), u = fa - a0, v = fp - p0, a1 = (a0 + 1) % NA, g = (p, q) => Rb[p * NA + q]; return (g(p0, a0) * (1 - u) + g(p0, a1) * u) * (1 - v) + (g(p0 + 1, a0) * (1 - u) + g(p0 + 1, a1) * u) * v; };
+    // linha de corte (altura local da cabeça) por ângulo: 0 = frente, PI = nuca
+    const hE = (a) => { const s = Math.abs(a > Math.PI ? a - TAU : a); return s < 0.8 ? 0.178 : s < 1.0 ? 0.178 + (0.07 - 0.178) * smS(0.8, 1.0, s) : 0.07 + (0.035 - 0.07) * smS(1.45, 2.7, s); };
+    const NC = lo ? 48 : 96, NV = lo ? 12 : 20, pos = [], idx = [];
+    for (let c = 0; c < NC; c++) {
+      const a = (c / NC) * TAU, sa = Math.sin(a), ca = Math.cos(a), e = hE(a), grv = lo ? 0 : 0.0022 * (0.5 + 0.5 * Math.cos(a * (NC / 4)));
+      const col = []; let hm = 0, wall = false, last = null;
+      for (let k = 0; k <= 120; k++) {
+        let px, py;
+        if (!wall) {
+          const ph = (k / 120) * 2.6, off = 0.019 + 0.011 * Math.max(0, Math.cos(ph)) + grv * smS(0.25, 1.0, ph) + 0.006 * smS(0.9, 1.7, ph), r = R(a, ph) + off;
+          px = Math.sin(ph) * r; py = C[1] + Math.cos(ph) * r;
+          if (px >= hm) hm = px; else wall = true;
+        }
+        if (wall) { px = hm; py = (last ? last[1] : C[1]) - 0.008; }
+        if (py <= e) { if (last) { const t = (last[1] - e) / Math.max(1e-5, last[1] - py); col.push([last[0] + (px - last[0]) * t, e]); } else col.push([px, e]); break; }
+        col.push([px, py]); last = [px, py];
+      }
+      // reamostra por comprimento
+      const L = [0]; for (let i = 1; i < col.length; i++) L.push(L[i - 1] + Math.hypot(col[i][0] - col[i - 1][0], col[i][1] - col[i - 1][1]));
+      const tot = L[L.length - 1];
+      for (let v = 0; v <= NV; v++) {
+        const want = (tot * v) / NV; let i = 1; while (i < L.length - 1 && L[i] < want) i++;
+        const t = (want - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]), q0 = col[i - 1], q1 = col[i] || q0;
+        const px = q0[0] + (q1[0] - q0[0]) * t - 0.006 * smS(0.8, 1, v / NV), py = q0[1] + (q1[1] - q0[1]) * t;
+        pos.push(C[0] + sa * px, py, C[2] + ca * px);
+      }
+      const ex = pos[pos.length - 3] - C[0], ez = pos[pos.length - 1] - C[2], ey = pos[pos.length - 2], el = Math.hypot(ex, ez) || 1;
+      for (const [d, h] of [[0.016, 0.002], [0.021, 0.016]]) pos.push(C[0] + ex - (ex / el) * d, ey + h, C[2] + ez - (ez / el) * d); // lábio (espessura)
+    }
+    const RW = NV + 3;
+    for (let c = 0; c < NC; c++) for (let v = 0; v < RW - 1; v++) { const a = c * RW + v, b = ((c + 1) % NC) * RW + v; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    // garante normais para fora (confere um ponto do topo da frente)
+    const N = g.attributes.normal, i0 = 4; if (N.getY(i0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+    g.userData.keep = true; return g;
+  }
+  // pele dos portões: avermelha (portão 3+, vermelha no 8º) e mostra veias saltadas no rosto, pescoço e mãos (portão 4+).
+  // Uniforms em rig.pgU: uRub 0..1, uVeia 0..1. Instala uma vez por material de pele.
+  G.portoesPele = function (rig) {
+    if (rig.pgU) return rig.pgU;
+    const U = (rig.pgU = { uRub: { value: 0 }, uVeia: { value: 0 }, uVeiaC: { value: new T.Color(0x4a0c1c) }, uRubC: { value: new T.Color(0xff6a52) } }), m = rig.mats.skin;
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = 'varying vec3 vBp; varying float vVm;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vBp = position; vVm = 0.;
+        #ifdef USE_SKINNING
+          for (int k = 0; k < 4; k++) { float b = skinIndex[k]; if ((b > 2.5 && b < 4.5) || abs(b - 7.) < .5 || abs(b - 10.) < .5) vVm += skinWeight[k]; }
+        #endif`);
+      s.fragmentShader = `varying vec3 vBp; varying float vVm; uniform float uRub, uVeia; uniform vec3 uVeiaC, uRubC; float pvH = 0.;
+        float pgH(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+        float pgN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(pgH(i),pgH(i+vec3(1,0,0)),f.x),mix(pgH(i+vec3(0,1,0)),pgH(i+vec3(1,1,0)),f.x),f.y),mix(mix(pgH(i+vec3(0,0,1)),pgH(i+vec3(1,0,1)),f.x),mix(pgH(i+vec3(0,1,1)),pgH(i+vec3(1,1,1)),f.x),f.y),f.z); }
+        ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uRubC * 1.35, uRub * .7);
+        if (uVeia > .001) {
+          vec3 q = vBp * 24.; q += vec3(pgN(q * .45), pgN(q * .45 + 7.), pgN(q * .45 + 13.)) * 2.2;
+          float r1 = 1. - abs(pgN(q) * 2. - 1.), r2 = 1. - abs(pgN(q * 2.3 + 3.) * 2. - 1.);
+          float v = max(smoothstep(.9, .975, r1), smoothstep(.935, .985, r2) * .65);
+          pvH = v * vVm * smoothstep(.3, .62, pgN(vBp * 7. + 2.)) * uVeia;
+          diffuseColor.rgb = mix(diffuseColor.rgb, uVeiaC, pvH * .8);
+        }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (uVeia > .001) { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float hx = dFdx(pvH), hy = dFdy(pvH);
+          vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (hx * r1 + hy * r2) * .004); }`);
+    };
+    m.customProgramCacheKey = () => 'portoes-pele'; m.needsUpdate = true;
+    return U;
+  };
+  // brilho de cabelo liso: anel de luz (reflexo largo em volta da cabeça) + borda
+  const hairGloss = (m, hex) => { const c = { value: new T.Color(hex) }; m.onBeforeCompile = (s) => { s.uniforms.uGl = c; s.fragmentShader = 'uniform vec3 uGl;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `{ vec3 v = normalize(vViewPosition); float f = 1. - clamp(dot(normal, v), 0., 1.);
+      float ring = pow(clamp(1. - abs(dot(normal, normalize(v + vec3(0., .9, 0.))) - .8) * 7., 0., 1.), 2.);
+      outgoingLight += uGl * (pow(f, 4.) * .14 + ring * .16); }\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'portoes-cabelo'; return m; };
+  // caixa de cantos arredondados (bolsos, placa)
+  function rbox(w, h, d, r, seg = 3) {
+    const g = new T.BoxGeometry(1, 1, 1, seg * 2, seg * 2, seg * 2), P = g.attributes.position, hx = w / 2 - r, hy = h / 2 - r, hz = d / 2 - r, v = new T.Vector3();
+    for (let i = 0; i < P.count; i++) { v.set(P.getX(i) * w, P.getY(i) * h, P.getZ(i) * d); const cx = Math.max(-hx, Math.min(hx, v.x)), cy = Math.max(-hy, Math.min(hy, v.y)), cz = Math.max(-hz, Math.min(hz, v.z)); const dx = v.x - cx, dy = v.y - cy, dz = v.z - cz, l = Math.hypot(dx, dy, dz) || 1; P.setXYZ(i, cx + (dx / l) * r, cy + (dy / l) * r, cz + (dz / l) * r); }
+    g.deleteAttribute('uv'); g.computeVertexNormals(); g.userData.keep = true; return g;
+  }
+  function portoesGear(rig, j, Y, sh) {
+    const M = rig.clothMats, o = rig.o, lo = !!(G.Q && G.Q.low), GC = G.BODY._pgg || (G.BODY._pgg = {}), geo = rig.geo;
+    const hj = j.head.getWorldPosition(new T.Vector3()).sub(rig.root.position), cj = j.chest.getWorldPosition(new T.Vector3()).sub(rig.root.position);
+    M.vest = new T.MeshStandardMaterial({ color: o.vest || 0x9fd06a, roughness: 0.82, side: T.DoubleSide });
+    M.vestd = new T.MeshStandardMaterial({ color: o.vest2 || new T.Color(o.vest || 0x9fd06a).multiplyScalar(0.72), roughness: 0.85, side: T.DoubleSide });
+    M.zip = new T.MeshStandardMaterial({ color: 0x2a2c26, roughness: 0.4, metalness: 0.5, side: T.DoubleSide });
+    M.belt = new T.MeshStandardMaterial({ color: o.belt || 0xc0282a, roughness: 0.75, side: T.DoubleSide });
+    M.band = new T.MeshStandardMaterial({ color: o.band || 0xe8e0cc, roughness: 0.95, side: T.DoubleSide });
+    M.sole = new T.MeshStandardMaterial({ color: o.sole || 0x2c3448, roughness: 0.8, side: T.DoubleSide });
+    M.metal = new T.MeshStandardMaterial({ color: 0xb8bcc4, roughness: 0.3, metalness: 0.85 });
+    M.hair = hairGloss(new T.MeshStandardMaterial({ color: o.hair, roughness: 0.34, metalness: 0.05, side: T.DoubleSide }), o.hairGloss || 0x8fa8d0);
+    rig.sash1.inst.material = M.belt; rig.sash2.inst.material = M.belt; // pontas da faixa vermelha
+    // cabelo tigela
+    const hk = 'hair' + (lo ? 'l' : 'h'); if (!GC[hk]) GC[hk] = bowlHair(geo.head.hi, hj, lo);
+    j.head.add(sh(new T.Mesh(GC[hk], M.hair)));
+    // sobrancelhas grossas (fitas achatadas sobre o arco da testa)
+    if (!GC.brow) {
+      const H = geo.head.hi, L = [];
+      for (const s of [1, -1]) {
+        const pts = [[0.012, 0.155], [0.032, 0.162], [0.052, 0.163], [0.07, 0.155]].map(([x, y]) => [x * s, y, surfZ(H, x * s, y + hj.y, 1, 0.007) - hj.z + 0.004]);
+        L.push(curl(pts, (u) => 0.0115 * (1 - u * 0.35) * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * u)), 0.35) + 0.002, () => 0.0055, { n: 10, m: 6, side: [0, 1, 0] }));
+      }
+      GC.brow = fuse(L); GC.brow.computeVertexNormals(); GC.brow.userData.keep = true;
+    }
+    j.head.add(new T.Mesh(GC.brow, M.hair));
+    // gola alta dobrada do colete (aberta na frente, onde passa o zíper)
+    if (!GC.col) {
+      const pr = [[0.086, 0.235], [0.082, 0.3], [0.08, 0.352], [0.085, 0.374], [0.1, 0.383], [0.115, 0.375], [0.125, 0.348], [0.13, 0.31], [0.137, 0.275], [0.152, 0.24]];
+      GC.col = new T.LatheGeometry(pr.map((p) => new T.Vector2(p[0], p[1])), lo ? 16 : 30, 0.2, Math.PI * 2 - 0.4); GC.col.deleteAttribute('uv'); GC.col.userData.keep = true;
+    }
+    const col = sh(new T.Mesh(GC.col, M.vest)); col.position.set(0, 0, -0.01); col.scale.set(1.1, 1, 1.02); j.chest.add(col);
+    // bolsos de pergaminho: dois de cada lado do peito, com tampa e botão de pressão
+    if (!GC.pouch) { GC.pouch = rbox(0.05, 0.1, 0.032, 0.009, lo ? 1 : 2); GC.flap = rbox(0.055, 0.034, 0.037, 0.008, lo ? 1 : 2); GC.btn = new T.CylinderGeometry(0.0055, 0.0055, 0.004, 8); GC.btn.rotateX(Math.PI / 2); GC.btn.userData.keep = true; }
+    for (const x of [0.04, 0.097, -0.04, -0.097]) {
+      const y = 1.355, T0 = geo.torso.hi, z = Math.max(surfZ(T0, x, y + 0.04, 1, 0.012), surfZ(T0, x, y, 1, 0.012)), dz = surfZ(T0, x + 0.015, y, 1, 0.012) - surfZ(T0, x - 0.015, y, 1, 0.012);
+      const g = new T.Group(); g.position.set(x, y - cj.y, z + 0.03 + 0.012); g.rotation.set(-0.1, Math.atan2(-dz, 0.03) * 0.9, 0); j.chest.add(g);
+      g.add(sh(new T.Mesh(GC.pouch, M.vest)));
+      const f = sh(new T.Mesh(GC.flap, M.vestd)); f.position.set(0, 0.04, 0.002); g.add(f);
+      const b = new T.Mesh(GC.btn, M.zip); b.position.set(0, 0.033, 0.021); g.add(b);
+    }
+    // placa de metal lisa na faixa vermelha
+    if (!GC.plate) GC.plate = rbox(0.085, 0.05, 0.012, 0.005, 1);
+    const pz = surfZ(geo.torso.hi, 0, Y.waist - 0.05, 1, 0.012);
+    const pl = sh(new T.Mesh(GC.plate, M.metal)); pl.position.set(0, Y.waist - 0.05 - 1.0, pz + 0.042); j.hips.add(pl);
+    G.portoesPele(rig);
+  }
   // peças duras presas nos ossos (ombreiras, braçadeiras, fivela, aventais que balançam com as pernas)
   function addGear(rig, style, Y) {
     const j = rig.j, M = rig.clothMats, sh = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
@@ -741,6 +931,7 @@
       for (const s of ['L', 'R']) { const sg = j['arm' + s].position.x > 0 ? 1 : -1; const pad = sh(new T.Mesh(new T.SphereGeometry(0.07, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), dark)); pad.position.set(0.02 * sg, 0.02, 0); pad.scale.set(1, 0.6, 1.1); pad.rotation.z = -0.35 * sg; j['arm' + s].add(pad); }
       bracer('L', dark); bracer('R', dark);
     }
+    if (style === 'portoes') portoesGear(rig, j, Y, sh); // colete, gola, bolsos, cabelo tigela, sobrancelhas, pele dos portões
     if (style === 'web') webGear(rig, j, Y, sh); // traje, máscara com lentes, emblemas e lançadores (ver webGear)
     if (style === 'omni') {
       // o relógio Omnitrix no pulso esquerdo (preto, mostrador verde aceso)

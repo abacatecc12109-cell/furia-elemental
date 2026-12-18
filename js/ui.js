@@ -17,7 +17,8 @@
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
     omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
     rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'],
-    papel: ['pa01', 'pa02', 'pa03', 'pa04', 'pa05', 'pa30', 'pa06', 'pa47'] };
+    papel: ['pa01', 'pa02', 'pa03', 'pa04', 'pa05', 'pa30', 'pa06', 'pa47'],
+    portoes: ['pg07', 'pg10', 'pg23', 'pg13', 'pg17', 'pg01', 'pg28', 'pg44'] };
   const other = (el) => G.pick(G.ELS.filter((x) => x !== el));
 
   const UI = (G.UI = {
@@ -254,7 +255,7 @@
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
+      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS, portoes: G.PORTOES_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
       document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = (b.dataset.el || 'earth') === el ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {
@@ -315,6 +316,7 @@
         e.dummy = true;
         p.chi = 100; p.cds = {};
         if (p.el === 'papel' && G.papelOnNow) G.papelOnNow(p); // Papel: o stand precisa estar ligado para o golpe aparecer
+        if (p.el === 'portoes' && G.Portoes) G.Portoes.preview(p, m); // Portões: mostra o golpe com o portão mínimo dele aberto
         p.startMove(m);
         this.previewT = m.dur + 2.2;
       }
@@ -510,6 +512,20 @@
       this.slotEls = mk($('#slots'));
       this.slotEls2 = mk($('#slots2'));
     },
+    // portões: 8 marcadores perto da barra de chi (aberto, próximo enchendo, 8º vermelho) e a barrinha da Chama da Juventude
+    pgHud(f, n, C) {
+      const id = 'pgg' + n, on = f.el === 'portoes' && !!G.Portoes;
+      let box = document.getElementById(id);
+      if (!box) { if (!on) return; const pl = document.getElementById('pl' + n); if (!pl) return; box = document.createElement('div'); box.id = id; box.className = 'pggates'; box.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b><u></u></b>'; pl.querySelector('.chibar').after(box); }
+      const P = G.Portoes, g = on ? P.gate(f) : 0, nx = on ? P.next(f) : 0, fl = on ? P.flame(f) : 0, ex = on && P.exhausted(f);
+      const key = on ? g + '|' + Math.round(nx * 20) + '|' + Math.round(fl / 5) + '|' + ex : 'off';
+      if (C[id] === key) return; C[id] = key;
+      box.style.display = on ? '' : 'none'; if (!on) return;
+      box.classList.toggle('ex', ex);
+      const is = box.querySelectorAll('i');
+      is.forEach((el, k) => { el.className = k < g ? (k === 7 ? 'on death' : 'on') : k === g ? 'nx' : ''; el.style.setProperty('--k', k === g ? nx.toFixed(2) : '0'); });
+      box.querySelector('u').style.width = fl.toFixed(0) + '%';
+    },
     ctlRefresh() {
       const pad = this.ctlView === 'pad' && !this.local2;
       $('#dkCtl').textContent = this.ctlView === 'pad' ? 'Comandos: 🎮 Controle' : 'Comandos: ⌨ Teclado';
@@ -524,12 +540,14 @@
         if (!m || !s) continue;
         const cd = Math.max(0, f.cds[id] || 0);
         const key = pre + i;
-        if (C[key + 'id'] !== id + padLab) { C[key + 'id'] = id + padLab; s.querySelector('.gk').textContent = padLab ? G.Gesture.slotLabel(i, m).replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim() : G.Gesture.slotLabel(i, m); s.querySelector('.sn').textContent = m.n; s.querySelector('.sc').textContent = '⚡' + m.cost; s._cdv = s.querySelector('.cdv'); }
+        if (C[key + 'id'] !== id + padLab) { C[key + 'id'] = id + padLab; s.querySelector('.gk').textContent = padLab ? G.Gesture.slotLabel(i, m).replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim() : G.Gesture.slotLabel(i, m); s.querySelector('.sn').textContent = m.n; s.querySelector('.sc').textContent = '⚡' + m.cost; s._cdv = s.querySelector('.cdv'); C[key + 'lk'] = -1; }
         sty(key + 'h', s._cdv, 'height', ((cd / m.cd) * 100).toFixed(0) + '%');
         const code = G.Gesture.SLOTS[i];
         const now = performance.now() / 1000, bl = gb.buf.length && now - gb.buf[gb.buf.length - 1].t < 0.35 ? gb.buf[gb.buf.length - 1].d : '';
         const hint = (gb.pending && gb.pending.slot === i) || (!gb.pending && bl && code[0] === bl);
-        const cls = 'slot t-' + m.type + (cd > 0 ? ' cool' : f.chi < m.cost ? ' nochi' : f.gcd > 0 ? ' wait' : ' ready') + (hint ? ' hint' : '');
+        const lk = G.Portoes ? G.Portoes.lockOf(f, m) : 0; // portões: golpe travado até abrir o portão mínimo
+        if (C[key + 'lk'] !== lk) { C[key + 'lk'] = lk; s.querySelector('.sc').textContent = lk ? '🔒' + lk : '⚡' + m.cost; }
+        const cls = 'slot t-' + m.type + (lk ? ' locked' : cd > 0 ? ' cool' : f.chi < m.cost ? ' nochi' : f.gcd > 0 ? ' wait' : ' ready') + (hint ? ' hint' : '');
         if (C[key + 'c'] !== cls) { C[key + 'c'] = cls; s.className = cls; }
       }
     },
@@ -586,6 +604,13 @@
         const B = p.buffs, nm = { arBlood: 'Veia de Sangue', arIron: 'Veia de Ferro', arAbsorb: 'Absorvendo', arSight: 'Olhar do futuro', arSight3: 'Visão total', arPredict: 'Previsão', arRewrite: 'Reescrever', arDoseImm: 'Dose letal', arBalance: 'Balança', arWeigh: 'Prato pesado', arMirror: 'Espelho', arReverse: 'Inversão', arUndead: 'Morto-vivo', arHero: 'Herói', arGrow: 'Ogro', arTwin: 'Duplo', arWings: 'Asas', arAscend: 'Ascensão', arAnswer: 'Reflexo' };
         for (const k in nm) if (B[k]) st.push('✦ ' + nm[k] + (k === 'arHero' ? ' +' + B[k].n * 5 + '%' : ''));
       }
+      if (p.el === 'portoes' && G.Portoes) { // portões: portão atual, pesos, Chama e estados
+        const P = G.Portoes, n = P.gate(p); st.push(P.exhausted(p) ? '💤 ESGOTADO' : n ? '⛩ ' + n + 'º Portão · ' + P.NOME[n] : '⛩ Portões fechados');
+        st.push(P.weights(p) ? '🏋 Pesos ×' + P.weights(p) : '🪶 Sem pesos'); st.push('🔥 Chama ' + Math.round(P.flame(p)) + '%');
+        const B = p.buffs, nm = { pgDrunk: '🍶 Punho Bêbado', pgCounter: '🍃 Contragolpe', pgPromise: '💧 Promessa', pgRival: '⚔ Desafio', pgNoDrain: '👍 Nice Guy' };
+        for (const k in nm) if (B[k]) st.push(nm[k] + (k === 'pgRival' ? ' ' + Math.round(B[k].dealt) + '×' + Math.round(B[k].taken) : ''));
+      }
+      [p, e].forEach((f, i) => this.pgHud(f, i + 1, C));
       if (p.rootT > 0) st.push('⛓ Preso'); if (p.slowT > 0) st.push('🐌 Lento'); if (p.sblindT > 0) st.push('😶‍🌫️ Cego');
       txt('#status1', st.join('  '));
       this.slotTick(p, this.slotEls, G.Gesture, 's', C, sty);

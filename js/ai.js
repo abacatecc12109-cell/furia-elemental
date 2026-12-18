@@ -30,6 +30,7 @@
         const rs = f.deck.map((id) => G.MOVES[id]).filter((m) => m && f.ready(m.id)).map((m) => (m.r[0] + Math.min(m.r[1], 12)) / 2);
         st.want = rs.length && Math.random() < 0.7 ? G.pick(rs) : G.rand(1.5, 7);
         if (f.hp < f.maxHp * 0.3 && Math.random() < 0.4) st.want = 12;
+        if (f.el === 'portoes' && Math.random() < 0.75 && !(G.Portoes && G.Portoes.exhausted(f))) st.want = G.rand(1.2, 2.6); // taijutsu: pressiona colado (esgotado, foge)
       }
       if ((G.TS && G.TS.owner === f && G.TS.frozen) || (G.TE && G.TE.owner === f)) st.want = 1.6; // tempo parado/apagado: corre para bater
       let mv = 0;
@@ -69,6 +70,8 @@
       }
       if (st.blockT > 0) return;
 
+      // portões: alvo lançado = emenda a Lótus/Kage Buyō na hora
+      if (f.el === 'portoes' && G.Portoes && G.Portoes.aiHook && f.canAct()) { const s = G.Portoes.aiHook(f, d, o); if (s >= 0 && Math.random() < 0.55 + this.diff * 0.2) { inp.cast = s; return; } }
       // ataque
       if (st.think <= 0 && f.canAct()) {
         st.think = G.rand(0.35, 0.8) / (0.5 + L.aggro); // pensa mais devagar: luta menos frenética
@@ -84,6 +87,7 @@
           if (m.type === 'def') w = f.hp < f.maxHp * 0.5 ? 1.2 : 0.4;
           if (m.id === 'e37' || m.id === 'a35' || m.heal) w = f.hp < f.maxHp * 0.6 && d > 8 ? 3 : 0;
           if (m.type === 'mob') w = 0.5;
+          if (m.aiW) { w = m.aiW(f, d, o, w); if (!(w > 0)) continue; } // peso próprio do golpe (ex.: portões)
           cand.push([i, w]);
         }
         if (d < 2.4 && Math.random() < 0.6) { inp.atk = true; return; }
@@ -94,6 +98,7 @@
       } else if (f.state === 'move' && f.move && f.move.basic && d < 2.6 && Math.random() < L.aggro * 0.3) inp.atk = true;
     },
     deckFor(el) {
+      if (el === 'portoes' && G.Portoes && G.Portoes.aiDeck) return G.Portoes.aiDeck();
       const list = G.MOVELIST[el];
       const by = (t) => list.filter((m) => m.type === t && !m.aiSkip).map((m) => m.id); // aiSkip: golpes que a IA não sabe usar bem
       const pickN = (arr, n) => { const a = arr.slice(); const out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(Math.random() * a.length), 1)[0]); return out; };
