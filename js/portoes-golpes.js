@@ -97,7 +97,7 @@
       const last = i === n - 1;
       A.pgStrike(c, Object.assign({}, p, { dmg: (p.dmg || 6) * (last && p.last ? p.last : 1), kb: last ? (p.kbLast != null ? p.kbLast : 6) : p.kb != null ? p.kb : 1,
         up: last ? p.upLast || 0 : p.up || 0, heavy: last ? p.heavyLast : false, launch: last ? p.launchLast : p.launch, stun: last ? p.stunLast || 0.5 : p.stun || 0.35,
-        minor: !last && p.minorHits, fx: i % 2 ? p.fx2 || p.fx : p.fx }));
+        minor: !last && p.minorHits, reach: last && p.reachLast ? p.reachLast : p.reach, fx: i % 2 ? p.fx2 || p.fx : p.fx }));
     }, c);
   };
 
@@ -519,9 +519,9 @@
     ['pg44', 'supremos', 'Ura Renge · Lótus Oculta', 'sup', 50, 18, [0, 4], 5, 'SUPREMA (5º portão): lança o alvo, persegue em velocidade absurda e bate de todos os lados no ar até o golpe final que crava no chão. +25% se o alvo já estiver lançado.',
       [[0, S], [0.1, 'ptShofu', 'snap'], [0.35, 'ptShadowLeaf', 'io'], [0.5, 'ptAirKick', 'snap'], [0.62, 'ptPunchR', 'snap'], [0.74, 'ptAirKick', 'snap'], [0.9, 'ptLotusSpin', 'io'], [1.3, 'ptHeelDrop', 'snap'], [1.6, S, 'sine']],
       [[0.1, 'pgStrike', { dmg: 8, kb: 1, launch: 13, lstun: 1.8, reach: 1.6, fx: 'kick', upKick: true }], [0.35, 'pgShadow', { reach: 10 }], [0.5, 'pgMulti', { n: 3, gap: 0.12, dmg: 8, airK: 1.25, kb: 1, kbLast: 1, reach: 1.8, spin: true, h: 4, fx: 'swirl', stunLast: 1 }], [0.9, 'pgLotus', { reach: 6, dmg: 30, weak: 14 }]], { sa: true, noLock: true }],
-    ['pg45', 'supremos', 'Asa Kujaku · Pavão da Manhã', 'sup', 55, 20, [0, 7], 6, 'SUPREMA (6º portão): socos tão rápidos que pegam fogo pelo atrito do ar e se abrem num leque de pavão em volta do alvo.',
+    ['pg45', 'supremos', 'Asa Kujaku · Pavão da Manhã', 'sup', 55, 20, [0, 10], 6, 'SUPREMA (6º portão): socos tão rápidos que pegam fogo pelo atrito do ar; o leque de pavão em chamas alcança até 9 m.',
       [[0, S], [0.2, 'ptElephantLoad', 'io'], [0.3, 'ptPunchR', 'snap'], [0.38, 'ptPunchL', 'snap'], [0.46, 'ptPunchR', 'snap'], [0.54, 'ptPunchL', 'snap'], [0.62, 'ptPunchR', 'snap'], [0.7, 'ptPunchL', 'snap'], [0.9, 'ptElephantPunch', 'snap'], [1.3, S, 'sine']],
-      [[0.3, 'pgMulti', { n: 10, gap: 0.06, dmg: 4.5, last: 3, kbLast: 14, upLast: 4, heavyLast: true, reach: 5, ang: 0.7, minorHits: true, fx: 'none' }]], { sa: true }],
+      [[0.3, 'pgMulti', { n: 10, gap: 0.06, dmg: 4.5, last: 3, kbLast: 14, upLast: 4, heavyLast: true, reach: 9, ang: 0.7, minorHits: true, fx: 'none' }]], { sa: true }],
     ['pg46', 'supremos', 'Hirudora · Tigre do Meio-Dia', 'sup', 65, 24, [0, 18], 7, 'SUPREMA (7º portão): um único soco comprime o ar num tigre gigante que avança em linha e arrasa tudo no caminho.',
       [[0, S], [0.3, 'ptElephantLoad', 'io'], [0.7, 'ptElephantLoad'], [0.78, 'ptElephantPunch', 'snap'], [1.3, 'ptElephantPunch'], [1.5, S, 'sine']], [[0.8, 'pgShot', { kind: 'air', dmg: 66, kb: 16, up: 6, heavy: true, len: 18, r: 2.2, spd: 30, scale: 3.5 }]], { sa: true }],
     ['pg47', 'supremos', 'Kuukihou · Canhão de Ar', 'sup', 60, 22, [0, 20], 7, 'SUPREMA (7º portão): soco de longe que dispara uma coluna de ar comprimido em altíssima velocidade.',

@@ -53,7 +53,13 @@
         const ang = u * 1.5, tilt = 1.0 + Math.random() * 0.25;  // leque: abre de lado a lado e inclina para a frente
         tr.rotation.x = tilt; tr.rotation.z = -ang;
         const s0 = 0.85 + Math.random() * 0.35;
-        spawn(c, tr, 0.55, (k) => { tr.scale.set(s0, s0 * (0.3 + out(Math.min(1, k * 2.5)) * 0.9), s0); fade(tr, k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4); });
+        // len: comprimento do fogo (1 = normal); push: metros que o rastro avança enquanto queima; life: duração
+        const len = p.len || 1, push = p.push || 0, life = p.life || 0.55, dir = new T.Vector3(0, 1, 0).applyEuler(tr.rotation);
+        spawn(c, tr, life, (k) => {
+          tr.scale.set(s0, s0 * len * (0.3 + out(Math.min(1, k * 2.5)) * 0.9), s0);
+          if (push) tr.position.copy(base).addScaledVector(dir, push * out(k));
+          fade(tr, k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4);
+        });
         if (Math.random() < 0.5) FX.flash(base.clone().addScaledVector(f, 2), 0xffa040, 0.7, 0.08);
       }, c);
     }
@@ -183,7 +189,7 @@
   // CENAS DOS SETE SUPREMOS (índices de patch = posição do evento no ev de portoes-golpes.js)
   // ======================================================================
   SUP.pg44 = { add: [[0.02, 'pgsCharge', { r: 1.8 }], [0.48, 'pgsRicochet', { n: 6, gap: 0.06 }], [1.0, 'pgsLotusBloom', { size: 3.2 }]] };
-  SUP.pg45 = { add: [[0.05, 'pgsCharge', { r: 2, kiai: true }], [0.3, 'pgsPeacock', { n: 26, spread: 0.55 }], [0.88, 'pgsPeacock', { n: 10, spread: 0.12 }]] };
+  SUP.pg45 = { add: [[0.05, 'pgsCharge', { r: 2, kiai: true }], [0.3, 'pgsPeacock', { n: 26, spread: 0.55, len: 2.1, push: 3.5, life: 0.7 }], [0.88, 'pgsPeacock', { n: 10, spread: 0.12 }]] };
   SUP.pg46 = {
     patch: [[0, { mesh: 'tiger', scale: 1.0, grow: 0.045, quiet: true, onFly: tigerFly, onEnd: null }]],
     add: [[0.05, 'pgsCharge', { r: 2.4, slow: 0.5, slowT: 0.35 }], [0.3, 'pgsTigerCharge', {}], [0.82, 'pgsCannon', { n: 3 }]],
