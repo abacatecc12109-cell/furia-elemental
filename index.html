@@ -497,8 +497,18 @@
   import * as THREE from 'three';
   window.THREE = THREE;
   const files = ['core', 'body-core', 'body-limbs', 'rig', 'poses', 'anim', 'fx', 'fire-live', 'combat', 'arch-common', 'arch-earth', 'arch-air', 'arch-elem', 'arch-smoke', 'arch-star', 'arch-web', 'teia-modelos', 'arch-lapse', 'arch-heaven', 'sombra-malhas', 'sombra-modelos', 'arch-umbra', 'arch-forca', 'arch-fios', 'arch-weather', 'arch-causa', 'arch-volt', 'arch-omni', 'arch-rubber', 'arch-arqueiro', 'arch-fire2', 'papel-base', 'arch-papel', 'portoes-malhas', 'portoes-modelos', 'portoes-base', 'gesture', 'coop-maps', 'moves-earth', 'earth-flow', 'terra-forja', 'terra-areia', 'moves-air', 'moves-fire', 'moves-water', 'agua-base', 'agua-golpes', 'moves-smoke', 'moves-star', 'moves-web', 'teia-anim', 'teia-golpes', 'moves-lapse', 'moves-heaven', 'moves-umbra', 'sombra-golpes', 'moves-weather', 'moves-causa', 'moves-volt', 'volt-martelo', 'moves-omni', 'omni-relogio', 'omni-aliens-a', 'omni-aliens-b', 'omni-aliens-c', 'moves-rubber', 'moves-arqueiro', 'moves-papel', 'portoes-anim', 'portoes-supremos', 'portoes-golpes', 'ai', 'net', 'pad', 'ui', 'pad-menu', 'main', 'coop'];
+  // a internet pode falhar num arquivo: tenta de novo (até 5 vezes) antes de desistir
+  const load = (f, n) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js' + (n ? '?t=' + n : ''); s.onload = res; s.onerror = () => { s.remove(); rej(new Error('falha ao carregar ' + f)); }; document.body.appendChild(s); });
+  const L = document.getElementById('loading');
   for (const f of files) {
-    await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = () => (f.startsWith('body') ? res() : rej(new Error('falha ao carregar ' + f))); document.body.appendChild(s); });
+    for (let n = 0; ; n++) {
+      try { await load(f, n); break; } catch (e) {
+        if (n >= 4) { if (f.startsWith('body')) break; L.textContent = 'A internet falhou ao carregar o jogo (' + f + '). Clique aqui para tentar de novo.'; L.style.cursor = 'pointer'; L.onclick = () => location.reload(); await new Promise(() => {}); }
+        L.textContent = 'Conexão instável, tentando de novo…';
+        await new Promise((r) => setTimeout(r, 500 * 2 ** n));
+        L.textContent = 'Carregando a arena…';
+      }
+    }
   }
   G.boot();
   document.getElementById('loading').remove();
