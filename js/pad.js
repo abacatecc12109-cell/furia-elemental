@@ -9,7 +9,25 @@
   const DIRS = { 3: 'U', 0: 'D', 2: 'L', 1: 'R', 12: 'U', 13: 'D', 14: 'L', 15: 'R' }; // botões que valem como setas
   const dz = (v) => (Math.abs(v || 0) < 0.22 ? 0 : v);
 
+  // nomes dos botões na tela: Xbox ou PlayStation (automático pelo nome da manete, ou escolhido em UI.padTipo)
+  const NOMES = {
+    xbox: { Y: 'Y', A: 'A', X: 'X', B: 'B', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', SEL: 'Select', S: 'Start' },
+    ps: { Y: '△', A: '✕', X: '□', B: '○', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', SEL: 'Share', S: 'Options' },
+  };
+  const SETA = { '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' };
+
   const Pad = (G.Pad = {
+    tipo: localStorage.getItem('fe3d_padtipo') || 'auto', // 'auto' | 'xbox' | 'ps'
+    visto: 'xbox', // último tipo reconhecido
+    kind() {
+      if (this.tipo !== 'auto') return this.tipo;
+      const g = this.get();
+      if (g) this.visto = !/045e|xbox|xinput/i.test(g.id) && /054c|playstation|dualshock|dualsense|\bps[345]\b|wireless controller/i.test(g.id) ? 'ps' : 'xbox';
+      return this.visto;
+    },
+    nome(b) { return NOMES[this.kind()][b] || b; },
+    // setas de um golpe (ex.: ↓↑) viram os botões coloridos da manete
+    html(setas) { return String(setas).replace(/[↑↓←→]/g, (c) => '<span class="pb mini ' + SETA[c].toLowerCase() + '">' + this.nome(SETA[c]) + '</span>'); },
     prev: [], buf: [], pending: null,
     // controles genéricos (sem o padrão do navegador) mandam o D-pad num eixo "hat" em vez de botões 12-15
     hat(g) {
@@ -88,7 +106,7 @@
       const g = this.get(), out = [];
       if (!g) { this.uiPrev = {}; return out; }
       const B = (i) => this.btn(g, i), ax = g.axes[0] || 0, ay = g.axes[1] || 0;
-      const now = { L: B(14) || ax < -0.6, R: B(15) || ax > 0.6, U: B(12) || ay < -0.6, D: B(13) || ay > 0.6, A: B(0), B: B(1), Y: B(3), LB: B(4), RB: B(5), LT: B(6), RT: B(7), SEL: B(8), S: B(9) };
+      const now = { L: B(14) || ax < -0.6, R: B(15) || ax > 0.6, U: B(12) || ay < -0.6, D: B(13) || ay > 0.6, A: B(0), B: B(1), X: B(2), Y: B(3), LB: B(4), RB: B(5), LT: B(6), RT: B(7), SEL: B(8), S: B(9) };
       for (const k in now) {
         if (now[k] && !this.uiPrev[k]) { out.push(k); this.uiHold[k] = 0.38; }
         else if (now[k] && 'LRUD'.includes(k) && (this.uiHold[k] -= rdt || 0) <= 0) { out.push(k); this.uiHold[k] = 0.11; }

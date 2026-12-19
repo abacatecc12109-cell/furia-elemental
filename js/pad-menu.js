@@ -9,11 +9,11 @@
   const FIRST = { menu: '#btnPlay', select: '.elcard', deck: '.card', help: '#helpBack', online: '#netCreate', pause: '#pResume', end: '#eAgain', p2deck: '.pm' };
   const BACK = { select: '#selBack', deck: '#dkBack', help: '#helpBack', online: '#netBack', pause: '#pResume', end: '#eMenu', p2deck: '#p2dBack' };
   const START = { deck: '#dkFight', pause: '#pResume', end: '#eAgain', p2deck: '#p2dFight' };
-  const OK = 'A/✕ escolher', VOLTA = 'B/○ voltar';
+  const OK = '{A} escolher', VOLTA = '{B} voltar', TIPO = ' · {X} tipo de manete'; // {A} etc. viram o nome do botão da manete ligada
   const HINT = {
-    menu: OK + ' · LB RB dificuldade', select: OK + ' · LB RB oponente · ' + VOLTA, help: VOLTA, online: OK + ' · ' + VOLTA,
-    deck: 'A/✕ pôr ou tirar · LB RB categorias · Y/△ lista ou botões · Start lutar · ' + VOLTA, book: 'LB RB categorias · LT RT lutador · Y/△ lista ou botões · ' + VOLTA,
-    pause: OK + ' · Start continuar', end: OK + ' · Start revanche · B/○ menu', p2deck: OK + ' · Start lutar · ' + VOLTA,
+    menu: OK + ' · {LB} {RB} dificuldade' + TIPO, select: OK + ' · {LB} {RB} oponente · ' + VOLTA + TIPO, help: VOLTA + TIPO, online: OK + ' · ' + VOLTA,
+    deck: '{A} pôr ou tirar · {LB} {RB} categorias · {Y} lista ou botões · {S} lutar · ' + VOLTA, book: '{LB} {RB} categorias · {LT} {RT} lutador · {Y} lista ou botões · ' + VOLTA,
+    pause: OK + ' · {S} continuar' + TIPO, end: OK + ' · {S} revanche · {B} menu', p2deck: OK + ' · {S} lutar · ' + VOLTA,
   };
   const shown = (e) => !!e && !e.disabled && e.getClientRects().length > 0;
   const keyOf = (e) => ({ id: e.id, pid: e.parentElement && e.parentElement.id, i: e.parentElement ? [...e.parentElement.children].indexOf(e) : 0 });
@@ -26,6 +26,22 @@
       localStorage.setItem('fe3d_ctl', this.ctlView);
       if (!quiet) { G.SFX.play('ui'); this.msg(v === 'pad' ? 'MANETE' : 'TECLADO E MOUSE', 0.9); }
       this.ctlRefresh();
+    },
+    // troca o desenho dos botões: automático → Xbox → PlayStation
+    padTipo() {
+      const l = ['auto', 'xbox', 'ps'], P = G.Pad;
+      P.tipo = l[(l.indexOf(P.tipo) + 1) % 3]; localStorage.setItem('fe3d_padtipo', P.tipo);
+      G.SFX.play('ui'); this.padSkin(true);
+    },
+    // põe na tela os botões do tipo de manete atual (só mexe no DOM quando muda)
+    padSkin(force) {
+      const P = G.Pad, k = P.kind(); if (k === this.padKind && !force) return;
+      const changed = k !== this.padKind; this.padKind = k;
+      document.body.classList.toggle('ps', k === 'ps');
+      document.querySelectorAll('[data-pb]').forEach((e) => { e.textContent = P.nome(e.dataset.pb); });
+      $('#padTipo').textContent = 'Botões: ' + (P.tipo === 'auto' ? 'automático · ' : '') + (k === 'ps' ? 'PlayStation △ ✕ □ ○' : 'Xbox Y A X B');
+      $('#padTipo').classList.toggle('hidden', this.ctlView !== 'pad' && !this.local2);
+      if (changed && G.mode === 'preview' && !this.bookMode && !$('#deck').classList.contains('hidden')) this.renderCards();
     },
     // itens que a manete alcança na tela atual
     padItems(scr) {
@@ -89,12 +105,13 @@
         if ('LRUD'.includes(k)) this.padMove(scr, k);
         else if (k === 'A') { const f = this._pf; if (f && f.tagName !== 'SELECT') f.click(); }
         else if (k === 'B') { const b = BACK[scr] && $(BACK[scr]); if (shown(b)) b.click(); }
+        else if (k === 'X') this.padTipo();
         else if (k === 'S') { const b = START[scr] && $(START[scr]); if (shown(b)) b.click(); else if (scr === 'deck' && !this.bookMode) this.msg('Escolha 8 dobras', 1.2); }
         else if (k === 'LB' || k === 'RB') { const d = k === 'RB' ? 1 : -1; if (scr === 'deck') this.padCycle('.ftab', d); else if (scr === 'menu') this.padCycle('.diff', d); else if (scr === 'select') this.padCycle('#select .opp', d); }
         else if ((k === 'LT' || k === 'RT') && scr === 'deck' && this.bookMode) this.padCycle('.btab', k === 'RT' ? 1 : -1);
         else if (k === 'Y' && scr === 'deck') { const low = this._pf && this._pf.closest('.dkBottom'); if (low) this.padFirst('deck'); else this.padFocusOn([...document.querySelectorAll('#dkFight, #dkRec, #dkBack')].find(shown)); }
       }
     },
-    padHint() { const s = this.padScreen(); return s ? HINT[s === 'deck' && this.bookMode ? 'book' : s] : ''; },
+    padHint() { const s = this.padScreen(); return s ? HINT[s === 'deck' && this.bookMode ? 'book' : s].replace(/\{(\w+)\}/g, (_, b) => G.Pad.nome(b)) : ''; },
   });
 })();

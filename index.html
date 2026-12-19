@@ -255,6 +255,12 @@
   #ctlMode { position:fixed; top:12px; right:14px; z-index:31; display:flex; padding:3px; border-radius:20px; background:rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.4); color:#ccc; font-size:13px; }
   #ctlMode span { padding:6px 12px; border-radius:17px; } #ctlMode span.on { background:var(--gold); color:var(--ink); font-weight:bold; }
   body:has(#deck:not(.hidden)) #ctlMode, body:has(#hud:not(.hidden)):not(:has(#pause:not(.hidden))) #ctlMode { display:none; }
+  #padTipo { position:fixed; top:54px; right:14px; z-index:31; padding:5px 12px; border-radius:16px; background:rgba(0,0,0,.65); border:1px solid rgba(255,255,255,.4); color:#eee; font-size:12px; }
+  body:has(#deck:not(.hidden)) #padTipo, body:has(#hud:not(.hidden)):not(:has(#pause:not(.hidden))) #padTipo { display:none; }
+  /* botões da manete: cores do Xbox; com body.ps, símbolos coloridos do PlayStation em fundo escuro */
+  .pb.mini { min-width:19px; width:19px; height:19px; padding:0; margin:0 2px 0 0; border-width:1px; font-size:12px; }
+  body.ps .pb.a, body.ps .pb.b, body.ps .pb.x, body.ps .pb.y { background:#1b1d24; border-color:rgba(255,255,255,.35); }
+  body.ps .pb.y { color:#4fe0b0; } body.ps .pb.a { color:#8ab4ff; } body.ps .pb.x { color:#ff9ad8; } body.ps .pb.b { color:#ff7a7a; }
   .padfoc { outline:4px solid #fff !important; outline-offset:2px; box-shadow:0 0 22px 4px rgba(255,255,255,.65) !important; position:relative; z-index:3; }
   .card.padfoc, .dslot.padfoc, .ftab.padfoc, .btab.padfoc { outline-width:3px !important; outline-offset:-1px; }
   #padStatus.dk { left:auto; right:18px; bottom:200px; transform:none; max-width:360px; font-size:13px; line-height:1.5; }
@@ -351,7 +357,7 @@
 <div id="select" class="screen hidden">
   <div class="title" id="selTitle" style="font-size:40px">Escolha seu elemento</div>
   <div id="p2hint">Clique no elemento do Jogador 2
-    <div style="font-size:16px;margin-top:10px;line-height:2.2">Na luta: <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>= setas (2× dobrar, segurar guiar) <span class="pb sh">RB</span>soco <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear <span class="pb dp">L</span>andar <span class="pb dp">R</span>câmera</div></div>
+    <div style="font-size:16px;margin-top:10px;line-height:2.2">Na luta: <span class="pb y" data-pb="Y">Y</span><span class="pb a" data-pb="A">A</span><span class="pb x" data-pb="X">X</span><span class="pb b" data-pb="B">B</span>= setas (2× dobrar, segurar guiar) <span class="pb sh" data-pb="RB">RB</span>soco <span class="pb sh" data-pb="LT">LT</span>esquiva <span class="pb sh" data-pb="LB">LB</span>pular <span class="pb sh" data-pb="RT">RT</span>bloquear <span class="pb dp">L</span>andar <span class="pb dp">R</span>câmera</div></div>
   <div class="elcards">
     <button class="elcard earth" data-el="earth"><span class="glyph">⛰</span><h2>TERRA</h2><p>Lento e pesado, mas cada golpe esmaga. Muros, colunas e terremotos, mais lava, metal e areia viva.</p></button>
     <button class="elcard air" data-el="air"><span class="glyph">🌀</span><h2>AR</h2><p>Rápido e evasivo. Pulo duplo, lâminas, tornados, reflexos e golpes que arremessam longe.</p></button>
@@ -380,6 +386,7 @@
 </div>
 
 <button id="ctlMode" title="Escolha como jogar: teclado e mouse ou manete (na manete, aperte SELECT)"></button>
+<button id="padTipo" class="hidden" title="Desenho dos botões da manete: automático, Xbox ou PlayStation"></button>
 <div id="padStatus" class="hidden"></div>
 <div id="p2deck" class="screen hidden">
   <div class="title" style="font-size:36px">Jogador 2: escolha 8 poderes</div>
@@ -449,8 +456,8 @@
     Dá para <b>dobrar andando</b>: segure <kbd>W A S D</kbd> enquanto lança — só os braços fazem o golpe.<br>
     Depois de cada dobra há uma pequena pausa antes da próxima (o Ar é o mais rápido de mexer, mas o mais lento para recarregar).<br>
     <kbd>Q</kbd>/<kbd>E</kbd> ou arrastar com o botão do meio: girar a câmera &nbsp; <kbd>Esc</kbd> pausa<br><br>
-    <b>Manete:</b> aperte <kbd>Select</kbd> (ou o botão no alto da tela) para trocar entre teclado e manete. Nos menus: direcional ou analógico escolhe, <kbd>A/✕</kbd> confirma, <kbd>B/○</kbd> volta, <kbd>LB RB</kbd> troca a categoria.<br>
-    Na luta: <kbd>Y A X B</kbd> são as setas, <kbd>RB</kbd> soco, <kbd>LT</kbd> esquiva, <kbd>LB</kbd> pular, <kbd>RT</kbd> bloquear, <kbd>Start</kbd> pausa.<br><br>
+    <b>Manete:</b> aperte <kbd data-pb="SEL">Select</kbd> (ou o botão no alto da tela) para trocar entre teclado e manete. Nos menus: direcional ou analógico escolhe, <kbd data-pb="A">A</kbd> confirma, <kbd data-pb="B">B</kbd> volta, <kbd data-pb="LB">LB</kbd> <kbd data-pb="RB">RB</kbd> troca a categoria, <kbd data-pb="X">X</kbd> troca o desenho dos botões (Xbox ou PlayStation).<br>
+    Na luta: <kbd data-pb="Y">Y</kbd> <kbd data-pb="A">A</kbd> <kbd data-pb="X">X</kbd> <kbd data-pb="B">B</kbd> são as setas, <kbd data-pb="RB">RB</kbd> soco, <kbd data-pb="LT">LT</kbd> esquiva, <kbd data-pb="LB">LB</kbd> pular, <kbd data-pb="RT">RT</kbd> bloquear, <kbd data-pb="S">Start</kbd> pausa.<br><br>
     O chi enche sozinho e mais rápido quando você acerta ou apanha. As <b>Supremas</b> custam 60–70 de chi, têm câmera lenta e não são interrompidas.
   </div>
   <button class="btn ghost small" id="helpBack" style="margin-top:14px">Voltar</button>
@@ -467,13 +474,13 @@
   </div>
   <div id="splitLine"></div>
   <div class="ctl1"><b>JOGADOR 1 · TECLADO</b><br><span class="kc">W A S D</span>andar <span class="kc">Setas 2×</span>dobrar <span class="kc">Espaço</span>pular <span class="kc">Shift</span>esquivar <span class="kc">J</span>golpe <span class="kc">K</span>bloquear</div>
-  <div class="padkeys"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb dp">✚</span>2× dobrar <span class="pb a">A</span>pular <span class="pb b">B</span>esquivar <span class="pb x">X</span>golpe <span class="pb y">Y</span>bloquear <span class="pb sh">LT RT</span>câmera</div>
+  <div class="padkeys"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb y" data-pb="Y">Y</span><span class="pb a" data-pb="A">A</span><span class="pb x" data-pb="X">X</span><span class="pb b" data-pb="B">B</span>2× dobrar <span class="pb sh" data-pb="RB">RB</span>golpe <span class="pb sh" data-pb="LT">LT</span>esquiva <span class="pb sh" data-pb="LB">LB</span>pular <span class="pb sh" data-pb="RT">RT</span>bloquear <span class="pb dp">R</span>câmera</div>
   <div id="slots2"></div>
   <div class="coopk k1"><b>JOGADOR 1 · TECLADO</b><br><span class="kc">WASD</span>andar <span class="kc">Setas 2×</span>dobrar <span class="kc">Espaço</span>pular <span class="kc">Shift</span>esquiva <span class="kc">J</span>golpe <span class="kc">K</span>bloquear <span class="kc">Q E</span>câmera</div>
-  <div class="coopk k2"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>2× dobrar <span class="pb sh">RB</span>golpe <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear</div>
+  <div class="coopk k2"><b>JOGADOR 2 · CONTROLE</b><br><span class="pb dp">L</span>andar <span class="pb y" data-pb="Y">Y</span><span class="pb a" data-pb="A">A</span><span class="pb x" data-pb="X">X</span><span class="pb b" data-pb="B">B</span>2× dobrar <span class="pb sh" data-pb="RB">RB</span>golpe <span class="pb sh" data-pb="LT">LT</span>esquiva <span class="pb sh" data-pb="LB">LB</span>pular <span class="pb sh" data-pb="RT">RT</span>bloquear</div>
   <div id="padWarn">Conecte um controle no PC e aperte qualquer botão dele</div>
   <div class="keys">WASD mover • Setas 2× dobrar / segurar guiar • Espaço pular • Shift esquivar • J golpe • K bloquear • Esc pausa</div>
-  <div class="keysPad"><span class="pb dp">L</span>andar <span class="pb y">Y</span><span class="pb a">A</span><span class="pb x">X</span><span class="pb b">B</span>2× dobrar / segurar guiar <span class="pb sh">RB</span>soco <span class="pb sh">LT</span>esquiva <span class="pb sh">LB</span>pular <span class="pb sh">RT</span>bloquear <span class="pb dp">R</span>câmera <span class="pb sh">Start</span>pausa</div>
+  <div class="keysPad"><span class="pb dp">L</span>andar <span class="pb y" data-pb="Y">Y</span><span class="pb a" data-pb="A">A</span><span class="pb x" data-pb="X">X</span><span class="pb b" data-pb="B">B</span>2× dobrar / segurar guiar <span class="pb sh" data-pb="RB">RB</span>soco <span class="pb sh" data-pb="LT">LT</span>esquiva <span class="pb sh" data-pb="LB">LB</span>pular <span class="pb sh" data-pb="RT">RT</span>bloquear <span class="pb dp">R</span>câmera <span class="pb sh" data-pb="S">Start</span>pausa</div>
   <div id="omDial" class="hidden"></div>
   <div id="slots"></div>
 </div>

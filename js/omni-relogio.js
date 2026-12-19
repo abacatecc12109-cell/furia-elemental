@@ -165,8 +165,8 @@
   const DIR4 = ['U', 'R', 'D', 'L'];
   const BY_SEQ = {}; let seqN = -1;
   function seqs() { if (seqN === ORDER.length) return; seqN = ORDER.length; for (const k in BY_SEQ) delete BY_SEQ[k]; ORDER.forEach((d, i) => { d.seq = DIR4[(i >> 2) & 3] + DIR4[i & 3]; BY_SEQ[d.seq] = d; }); }
-  const KEYSYM = { U: '↑', D: '↓', L: '←', R: '→' }, PADSYM = { U: '△', D: '✕', L: '□', R: '○' };
-  const symOf = (seq, pad) => seq.split('').map((c) => (pad ? PADSYM : KEYSYM)[c]).join(' ');
+  const KEYSYM = { U: '↑', D: '↓', L: '←', R: '→' }, PADBTN = { U: 'Y', D: 'A', L: 'X', R: 'B' };
+  const symOf = (seq, pad) => seq.split('').map((c) => pad ? G.Pad.html(KEYSYM[c]) : KEYSYM[c]).join(' ');
   function dialDir(c, d) {
     const s = st(c);
     if (s.k || c.state === 'dead') return false;
@@ -266,16 +266,16 @@
     let key, html;
     if (s.k) {
       const def = REG[s.k];
-      key = 'f' + s.k + Math.ceil(s.t);
-      html = `<div class="odHead">${def.icon || ''} ${def.n} <span class="odT">${Math.max(0, Math.ceil(s.t))}s</span> <span class="odR">R volta</span></div><div class="odBar"><div style="width:${Math.max(0, (s.t / (s.dur0 || def.dur)) * 100).toFixed(0)}%"></div></div>`;
+      key = 'f' + s.k + Math.ceil(s.t) + (G.UI && G.UI.ctlView + G.UI.padKind);
+      html = `<div class="odHead">${def.icon || ''} ${def.n} <span class="odT">${Math.max(0, Math.ceil(s.t))}s</span> <span class="odR">${G.UI && G.UI.ctlView === 'pad' ? G.Pad.nome('SEL') : 'R'} volta</span></div><div class="odBar"><div style="width:${Math.max(0, (s.t / (s.dur0 || def.dur)) * 100).toFixed(0)}%"></div></div>`;
     } else if (s.cool > 0) {
       key = 'c' + Math.ceil(s.cool);
       html = `<div class="odHead red">Relógio recarregando… ${Math.ceil(s.cool)}s</div>`;
     } else {
-      key = 'd' + s.buf + (G.UI && G.UI.ctlView);
+      key = 'd' + s.buf + (G.UI && G.UI.ctlView + G.UI.padKind);
       seqs(); const pad = G.UI && G.UI.ctlView === 'pad';
       const rows = ORDER.map((d) => `<span class="odA${s.buf && d.seq[0] !== s.buf ? ' dim' : ''}"><b>${symOf(d.seq, pad)}</b> ${d.icon || ''} ${d.n}</span>`).join('');
-      html = `<div class="odHead">Código (${pad ? '△ ✕ □ ○' : 'setas'}): <b>${s.buf ? symOf(s.buf, pad) + ' _' : '_ _'}</b></div><div class="odGrid">${rows}</div>`;
+      html = `<div class="odHead">Código (${pad ? ['U', 'D', 'L', 'R'].map((c) => G.Pad.nome(PADBTN[c])).join(' ') : 'setas'}): <b>${s.buf ? symOf(s.buf, pad) + ' _' : '_ _'}</b></div><div class="odGrid">${rows}</div>`;
     }
     if (key !== hudKey) { hudKey = key; hudEl.innerHTML = html; hudEl.classList.remove('hidden'); }
   }

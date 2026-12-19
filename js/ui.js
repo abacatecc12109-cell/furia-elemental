@@ -69,6 +69,7 @@
       $('#dkFight').onclick = () => { if (this.deck.length === 8) this.startMatch(); };
       // método de controle: teclado e mouse ou manete (fica salvo); ver js/pad-menu.js
       this.ctlView = localStorage.getItem('fe3d_ctl') === 'pad' ? 'pad' : 'kb';
+      $('#padTipo').onclick = () => this.padTipo();
       $('#dkCtl').onclick = $('#ctlMode').onclick = () => this.setCtl(this.ctlView === 'pad' ? 'kb' : 'pad');
       this.ctlRefresh();
       $('#pResume').onclick = () => this.pause(false);
@@ -244,7 +245,7 @@
       if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); if (el === 'omni' && G.OmniReg) this.deck = G.OmniReg.DIAL_IDS.slice(); }
       this.rebuild(el, el === 'earth' ? 'air' : 'earth', true);
       $('#deck').classList.toggle('book', book);
-      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta faça o código de dois toques (setas no teclado, △ ✕ □ ○ no controle) para virar o alien; os 8 golpes dele entram no lugar. R volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
+      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta faça o código de dois toques (setas no teclado, ' + ['Y', 'A', 'X', 'B'].map((b) => G.Pad.nome(b)).join(' ') + ' no controle) para virar o alien; os 8 golpes dele entram no lugar. R (ou ' + G.Pad.nome('SEL') + ' no controle) volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
       document.querySelectorAll('.btab').forEach((b) => b.classList.toggle('on', b.dataset.el === el));
       G.mode = 'preview'; G.Cam.mode = 'preview';
       this.show('deck');
@@ -286,7 +287,7 @@
         const s = document.createElement('div');
         s.className = 'dslot ' + (m ? 't-' + m.type : 'empty');
         const gl = G.Gesture.slotLabel(i, m), pl = this.local2 ? this.p2Building : this.ctlView === 'pad'; // botões da manete no lugar das setas
-        s.innerHTML = `<b>${pl ? gl.replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim() : gl}</b> ${m ? m.n : '—'}`;
+        s.innerHTML = `<b>${pl ? G.Pad.html(gl) : gl}</b> ${m ? m.n : '—'}`;
         if (m) s.onclick = () => { this.deck.splice(i, 1); this.renderCards(); };
         sl.appendChild(s);
       }
@@ -359,9 +360,9 @@
       G.SFX.play('ui'); this.p2Draw();
     },
     p2Draw(noFocus) {
-      const L = (i, m) => G.Gesture.slotLabel(i, m).replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim();
+      const L = (i, m) => G.Pad.html(G.Gesture.slotLabel(i, m));
       const sl = $('#p2dSlots'); sl.innerHTML = '';
-      for (let i = 0; i < 8; i++) { const id = this.p2Deck[i], m = id && G.MOVES[id], d = document.createElement('div'); d.className = 'ps'; d.innerHTML = '<b></b><span></span>'; d.children[0].textContent = m ? L(i, m) : '—'; d.children[1].textContent = m ? m.n : 'vazio'; sl.appendChild(d); }
+      for (let i = 0; i < 8; i++) { const id = this.p2Deck[i], m = id && G.MOVES[id], d = document.createElement('div'); d.className = 'ps'; d.innerHTML = '<b></b><span></span>'; d.children[0].innerHTML = m ? L(i, m) : '—'; d.children[1].textContent = m ? m.n : 'vazio'; sl.appendChild(d); }
       [...$('#p2dGrid').children].forEach((b, i) => { b.classList.toggle('on', this.p2Deck.includes(this.p2List[i])); b.classList.remove('focus'); });
       $('#p2dFight').disabled = this.p2Deck.length !== 8;
     },
@@ -418,7 +419,7 @@
       G.fightLive = false;
       this.renderPips();
       this.msg('ROUND ' + this.round, 1.2);
-      setTimeout(() => { if (G.mode !== 'fight') return; this.msg('LUTEM!', 0.8); G.fightLive = true; if (!this.tipDone) { this.tipDone = true; setTimeout(() => this.msg('Toque as setas 2× para dobrar • segure para guiar', 3), 1000); } G.SFX.play('rock'); }, 1300);
+      setTimeout(() => { if (G.mode !== 'fight') return; this.msg('LUTEM!', 0.8); G.fightLive = true; if (!this.tipDone) { this.tipDone = true; setTimeout(() => this.msg('Toque ' + (this.ctlView === 'pad' && !this.local2 ? ['Y', 'A', 'X', 'B'].map((b) => G.Pad.nome(b)).join(' ') : 'as setas') + ' 2× para dobrar • segure para guiar', 3), 1000); } G.SFX.play('rock'); }, 1300);
     },
     onKO(f) {
       if (G.mode !== 'fight' || !G.fightLive) return;
@@ -512,6 +513,7 @@
     ctlRefresh() {
       const pad = this.ctlView === 'pad' && !this.local2;
       $('#dkCtl').textContent = this.ctlView === 'pad' ? 'Comandos: 🎮 Controle' : 'Comandos: ⌨ Teclado';
+      this.padSkin(true);
       $('#ctlMode').innerHTML = '<span' + (this.ctlView === 'pad' ? '' : ' class="on"') + '>⌨ Teclado e mouse</span><span' + (this.ctlView === 'pad' ? ' class="on"' : '') + '>🎮 Manete</span>';
       $('#dkCtl').style.display = this.local2 ? 'none' : ''; // com 2 jogadores o Jogador 1 é sempre o teclado
       document.body.classList.toggle('padview', pad);
@@ -525,7 +527,7 @@
         if (!m || !s) continue;
         const cd = Math.max(0, f.cds[id] || 0);
         const key = pre + i;
-        if (C[key + 'id'] !== id + padLab) { C[key + 'id'] = id + padLab; s.querySelector('.gk').textContent = padLab ? G.Gesture.slotLabel(i, m).replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim() : G.Gesture.slotLabel(i, m); s.querySelector('.sn').textContent = m.n; s.querySelector('.sc').textContent = '⚡' + m.cost; s._cdv = s.querySelector('.cdv'); C[key + 'lk'] = -1; }
+        const pk = id + padLab + (padLab ? this.padKind : ''); if (C[key + 'id'] !== pk) { C[key + 'id'] = pk; const gl = G.Gesture.slotLabel(i, m); s.querySelector('.gk').innerHTML = padLab ? G.Pad.html(gl) : gl; s.querySelector('.sn').textContent = m.n; s.querySelector('.sc').textContent = '⚡' + m.cost; s._cdv = s.querySelector('.cdv'); C[key + 'lk'] = -1; }
         sty(key + 'h', s._cdv, 'height', ((cd / m.cd) * 100).toFixed(0) + '%');
         const code = G.Gesture.SLOTS[i];
         const now = performance.now() / 1000, bl = gb.buf.length && now - gb.buf[gb.buf.length - 1].t < 0.35 ? gb.buf[gb.buf.length - 1].d : '';
@@ -540,12 +542,12 @@
       if (G.OmniReg) G.OmniReg.hud(G.P1);
       if (G.Pad) this.padMenus(rdt);
       // aviso do controle (2 jogadores): mostra se o navegador está vendo o controle e quais botões estão apertados
-      if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15;
+      if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15; this.padSkin();
         const ps = $('#padStatus'), hint = this.ctlView === 'pad' && G.Pad.get() ? this.padHint() : '', show = hint || (this.ctlView === 'pad' && this.padScreen()) ? true : G.mode !== 'fight' ? !$('#menu').classList.contains('hidden') || this.local2 : this.local2 && !G.Pad.get();
         ps.classList.toggle('hidden', !show);
         if (show) { const st = G.Pad.status(); ps.className = st ? 'ok' : 'no';
           ps.classList.toggle('dk', this.padScreen() === 'deck');
-          ps.textContent = hint ? '🎮 ' + hint + ' · Select teclado' : st ? '🎮 Controle ligado: ' + st.name + (st.std ? '' : ' (genérico)') + (this.ctlView !== 'pad' && !this.local2 ? ' · aperte SELECT para usar a manete' : '') + (st.on.length ? '  · botões: ' + st.on.join(' ') : '') : '🎮 Controle não encontrado: ligue o controle e aperte um botão dele com esta janela na frente'; } } }
+          ps.textContent = hint ? '🎮 ' + hint + ' · ' + G.Pad.nome('SEL') + ' teclado' : st ? '🎮 Controle ligado: ' + st.name + (st.std ? '' : ' (genérico)') + (this.ctlView !== 'pad' && !this.local2 ? ' · aperte ' + G.Pad.nome('SEL') + ' para usar a manete' : '') + (st.on.length ? '  · botões: ' + st.on.join(' ') : '') : '🎮 Controle não encontrado: ligue o controle e aperte um botão dele com esta janela na frente'; } } }
       if (G.split) document.body.classList.toggle('nopad', !G.Pad.get()); // aviso: falta o controle do Jogador 2
       if (G.mode !== 'fight') { if (this._c && (this._c.sblind !== '0' || this._c.sblind2 !== '0' || this._c.blind !== '0' || this._c.wblind !== '0' || this._c.lblind !== '0')) { this._c.sblind = this._c.sblind2 = this._c.blind = '0'; for (const id of ['#sblind', '#sblind2', '#blind', '#wblind', '#lblind']) $(id).style.opacity = '0'; this._c.wblind = '0'; this._c.lblind = '0'; } return; }
       const p = G.P1, e = G.P2;
