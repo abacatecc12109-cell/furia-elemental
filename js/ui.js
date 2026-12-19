@@ -15,7 +15,7 @@
     weather: ['c01', 'c03', 'c11', 'c08', 'c26', 'c25', 'c41', 'c45'],
     causa: ['x01', 'x02', 'x09', 'x11', 'x25', 'x26', 'x33', 'x45'],
     volt: ['v01', 'v02', 'v11', 'v21', 'v24', 'v32', 'v39', 'v45'],
-    omni: ['o01', 'o05', 'o14', 'o10', 'o22', 'o09', 'o12', 'o49'],
+    omni: ['oxd1', 'oxd2', 'oxd3', 'oxd4', 'oxd5', 'oxd6', 'oxd7', 'oxd8'],
     rubber: ['r01', 'r51', 'r52', 'r58', 'r54', 'r07', 'r57', 'r46'], arqueiro: ['ar01', 'ar71', 'ar64', 'ar24', 'ar79', 'ar06', 'ar63', 'ar92'],
     papel: ['pa01', 'pa02', 'pa03', 'pa04', 'pa05', 'pa30', 'pa06', 'pa47'],
     portoes: ['pg07', 'pg10', 'pg23', 'pg13', 'pg17', 'pg01', 'pg28', 'pg44'] };
@@ -61,15 +61,15 @@
       document.querySelectorAll('.elcard').forEach((b) => (b.onclick = () => { if (this.p2Step) return this.pickP2(b.dataset.el); this.pEl = b.dataset.el; G.SFX.play('ui'); this.openDeck(false); }));
       $('#selBack').onclick = () => this.show('menu');
       document.querySelectorAll('.ftab').forEach((b) => (b.onclick = () => { this.filter = b.dataset.f; this.renderCards(); }));
-      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview(G.MOVELIST[this.bookEl][0].id, true); }));
+      document.querySelectorAll('.btab').forEach((b) => (b.onclick = () => { this.bookEl = b.dataset.el; $('#cards').scrollTop = 0; document.querySelectorAll('.btab').forEach((x) => x.classList.toggle('on', x === b)); this.rebuild(this.bookEl, other(this.bookEl), true); this.renderCards(); this.preview((G.MOVELIST[this.bookEl].find((m) => !m.hide) || G.MOVELIST[this.bookEl][0]).id, true); }));
       $('#dkRandom').onclick = () => { this.deck = G.AI.deckFor(this.pEl); this.renderCards(); };
       $('#dkRec').onclick = () => { this.deck = REC[this.pEl].slice(); this.renderCards(); };
       $('#dkClear').onclick = () => { this.deck = []; this.renderCards(); };
       $('#dkBack').onclick = () => { if (this.p2Building) { this.pEl = this.p1Saved.el; this.deck = this.p1Saved.deck; this.p2Building = false; this.p2Step = true; this.show('select'); return; } this.toMenu(); };
       $('#dkFight').onclick = () => { if (this.deck.length === 8) this.startMatch(); };
-      // quais comandos aparecem na luta de 1 jogador: teclado ou controle (fica salvo)
+      // método de controle: teclado e mouse ou manete (fica salvo); ver js/pad-menu.js
       this.ctlView = localStorage.getItem('fe3d_ctl') === 'pad' ? 'pad' : 'kb';
-      $('#dkCtl').onclick = () => { G.SFX.play('ui'); this.ctlView = this.ctlView === 'pad' ? 'kb' : 'pad'; localStorage.setItem('fe3d_ctl', this.ctlView); this.ctlRefresh(); };
+      $('#dkCtl').onclick = $('#ctlMode').onclick = () => this.setCtl(this.ctlView === 'pad' ? 'kb' : 'pad');
       this.ctlRefresh();
       $('#pResume').onclick = () => this.pause(false);
       $('#pQuit').onclick = () => { this.pause(false); this.toMenu(); };
@@ -153,6 +153,7 @@
       $('#pl1').className = 'pl ' + this.pEl; $('#pl2').className = 'pl r ' + this.eEl;
       G.P1.deck = me.deck.slice();
       G.P2.deck = him.deck.filter((id) => G.MOVES[id]).slice(0, 8);
+      for (const f of [G.P1, G.P2]) if (f.el === 'omni' && G.OmniReg) f.deck = G.OmniReg.DIAL_IDS.slice();
       G.P1.name = 'Você (' + ELN[this.pEl] + ')';
       G.P2.name = 'Amigo (' + ELN[this.eEl] + ')';
       $('#n1').textContent = G.P1.name; $('#n2').textContent = G.P2.name;
@@ -240,25 +241,26 @@
     openDeck(book) {
       this.bookMode = book;
       const el = book ? this.bookEl : this.pEl;
-      if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); }
+      if (!book) { try { this.deck = JSON.parse(localStorage.getItem('fe3d_deck_' + el)) || REC[el].slice(); } catch (e) { this.deck = REC[el].slice(); } this.deck = this.deck.filter((id) => G.MOVES[id]).slice(0, 8); if (el === 'omni' && G.OmniReg) this.deck = G.OmniReg.DIAL_IDS.slice(); }
       this.rebuild(el, el === 'earth' ? 'air' : 'earth', true);
       $('#deck').classList.toggle('book', book);
-      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + `Monte seu deck de ${ELN[el]} (8 dobras)`;
+      $('#dkTitle').textContent = book ? 'Livro de Dobras' : (this.local2 ? (this.p2Building ? 'Jogador 2: ' : 'Jogador 1: ') : '') + (el === 'omni' ? 'Relógio Alien: na luta faça o código de dois toques (setas no teclado, △ ✕ □ ○ no controle) para virar o alien; os 8 golpes dele entram no lugar. R volta.' : `Monte seu deck de ${ELN[el]} (8 dobras)`);
       document.querySelectorAll('.btab').forEach((b) => b.classList.toggle('on', b.dataset.el === el));
       G.mode = 'preview'; G.Cam.mode = 'preview';
       this.show('deck');
       this.previewId = null; this.previewT = 0.5;
       this.renderCards();
-      this.preview(this.deck[0] || G.MOVELIST[el][0].id, true);
+      this.preview((G.MOVES[this.deck[0]] && !G.MOVES[this.deck[0]].hide && this.deck[0]) || (G.MOVELIST[el].find((m) => !m.hide) || G.MOVELIST[el][0]).id, true);
     },
     curEl() { return this.bookMode ? this.bookEl : this.pEl; },
     renderCards() {
       const el = this.curEl();
       const list = G.MOVELIST[el];
-      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS, portoes: G.PORTOES_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
+      { const subs = { earth: G.EARTH_SUBS, water: G.WATER_SUBS, umbra: G.UMBRA_SUBS, web: G.WEB_SUBS, omni: G.OMNI_SUBS, portoes: G.PORTOES_SUBS }, own = subs[el]; if (!(own && own[this.filter]) && Object.values(subs).some((q) => q && q[this.filter])) this.filter = 'all'; }
       document.querySelectorAll('.ftab').forEach((b) => { b.classList.toggle('on', b.dataset.f === this.filter); if (b.classList.contains('fsub')) b.style.display = (b.dataset.el || 'earth') === el ? '' : 'none'; });
       const box = $('#cards'); box.innerHTML = '';
       list.forEach((m, idx) => {
+        if (m.hide) return;
         if (this.filter !== 'all' && m.type !== this.filter && m.sub !== this.filter) return;
         const c = document.createElement('div');
         const inDeck = this.deck.includes(m.id);
@@ -267,10 +269,11 @@
         c.onmouseenter = () => this.preview(m.id);
         c.onclick = () => {
           this.preview(m.id, true);
-          if (this.bookMode) return;
+          if (this.bookMode || el === 'omni') return;
           const i = this.deck.indexOf(m.id);
           if (i >= 0) this.deck.splice(i, 1);
           else if (this.deck.length < 8) this.deck.push(m.id);
+          else this.msg('Já tem 8 dobras: tire uma primeiro', 1.3);
           G.SFX.play('ui');
           this.renderCards();
         };
@@ -282,7 +285,8 @@
         const id = this.deck[i], m = G.MOVES[id];
         const s = document.createElement('div');
         s.className = 'dslot ' + (m ? 't-' + m.type : 'empty');
-        s.innerHTML = `<b>${G.Gesture.slotLabel(i, m)}</b> ${m ? m.n : '—'}`;
+        const gl = G.Gesture.slotLabel(i, m), pl = this.local2 ? this.p2Building : this.ctlView === 'pad'; // botões da manete no lugar das setas
+        s.innerHTML = `<b>${pl ? gl.replace(/[↑↓←→]/g, (c) => ({ '↑': 'Y', '↓': 'A', '←': 'X', '→': 'B' })[c] + ' ').trim() : gl}</b> ${m ? m.n : '—'}`;
         if (m) s.onclick = () => { this.deck.splice(i, 1); this.renderCards(); };
         sl.appendChild(s);
       }
@@ -366,29 +370,7 @@
       localStorage.setItem('fe3d_deck_p2_' + this.p2El, JSON.stringify(this.p2Deck));
       this.p2Open = false; this.p2Picked = true; this.startMatch();
     },
-    padFocus() { document.querySelectorAll('#select .elcard').forEach((c, i) => c.classList.toggle('padfocus', i === this.padSel)); },
-    padMenus() {
-      const keys = G.Pad.uiPress();
-      if (!keys.length) return;
-      const vis = (id) => !$(id).classList.contains('hidden');
-      for (const k of keys) {
-        if (vis('#select') || vis('#p2deck')) break; // escolha de personagem e poderes: só no mouse
-        if (this.p2Step && vis('#select')) {
-          const cards = document.querySelectorAll('#select .elcard');
-          if (k === 'L' || k === 'U') { this.padSel = (this.padSel + cards.length - 1) % cards.length; this.padFocus(); G.SFX.play('ui'); }
-          if (k === 'R' || k === 'D') { this.padSel = (this.padSel + 1) % cards.length; this.padFocus(); G.SFX.play('ui'); }
-          if (k === 'A') cards[this.padSel].click();
-          if (k === 'B') $('#selBack').click();
-        } else if (this.p2Open && vis('#p2deck')) {
-          const n = this.p2List.length, cols = getComputedStyle($('#p2dGrid')).gridTemplateColumns.split(' ').length || 6;
-          if (k === 'L') this.p2Foc = (this.p2Foc + n - 1) % n; if (k === 'R') this.p2Foc = (this.p2Foc + 1) % n;
-          if (k === 'U') this.p2Foc = Math.max(0, this.p2Foc - cols); if (k === 'D') this.p2Foc = Math.min(n - 1, this.p2Foc + cols);
-          if ('LRUD'.includes(k)) { G.SFX.play('ui'); this.p2Draw(); }
-          if (k === 'A') this.p2Toggle(); if (k === 'S') this.p2Go(); if (k === 'B') { this.p2Open = false; this.p2Step = true; this.show('select'); }
-        } else if (vis('#end') && this.local2) { if (k === 'A') $('#eAgain').click(); if (k === 'B') $('#eMenu').click(); }
-        else if (vis('#pause') && this.local2) { if (k === 'A' || k === 'S') $('#pResume').click(); if (k === 'B') $('#pQuit').click(); }
-      }
-    },
+    // navegação dos menus pela manete: js/pad-menu.js
     startMatch() {
       G.SFX.unlock();
       if (this.p2Building) { // terminou o deck do Jogador 2: guarda e volta o Jogador 1
@@ -408,6 +390,7 @@
       $('#pl1').className = 'pl ' + this.pEl; $('#pl2').className = 'pl r ' + this.eEl;
       G.P1.deck = this.deck.slice();
       G.P2.deck = this.local2 && this.p2Deck && this.p2Deck.length === 8 ? this.p2Deck.slice() : G.AI.deckFor(this.eEl);
+      for (const f of [G.P1, G.P2]) if (f.el === 'omni' && G.OmniReg) f.deck = G.OmniReg.DIAL_IDS.slice(); // Relógio: começa no mostrador
       G.P1.name = 'Você (' + ELN[this.pEl] + ')';
       G.P2.name = G.AI.LV[G.AI.diff].name + ' do ' + ELN[this.eEl];
       if (this.local2) { // 2 jogadores no mesmo PC: o lutador 2 é do controle, não da IA
@@ -529,8 +512,10 @@
     ctlRefresh() {
       const pad = this.ctlView === 'pad' && !this.local2;
       $('#dkCtl').textContent = this.ctlView === 'pad' ? 'Comandos: 🎮 Controle' : 'Comandos: ⌨ Teclado';
+      $('#ctlMode').innerHTML = '<span' + (this.ctlView === 'pad' ? '' : ' class="on"') + '>⌨ Teclado e mouse</span><span' + (this.ctlView === 'pad' ? ' class="on"' : '') + '>🎮 Manete</span>';
       $('#dkCtl').style.display = this.local2 ? 'none' : ''; // com 2 jogadores o Jogador 1 é sempre o teclado
       document.body.classList.toggle('padview', pad);
+      if (G.mode === 'preview' && !this.bookMode && !$('#deck').classList.contains('hidden')) this.renderCards(); // troca setas por botões nos 8 espaços
     },
     // botões de poder de um lutador (gb = memória dos gestos: teclado ou controle)
     slotTick(f, els, gb, pre, C, sty) {
@@ -552,13 +537,15 @@
       }
     },
     frame(rdt) {
-      if (this.local2 && G.Pad) this.padMenus();
+      if (G.OmniReg) G.OmniReg.hud(G.P1);
+      if (G.Pad) this.padMenus(rdt);
       // aviso do controle (2 jogadores): mostra se o navegador está vendo o controle e quais botões estão apertados
       if (G.Pad) { this._pst = (this._pst || 0) - rdt; if (this._pst <= 0) { this._pst = 0.15;
-        const ps = $('#padStatus'), show = G.mode !== 'fight' ? !$('#menu').classList.contains('hidden') || this.local2 : this.local2 && !G.Pad.get();
+        const ps = $('#padStatus'), hint = this.ctlView === 'pad' && G.Pad.get() ? this.padHint() : '', show = hint || (this.ctlView === 'pad' && this.padScreen()) ? true : G.mode !== 'fight' ? !$('#menu').classList.contains('hidden') || this.local2 : this.local2 && !G.Pad.get();
         ps.classList.toggle('hidden', !show);
         if (show) { const st = G.Pad.status(); ps.className = st ? 'ok' : 'no';
-          ps.textContent = st ? '🎮 Controle ligado: ' + st.name + (st.std ? '' : ' (genérico)') + (st.on.length ? '  · botões: ' + st.on.join(' ') : '') : '🎮 Controle não encontrado: ligue o controle e aperte um botão dele com esta janela na frente'; } } }
+          ps.classList.toggle('dk', this.padScreen() === 'deck');
+          ps.textContent = hint ? '🎮 ' + hint + ' · Select teclado' : st ? '🎮 Controle ligado: ' + st.name + (st.std ? '' : ' (genérico)') + (this.ctlView !== 'pad' && !this.local2 ? ' · aperte SELECT para usar a manete' : '') + (st.on.length ? '  · botões: ' + st.on.join(' ') : '') : '🎮 Controle não encontrado: ligue o controle e aperte um botão dele com esta janela na frente'; } } }
       if (G.split) document.body.classList.toggle('nopad', !G.Pad.get()); // aviso: falta o controle do Jogador 2
       if (G.mode !== 'fight') { if (this._c && (this._c.sblind !== '0' || this._c.sblind2 !== '0' || this._c.blind !== '0' || this._c.wblind !== '0' || this._c.lblind !== '0')) { this._c.sblind = this._c.sblind2 = this._c.blind = '0'; for (const id of ['#sblind', '#sblind2', '#blind', '#wblind', '#lblind']) $(id).style.opacity = '0'; this._c.wblind = '0'; this._c.lblind = '0'; } return; }
       const p = G.P1, e = G.P2;

@@ -95,3 +95,9 @@
 - As malhas do Blender são compartilhadas (`geometry.userData.keep`). Os materiais são de cada instância e são descartados no `cleanup` (`userData.mats`).
 - `rimMat` usa mistura aditiva, com `opacity` mapeada para `uOp`. Para domos grandes, use `V.dome` (FrontSide), senão a câmera dentro estoura de branco.
 - Abrir 7 portões de uma vez (só em teste) empilha muito vapor na frente da câmera.
+
+## Manete nos menus e método de controle (2026-12-18)
+- `js/pad-menu.js` (carrega depois de `ui`): foco com direcional/analógico em todas as telas, A confirma, B volta, LB/RB trocam categoria, dificuldade ou oponente, Start luta/continua.
+- `UI.ctlView` = `'kb'` ou `'pad'` (localStorage `fe3d_ctl`): botão `#ctlMode` no alto das telas, `#dkCtl` no deck e SELECT na manete. Em `'kb'` a manete é ignorada na luta de 1 jogador. Com 2 jogadores no mesmo PC a manete é sempre do Jogador 2.
+- Relógio: SELECT na luta destransforma.
+- `pgLeap` + `pgDrop`: a queda completa a distância até o alvo, limitada ao `max` do salto.

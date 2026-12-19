@@ -82,14 +82,18 @@
       Gs.buf = sb; Gs.pending = sp; Gs.lastHint = sh; Gs.hintT = st;
       return res;
     },
-    // menus: devolve os botões que acabaram de ser apertados ('L','R','U','D','A','B','S')
-    uiPrev: {},
-    uiPress() {
+    // menus: devolve os botões que acabaram de ser apertados; direção segurada repete sozinha
+    uiPrev: {}, uiHold: {},
+    uiPress(rdt) {
       const g = this.get(), out = [];
-      if (!g) return out;
+      if (!g) { this.uiPrev = {}; return out; }
       const B = (i) => this.btn(g, i), ax = g.axes[0] || 0, ay = g.axes[1] || 0;
-      const now = { L: B(14) || ax < -0.6, R: B(15) || ax > 0.6, U: B(12) || ay < -0.6, D: B(13) || ay > 0.6, A: B(0), B: B(1), S: B(9) };
-      for (const k in now) { if (now[k] && !this.uiPrev[k]) out.push(k); this.uiPrev[k] = now[k]; }
+      const now = { L: B(14) || ax < -0.6, R: B(15) || ax > 0.6, U: B(12) || ay < -0.6, D: B(13) || ay > 0.6, A: B(0), B: B(1), Y: B(3), LB: B(4), RB: B(5), LT: B(6), RT: B(7), SEL: B(8), S: B(9) };
+      for (const k in now) {
+        if (now[k] && !this.uiPrev[k]) { out.push(k); this.uiHold[k] = 0.38; }
+        else if (now[k] && 'LRUD'.includes(k) && (this.uiHold[k] -= rdt || 0) <= 0) { out.push(k); this.uiHold[k] = 0.11; }
+        this.uiPrev[k] = now[k];
+      }
       return out;
     },
     save(g) { for (let i = 0; i < 16; i++) this.prev[i] = this.btn(g, i); if (g === this.bpad) for (const b of g.buttons) b.hit = false; },
@@ -115,6 +119,7 @@
       const now = (g.timestamp > 0 ? g.timestamp : performance.now()) / 1000; // hora exata do toque no controle
       for (const i in DIRS) if (down(+i)) {
         const d = DIRS[i];
+        if (G.OmniReg && G.OmniReg.dialing(f)) { if (+i < 4) G.OmniReg.dialDir(f, d); continue; } // Relógio: só △ ✕ □ ○ digitam o código
         G.Gesture.armFx(f, d, fw, r);
         const gs = this.press(d, now, f.deck);
         if (gs) { inp.cast = gs.slot; inp.perfect = gs.perfect; }
@@ -132,6 +137,7 @@
       if (down(6)) inp.dodge = true; // LT = esquiva
       if (down(4)) inp.jump = true;  // LB = pular
       if (down(10) && f.el === 'papel') inp.stand = true; // L3 = liga/desliga o stand de papel
+      if (down(8) && f._ox && f._ox.k) inp.oxRevert = true; // Select = Relógio volta ao normal
       if (down(11) && f.el === 'papel') inp.boom = true;  // R3 = explode os golpes controláveis
       inp.block = merge ? inp.block || B(7) : B(7); // RT = bloquear
       // câmera do jogador 2: analógico direito

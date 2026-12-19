@@ -720,7 +720,7 @@
       if (this.state !== 'dead') this.chi = Math.min(this.maxChi, this.chi + (5.5 + (this.buffs.focus ? 6 : 0)) * dt);
       const op = o ? G.seenPos(this, o) : null; // lapso: quem não enxerga o alvo vira para onde o viu por último
       const toOpp = o ? Math.atan2(op.x - this.pos.x, op.z - this.pos.z) : this.yaw;
-      const spdBase = (G.SPD[this.el] || 6.8) * (this.buffs.speed ? this.buffs.speed.mult : 1) * (this.slowT > 0 ? 0.45 : 1);
+      const spdBase = (G.SPD[this.el] || 6.8) * (this.buffs.speed ? this.buffs.speed.mult : 1) * (this._ox && this._ox.spd || 1) * (this.slowT > 0 ? 0.45 : 1);
       let wantX = 0, wantZ = 0;
       const ml = Math.hypot(inp.mx, inp.mz);
       const mdx = ml > 0.01 ? inp.mx / ml : 0, mdz = ml > 0.01 ? inp.mz / ml : 0;

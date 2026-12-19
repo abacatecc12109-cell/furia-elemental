@@ -145,6 +145,7 @@
     if (o) faceTo(c, o.pos);
     const vy = p.vy || 11, tAir = (2 * vy) / 27, d = o ? Math.max(0, Math.min(p.max || 9, flatD(o.pos, c.pos) - (p.stopAt || 0.6))) : 0;
     c.vel.set(c.fwdV.x * (d / tAir), vy, c.fwdV.z * (d / tAir)); c.grounded = false; c.pos.y = Math.max(c.pos.y, 0.05);
+    c._pgLeap = { at: c.pos.clone(), max: p.max || 9 }; // a queda (pgDrop) completa a distância, sem passar do máximo do salto
     FX.dust(c.pos, low() ? 4 : 8, { spread: 1 });
     G.SFX.play('jump', 0.6);
     const mv = c.move;
@@ -161,7 +162,7 @@
     const o = nearest(c, 30);
     c.vel.y = -(p.v || 24);
     // cai em cima do alvo: velocidade de lado para chegar onde ele está quando tocar o chão
-    if (o) { const d = dirTo(c.pos, o.pos), tt = Math.max(0.08, c.pos.y / (p.v || 24)), h = Math.min(16, Math.max(0, flatD(o.pos, c.pos) - 0.5) / tt); c.vel.x = d.x * h; c.vel.z = d.z * h; faceTo(c, o.pos); }
+    if (o) { const d = dirTo(c.pos, o.pos), tt = Math.max(0.08, c.pos.y / (p.v || 24)), L = c._pgLeap, left = L ? Math.max(0, L.max - flatD(L.at, c.pos)) : 1.5, h = Math.min(80, Math.max(0, Math.min(left, flatD(o.pos, c.pos) - 0.5)) / tt); c.vel.x = d.x * h; c.vel.z = d.z * h; faceTo(c, o.pos); }
   };
 
   // ======================================================================
