@@ -120,7 +120,7 @@
       flashAt(c, GREEN, true); if (def.glow !== GREEN) FX.glow(c.pos.clone().setY(c.pos.y + 1.2), low() ? 6 : 14, { color: def.glow, speed: 3, size: 0.22 });
       G.SFX.play('chosen', 0.45); G.SFX.play('zap', 0.35);
       FX.text(c.pos.clone().setY(c.pos.y + 2.6 * def.s), def.n + '!', 'omni');
-      if (G.Net && !o.net) G.Net.act(c, 'ox', { k: key });
+      if (G.Net && !o.net) G.Net.act(c, 'ox', { f: key }); // 'f' e não 'k': 'k' é o tipo do aviso
     }
     return true;
   }
@@ -144,16 +144,18 @@
       flashAt(c, RED, true); G.SFX.play('ui', 0.6);
       FX.text(c.pos.clone().setY(c.pos.y + 2.4), o.manual ? 'destransformou' : 'tempo esgotado', 'miss');
     }
-    if (o.manual && G.Net && !o.net) G.Net.act(c, 'ox', { k: '' });
+    if (o.manual && G.Net && !o.net) G.Net.act(c, 'ox', { f: '' });
   }
 
   function formTick(c, dt, b) {
     b.t = 9999;
     const s = st(c), def = REG[s.k]; if (!def) { delete c.buffs.oxForm; return; }
     if (c.state !== 'dead') s.t -= dt;
+    if (s.net && s.t < 0.05) s.t = 0.05; // amigo online: quem decide a hora de voltar é o PC dele
     if (s.t <= 0 && c.state !== 'move') { revert(c, {}); return; }
     const want = (s.s0 || 1) * def.s, sc = c.rig.root.scale.x;
     if (Math.abs(sc - want) > 0.002) c.rig.root.scale.setScalar(G.damp(sc, want, 12, dt));
+    if (def.hideBen && c.rig.fxGroup && c.rig.fxGroup.visible) c.rig.fxGroup.visible = false; // cabelo e faixas do humano não aparecem no alien
     if (def.hideBen && (s.hidT -= dt) <= 0) { s.hidT = 0.3; hideBody(c, true); }
     if (def.tick) try { def.tick(c, dt, c._oxP[def.key]); } catch (e) { if (!def._warned) { def._warned = true; console.warn('tick ' + def.key, e); } }
     // relógio piscando no peito: vai voltar
@@ -215,7 +217,7 @@
   F.reset = function () { const r = reset0.apply(this, arguments); if (this._ox) { this._ox.cool = 0; this._ox.buf = ''; this._ox.bufT = 0; } return r; };
   const net0 = F.netAct;
   F.netAct = function (k, d) {
-    if (k === 'ox') { if (d.k) transform(this, d.k, { net: true }); else revert(this, { manual: true, net: true }); return; }
+    if (k === 'ox') { if (d.f) transform(this, d.f, { net: true }); else revert(this, { manual: true, net: true }); return; }
     return net0.call(this, k, d);
   };
   // armadura e outras propriedades da forma
@@ -231,6 +233,17 @@
   // formas grandes (Colosso, Saurox): corpo maior também é mais fácil de acertar
   const bd0 = G.bodyDist;
   if (bd0) G.bodyDist = (f, p) => { const d = bd0(f, p); const def = f && f._ox && REG[f._ox.k]; if (!def || def.s <= 1.2 || (f.buffs && f.buffs.xbShrink)) return d; const y = G.clamp(p.y, f.pos.y + 0.25, f.pos.y + 1.7 * def.s); return Math.max(0, Math.hypot(p.x - f.pos.x, p.y - y, p.z - f.pos.z) - (def.s - 1) * 0.35); };
+
+  // corpo da forma: raio usado para um lutador não entrar no outro (humano = 0,425 m)
+  const radOf = (f) => { const def = f && f._ox && REG[f._ox.k]; return !def || (f.buffs && f.buffs.xbShrink) ? 0.425 : def.rad || 0.425 * (1 + Math.max(0, def.s - 1) * 1.6); };
+  G.bodyGap = (a, b) => Math.min(2.1, radOf(a) + radOf(b)); // no máximo 2,1 m: mais longe que isso o soco não alcança
+  // online: confere a forma do amigo com a que o PC dele diz (conserta um aviso perdido)
+  function netForm(c, k) {
+    if (!c || c.state === 'dead') return;
+    const s = st(c); s.net = true;
+    if ((s.k || '') === k) return;
+    if (k) transform(c, k, { net: true }); else revert(c, { net: true });
+  }
 
   // ---------- IA ----------
   function aiHook() {
@@ -282,7 +295,7 @@
 
   G.OmniReg = {
     add: addAlien, get: (k) => REG[k], all: () => ORDER.slice(), byCode: (c) => BY_CODE[c], formOf,
-    transform, revert, dialDir, dialing, hud, aiHook, DIAL_IDS,
+    transform, revert, netForm, dialDir, dialing, hud, aiHook, DIAL_IDS,
     debug: (c, k) => { const s = st(c); s.cool = 0; return transform(c, k); },
   };
 })();

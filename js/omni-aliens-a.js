@@ -969,7 +969,7 @@
   }
   const ST = 'xaBrutoStance';
   G.OmniReg.add({
-    key: 'brutamontes', n: 'BRUTAMONTES', code: '14', icon: '💪', s: 1.35, armor: 0.15, spd: 0.9, dur: 25, glow: 0xff5a3a, hideBen: true, stance: ST,
+    key: 'brutamontes', n: 'BRUTAMONTES', code: '14', icon: '💪', s: 1.35, rad: 0.68, armor: 0.15, spd: 0.9, dur: 25, glow: 0xff5a3a, hideBen: true, stance: ST,
     build(c) {
       const g = brutoGeo();
       const list = mountParts(c, 'brutamontes', bodyDefs(g).concat([['chest', g.low, 'body', 'lowL'], ['chest', g.low, 'body', 'lowR']]), g.mats);

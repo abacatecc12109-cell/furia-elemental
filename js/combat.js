@@ -880,7 +880,8 @@
       // separação entre lutadores
       if (o && !this.hidden && !o.hidden) {
         const dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
-        if (d < 0.85 && d > 1e-4 && Math.abs(this.pos.y - o.pos.y) < 1.5) { const p = (0.85 - d) * 0.5; this.pos.x += (dx / d) * p; this.pos.z += (dz / d) * p; }
+        const gap = G.bodyGap ? G.bodyGap(this, o) : 0.85; // aliens grandes do Relógio ocupam mais espaço
+        if (d < gap && d > 1e-4 && Math.abs(this.pos.y - o.pos.y) < 1.5) { const p = (gap - d) * 0.5; this.pos.x += (dx / d) * p; this.pos.z += (dz / d) * p; }
       }
       // visual
       this.rig.root.position.copy(this.pos);
