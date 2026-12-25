@@ -182,9 +182,9 @@
       for (const s of ['menu', 'select', 'deck', 'help', 'hud', 'pause', 'end', 'online', 'p2deck']) $('#' + s).classList.toggle('hidden', s !== id && !(id === 'pause' && s === 'hud'));
     },
     key(k) {
-      if (k === 'escape') { if (G.mode === 'fight') this.pause(!G.paused); else if (G.mode === 'preview') this.toMenu(); }
+      if (k === 'escape') { if (G.mode === 'fight') { this.escPause = true; this.pause(!G.paused); } else if (G.mode === 'preview') this.toMenu(); }
     },
-    pause(on) { G.paused = on && !G.Net.on; this.show(on ? 'pause' : 'hud'); }, // online não dá pra parar o tempo
+    pause(on) { G.paused = on && !G.Net.on; this.show(on ? 'pause' : 'hud'); this.escPause = false; }, // escPause: pausou pelo Esc (o cheat de fase só aparece assim) // online não dá pra parar o tempo
     toMenu() {
       if (G.Net.on) G.Net.close();
       this.local2 = false; this.p2Picked = false; this.p2Step = false; this.p2Open = false; this.p2Building = false;
